@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 # Headers that belong to one connection, or that promptjit sets itself.
 NOT_PASSED = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding",
               "upgrade", "host", "content-length", "accept-encoding", "expect"}
+CUT = ("length", "content_filter")  # the ends of an answer that broke off
 
 
 def read_key(env, path):
@@ -62,13 +63,14 @@ class Big:
 
 
 def answer_of(data, stream):
-    """(answer, model) of a reply body. The answer is None if it did not finish or is not plain text."""
+    """(answer, model) of a reply body. The answer is None if it broke off or is not plain text."""
     try:
         if not stream:
             reply = json.loads(data)
             choice = reply["choices"][0]
-            return choice["message"].get("content") if choice.get("finish_reason") else None, reply.get("model")
-        text, model, finished = [], None, False
+            whole = choice.get("finish_reason") and choice["finish_reason"] not in CUT
+            return choice["message"].get("content") if whole else None, reply.get("model")
+        text, model, end = [], None, None
         for line in data.decode("utf-8", "replace").split("\n"):
             if not line.startswith("data:") or line[5:].strip() == "[DONE]":
                 continue
@@ -76,7 +78,7 @@ def answer_of(data, stream):
             model = chunk.get("model") or model
             for choice in chunk.get("choices") or []:
                 text.append((choice.get("delta") or {}).get("content") or "")
-                finished = finished or bool(choice.get("finish_reason"))
-        return "".join(text) if finished and any(text) else None, model
+                end = choice.get("finish_reason") or end
+        return "".join(text) if end and end not in CUT and any(text) else None, model
     except (ValueError, KeyError, TypeError, IndexError, AttributeError):
         return None, None

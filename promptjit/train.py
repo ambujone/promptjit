@@ -1,5 +1,6 @@
 """Trains a small model with frugl on the logged answers of one group and writes it to a new folder."""
 import array
+import glob
 import json
 import os
 import re
@@ -67,6 +68,12 @@ class Trainer:
         self.pid_file = os.path.join(state_dir, "frugl-training.pid")
         self.process = None
         self.stopping = threading.Event()
+        self._clean()  # after a crash
+
+    def _clean(self):
+        """Removes what a training leaves behind. The checkpoint alone is twice the model's size."""
+        for folder in [self.work] + glob.glob(os.path.join(glob.escape(self.models), "*.part")):
+            shutil.rmtree(folder, ignore_errors=True)
 
     def stop(self):
         self.stopping.set()
@@ -116,10 +123,9 @@ class Trainer:
         try:
             return self._train(chats, name, report)
         finally:
-            shutil.rmtree(self.work, ignore_errors=True)  # it holds a checkpoint of twice the model's size
+            self._clean()
 
     def _train(self, chats, name, report):
-        shutil.rmtree(self.work, ignore_errors=True)
         os.makedirs(self.work)
         os.makedirs(self.models, exist_ok=True)
         weights = 0

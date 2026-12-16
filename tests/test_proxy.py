@@ -14,6 +14,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 
 from promptjit.__main__ import build
+from promptjit.big import answer_of
 from promptjit.guard import Guard
 from promptjit.proxy import Entry, Proxy, Settings
 
@@ -483,6 +484,17 @@ class Training(ProxyTest):
         self.assertIn("out of memory", training["error"])
         self.assertIsNone(training["need"])
 
+    def test_a_failed_export_and_a_crash_leave_no_files(self):
+        left = [os.path.join(self.folder.name, "state", *p) for p in (("training",), ("models", "old.part"))]
+        for folder in left:
+            os.makedirs(folder)
+        self.start()
+        self.assertEqual([os.path.exists(f) for f in left], [False, False])
+        self.send(0, 300, " full disk")
+        self.assertIn("no space left", self.ends("failed")["error"])
+        self.assertEqual(os.listdir(os.path.dirname(left[1])), [])
+        self.assertFalse(os.path.exists(left[0]))
+
     def command_error_with_two_groups(self):
         request = dict(model="auto", messages=[dict(role="system", content="Classify it."), dict(role="user", content="a b")])
         self.http("POST", "/v1/chat/completions", json.dumps(request))
@@ -500,6 +512,16 @@ class Training(ProxyTest):
         self.assertFalse(alive(pid))
         self.start(after=10000)
         self.assertEqual(self.group()["training"]["state"], "stopped")
+
+
+class Answers(unittest.TestCase):
+    def test_only_whole_answers_count(self):
+        for end, wanted in (("stop", "ab"), ("eos", "ab"), ("length", None), ("content_filter", None), (None, None)):
+            plain = dict(model="m", choices=[dict(message=dict(content="ab"), finish_reason=end)])
+            self.assertEqual(answer_of(json.dumps(plain), False), (wanted, "m"))
+            parts = [dict(model="m", choices=[dict(delta=dict(content=c), finish_reason=e)]) for c, e in (("a", None), ("b", end))]
+            stream = "".join(f"data: {json.dumps(p)}\n\n" for p in parts) + "data: [DONE]\n\n"
+            self.assertEqual(answer_of(stream.encode(), True), (wanted, "m"))
 
 
 class Config(unittest.TestCase):

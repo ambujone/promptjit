@@ -63,7 +63,9 @@ def train():
 
 def export():
     shutil.copy(option("--load"), option("-o"))
-
+    with open(option("-o")) as f:
+        if "full disk" in f.read():
+            sys.exit("error: no space left")
 
 
 def note(text):
