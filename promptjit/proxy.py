@@ -70,7 +70,7 @@ class Entry:
 
 
 class Proxy:
-    def __init__(self, big, store, settings, default, hot_after=50, model="auto", seed=None):
+    def __init__(self, big, store, settings, default, hot_after=50, model=None, seed=None):
         """settings: a list of Settings. default: the Settings of all other groups."""
         self.big, self.store, self.settings, self.default = big, store, settings, default
         self.hot_after, self.model, self.rng = hot_after, model, random.Random(seed)

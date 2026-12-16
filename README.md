@@ -14,15 +14,23 @@ It uses the Python standard library and [frugl](https://github.com/ambujone/frug
 
 You need Python 3.9 or newer, a Mac and a `frugl` built from its main branch. The token probabilities that promptjit needs came after frugl 0.5.7. Linux is not tested yet.
 
-1. Copy `examples/bank.json` and change the last part. `match` is some text from your system prompt. `model` is the folder of your small model.
+1. Copy `examples/bank.json` and fill in your own values. `big_model` is the API that your app uses now. `match` is some text from your system prompt. `model` is the folder of your small model.
 2. Set your key and start it:
 
 ```
-export FIREWORKS_API_KEY=...
+export BIG_MODEL_API_KEY=...
 python3 -m promptjit my-config.json
 ```
 
-3. Point your app at `http://127.0.0.1:8400/v1`. Any API in OpenAI's format works as the big model.
+3. Point your app at `http://127.0.0.1:8400/v1`.
+
+Any API in OpenAI's chat format can be the big model, in the cloud or on your own server. It needs three settings:
+
+| setting | meaning |
+|---|---|
+| `base_url` | the address before `/chat/completions`, for example `https://api.openai.com/v1` or `https://api.fireworks.ai/inference/v1` |
+| `model` | the model for calls that name none |
+| `key_env` | the environment variable with your key. With null the key that your app sends is passed on |
 
 Without a `groups` entry promptjit passes calls on, logs them and shows which prompts repeat.
 

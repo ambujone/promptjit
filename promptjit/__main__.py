@@ -32,7 +32,10 @@ def build(config, folder):
     known(config, KEYS, "the config")
     big = config.get("big_model", {})
     known(big, BIG_KEYS, "big_model")
-    key_env = big.get("key_env", "FIREWORKS_API_KEY")
+    missing = [k for k in ("base_url", "model", "key_env") if k not in big]
+    if missing:
+        raise ValueError(f"big_model in the config needs {', '.join(missing)}")
+    key_env = big["key_env"]
     key = read_key(key_env, path(big["key_file"]) if big.get("key_file") else None)
     state_dir, limit = path(config.get("state_dir", "~/.promptjit")), limit_of(config.get("limit", 0.05))
     store = Store(state_dir)
@@ -46,12 +49,12 @@ def build(config, folder):
             if not os.path.isdir(path(model)):
                 raise ValueError(f"no model folder {path(model)}")
             args = config.get("frugl_args", ["--backend", "metal"] if sys.platform == "darwin" else [])
-            locals_[model] = Local(config.get("frugl", "frugl"), path(model), args, state_dir, config.get("local_timeout", 20), [key_env])
+            locals_[model] = Local(config.get("frugl", "frugl"), path(model), args, state_dir, config.get("local_timeout", 20), [key_env or ""])
         settings.append(Settings(group.get("name"), group["match"], limit_of(group.get("limit", limit)),
                                  Guard(check), locals_.get(model), check))
     default = Settings(None, "", limit, Guard(), None, None)
-    upstream = Big(big.get("base_url", "https://api.fireworks.ai/inference/v1"), key, big.get("timeout", 120))
-    return Proxy(upstream, store, settings, default, config.get("hot_after", 50), big.get("model", "auto")), list(locals_.values())
+    upstream = Big(big["base_url"], key, big.get("timeout", 120))
+    return Proxy(upstream, store, settings, default, config.get("hot_after", 50), big["model"]), list(locals_.values())
 
 
 def main():

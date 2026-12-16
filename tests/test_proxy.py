@@ -13,6 +13,7 @@ import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 
+from promptjit.__main__ import build
 from promptjit.guard import Guard
 from promptjit.proxy import Proxy, Settings
 
@@ -97,13 +98,13 @@ class ProxyTest(unittest.TestCase):
 
     def start(self, wait=True, **more):
         config = dict(port=0, state_dir="state", hot_after=5, local_timeout=1, frugl=os.path.join(HERE, "fake_frugl.py"), frugl_args=[],
-                      big_model=dict(base_url=f"http://127.0.0.1:{self.big.server_port}/inference/v1", timeout=1),
+                      big_model=dict(base_url=f"http://127.0.0.1:{self.big.server_port}/inference/v1", model="auto", key_env="BIG_KEY", timeout=1),
                       groups=[dict(name="sorting", match="Sort the", model="model")])
         path = os.path.join(self.folder.name, "config.json")
         with open(path, "w") as f:
             json.dump(dict(config, **more), f)
         self.process = subprocess.Popen([sys.executable, "-m", "promptjit", path], cwd=os.path.dirname(HERE), stdout=subprocess.PIPE,
-                                        env=dict(os.environ, FIREWORKS_API_KEY=KEY), text=True)
+                                        env=dict(os.environ, BIG_KEY=KEY), text=True)
         line = self.process.stdout.readline()
         self.port = int(line.split("127.0.0.1:")[1].split("/")[0])
         if wait:
@@ -327,6 +328,12 @@ class Compiling(ProxyTest):
         for name in names + [os.path.join(self.model, "seen.txt")]:
             with open(name, "rb") as f:
                 self.assertNotIn(KEY.encode(), f.read(), name)
+
+
+class Config(unittest.TestCase):
+    def test_the_big_model_must_be_set(self):
+        with self.assertRaisesRegex(ValueError, "big_model in the config needs model, key_env"):
+            build(dict(big_model=dict(base_url="http://127.0.0.1:1/v1")), "")
 
 
 class FullDisk(unittest.TestCase):

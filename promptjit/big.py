@@ -11,7 +11,7 @@ NOT_PASSED = {"connection", "keep-alive", "proxy-authenticate", "proxy-authoriza
 
 def read_key(env, path):
     """The key from the environment, or from a file that holds it alone or as NAME=key."""
-    if os.environ.get(env):
+    if env and os.environ.get(env):
         return os.environ[env].strip()
     if not path:
         return None
