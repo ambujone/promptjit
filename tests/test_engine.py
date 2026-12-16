@@ -1,0 +1,159 @@
+import json
+import math
+import random
+import unittest
+
+from promptjit.engine import BURST, Group, Tally, upper_bound
+from promptjit.replay import play
+
+
+def shadowing():
+    group = Group(0.05, hot_after=0)
+    group.new_model("m")
+    group.arrive()
+    return group
+
+
+def serving(unsure=0.1):
+    group = shadowing()
+    group.go_live(0.5, unsure)
+    return group
+
+
+class Always:
+    """A random source that always draws the same number."""
+    def __init__(self, value):
+        self.value = value
+
+    def random(self):
+        return self.value
+
+
+CHECK, SKIP = Always(0.0), Always(0.99)
+
+
+class Bounds(unittest.TestCase):
+    def test_known_values(self):
+        self.assertLessEqual(upper_bound(0, 59, 0.05), 0.05)
+        self.assertGreater(upper_bound(0, 58, 0.05), 0.05)
+        self.assertLessEqual(upper_bound(3, 153, 0.05), 0.05)
+        self.assertGreater(upper_bound(3, 152, 0.05), 0.05)
+        self.assertEqual(upper_bound(0, 0, 0.05), 1.0)
+
+    def test_copies_are_one_proof(self):
+        self.assertGreater(Tally([["a", False]] * 500).bound(), 0.9)
+
+    def test_a_common_wrong_message_cannot_hide(self):
+        tally = Tally([["a", True]] * 50 + [[f"m{i}", False] for i in range(50)])
+        self.assertEqual((tally.calls, tally.separate, tally.rate), (100, 51, 0.5))
+
+    def test_messages_that_picked_the_threshold_are_no_new_proof(self):
+        self.assertEqual(Tally([["a", False], ["b", False]], {"a"}).separate, 1)
+
+
+class Shadow(unittest.TestCase):
+    def test_cold_then_waiting_without_a_model(self):
+        group = Group(0.05, hot_after=2)
+        self.assertEqual([group.arrive() for _ in range(3)], ["cold", "cold", "waiting"])
+        group.new_model("m")
+        self.assertEqual(group.arrive(), "shadow")
+
+    def test_the_threshold_is_proven_on_other_calls(self):
+        group = shadowing()
+        for i in range(150):
+            group.shadow(group.epoch, f"a{i}", 0.1, False)
+        self.assertEqual((group.phase, group.samples), ("shadow", []))
+        for i in range(150):
+            group.shadow(group.epoch, f"b{i}", 0.1, False)
+        self.assertEqual((group.phase, group.proof["separate"]), ("live", 150))
+
+    def test_copies_do_not_bring_the_test_closer(self):
+        group = shadowing()
+        for _ in range(5000):
+            group.shadow(group.epoch, "same", 0.1, False)
+        self.assertEqual((group.phase, group.threshold), ("shadow", None))
+
+    def test_failed_guards_are_never_sure(self):
+        group = shadowing()
+        for i in range(150):
+            group.shadow(group.epoch, f"a{i}", math.inf, False)
+        self.assertEqual(group.phase, "waiting")
+
+    def test_results_of_an_earlier_phase_are_ignored(self):
+        group = shadowing()
+        group.shadow(group.epoch - 1, "a", 0.1, False)
+        self.assertEqual(group.samples, [])
+
+
+class Live(unittest.TestCase):
+    def test_unsure_calls_go_to_the_big_model(self):
+        group = serving()
+        self.assertEqual(group.live(group.epoch, 0.6, SKIP), "big")
+        self.assertEqual(group.live(group.epoch, 0.4, SKIP), "local")
+        self.assertEqual(group.live(group.epoch, 0.4, CHECK), "check")
+
+    def test_too_many_unsure_calls_move_back(self):
+        group, calls = serving(), 0
+        while group.phase == "live":
+            calls += 1
+            self.assertEqual(group.live(group.epoch, 9, SKIP), "big")
+        self.assertEqual(calls, 8)
+        self.assertIn("unsure", group.moves[-1][2])
+
+    def test_a_wrong_check_starts_a_burst_and_five_move_back(self):
+        group = serving()
+        group.check(group.epoch, "a", True)
+        answers = [group.live(group.epoch, 0.1, SKIP) for _ in range(BURST + 1)]
+        self.assertEqual(answers, ["check"] * BURST + ["local"])
+        for i in range(4):
+            self.assertEqual(group.phase, "live")
+            group.check(group.epoch, f"b{i}", True)
+        self.assertEqual(group.phase, "waiting")
+        self.assertEqual(group.live(group.epoch, 0.1, SKIP), "big")
+
+    def test_a_checked_error_over_the_limit_moves_back(self):
+        group = serving()
+        for i in range(100):
+            self.assertEqual(group.phase, "live")
+            group.check(group.epoch, f"a{i}", i % 15 == 0)
+        self.assertIn("over the limit", group.moves[-1][2])
+
+    def test_a_check_without_an_answer_is_owed(self):
+        group = serving()
+        group.check_failed(group.epoch)
+        self.assertEqual([group.live(group.epoch, 0.1, SKIP) for _ in range(2)], ["check", "local"])
+
+    def test_a_new_model_starts_over(self):
+        group = serving()
+        group.new_model("better")
+        self.assertEqual((group.phase, group.threshold, group.proof), ("shadow", None, None))
+        group.new_model(None)
+        self.assertEqual(group.phase, "waiting")
+
+
+class SaveAndLoad(unittest.TestCase):
+    def test_a_saved_group_decides_the_same(self):
+        rows = [(f"m{i % 900}", random.Random(i).random() ** 4, i % 70 == 0) for i in range(3000)]
+        whole, saved = Group(), Group()
+        whole.new_model("m"), saved.new_model("m")
+        rng_a, rng_b = random.Random(1), random.Random(1)
+        play(whole, rows, rng_a)
+        for start in range(0, 3000, 100):
+            if saved.phase == "waiting" and saved.calls > 100:
+                break
+            play(saved, rows[start:start + 100], rng_b)
+            saved = Group.load(json.loads(json.dumps(vars(saved))))
+        self.assertGreater(whole.local, 100)
+        self.assertEqual(json.dumps(vars(whole)), json.dumps(vars(saved)))
+
+    def test_the_report_has_the_error_and_its_bound(self):
+        group = serving()
+        self.assertIsNone(group.report()["checked_error"])
+        group.live(group.epoch, 0.1, CHECK)
+        group.check(group.epoch, "a", False)
+        error = group.report()["checked_error"]
+        self.assertEqual((error["wrong"], error["calls"], round(error["bound"], 2)), (0, 1, 0.95))
+
+
+if __name__ == "__main__":
+    unittest.main()
