@@ -71,7 +71,7 @@ class Shadow(unittest.TestCase):
         group = shadowing()
         for _ in range(5000):
             group.shadow(group.epoch, "same", 0.1, False)
-        self.assertEqual((group.phase, group.threshold), ("shadow", None))
+        self.assertEqual((group.phase, group.threshold, len(group.samples)), ("shadow", None, 3000))
 
     def test_failed_guards_are_never_sure(self):
         group = shadowing()

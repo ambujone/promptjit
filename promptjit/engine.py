@@ -16,6 +16,7 @@ import math
 RISK = 0.05          # chance that a model over the limit takes over, for all checks of one model together
 PICK = 150           # separate messages used to pick the threshold
 CONFIRM = (150, 300, 600, 1200)  # then test it after this many new separate messages
+KEEP = 3000          # shadow calls to remember, when most of them are copies
 MIN_SHARE = 0.2      # a threshold that keeps less than this share of calls is not worth serving
 CHECK_RATE = 0.10    # share of local answers compared with the big model
 BURST = 20           # local answers to check after a wrong one
@@ -119,7 +120,7 @@ class Group:
         """The result of one shadow call."""
         if self.phase != "shadow" or epoch != self.epoch:
             return
-        self.samples.append([key, doubt, wrong])
+        self.samples = (self.samples + [[key, doubt, wrong]])[-KEEP:]
         need = PICK if self.threshold is None else CONFIRM[self.tests]
         if len(self.samples) >= need and self._sure(math.inf).separate >= need:
             self._pick() if self.threshold is None else self._confirm()
