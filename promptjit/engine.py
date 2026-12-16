@@ -23,6 +23,7 @@ BURST = 20           # local answers to check after a wrong one
 WINDOW, TOO_MANY = 20, 5   # move back at 5 wrong in the last 20 checks
 ODDS, ALARM = 3, 7.0       # unsure calls: normal odds against three times the odds, alarm level of the CUSUM
 RECENT, LOOK_EVERY = 500, 100  # compare the error of the last 500 checks with the limit every 100 checks
+POINT_EVERY = 10     # calls between two points of the dashboard's charts
 
 
 def binom_cdf(k, n, p):
@@ -242,3 +243,14 @@ class Group:
             error = dict(calls=error.calls, separate=error.separate, wrong=error.wrong, rate=error.rate if error.calls else None, bound=error.bound())
         return dict(phase=self.phase, limit=self.limit, calls=self.calls, local=self.local, big=self.calls - self.local,
                     unsure_share=unsure, checked_error=error, takeover_proof=self.proof, shadow_progress=progress)
+
+    def mark(self):
+        """Changes when the next point of the charts is due."""
+        return self.calls // POINT_EVERY, self.epoch
+
+    def point(self):
+        """One point of the dashboard's charts. At a takeover the error is the one that was proved."""
+        report = self.report()
+        error = report["checked_error"] or (self.proof if self.phase == "live" else None) or {}
+        return dict(call=self.calls, local=self.local, phase=self.phase, compared=error.get("calls", 0), wrong=error.get("wrong", 0),
+                    rate=error.get("rate"), bound=error.get("bound"))

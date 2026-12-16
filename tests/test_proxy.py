@@ -149,6 +149,9 @@ class ProxyTest(unittest.TestCase):
     def status(self):
         return json.loads(self.http("GET", "/status")[2])
 
+    def history(self):
+        return json.loads(self.http("GET", "/history")[2])
+
     def group(self):
         return self.status()["groups"][0]
 
@@ -274,6 +277,18 @@ class Compiling(ProxyTest):
         error = self.group()["checked_error"]
         self.assertEqual((error["wrong"], error["rate"], error["calls"]), (0, 0, error["separate"]))
         self.assertTrue(0 < error["bound"] < 1)
+
+        before = self.history()
+        self.assertIsNone(before["replay"])
+        points = before["groups"][0]["points"]
+        self.assertEqual([p["phase"] for p in points if p["call"] == group["moves"][-1]["call"]][-1], "live")
+        self.assertEqual((points[-1]["call"], points[-1]["local"]), (self.group()["calls"], self.group()["local"]))
+        self.stop()
+        self.start()
+        self.assertEqual(self.history()["groups"][0]["points"], points)
+        status, headers, page = self.http("GET", "/")
+        self.assertEqual((status, headers["Content-Type"]), (200, "text/html; charset=utf-8"))
+        self.assertIn(b"<title>promptjit</title>", page)
 
     def test_the_local_server_dies_and_comes_back(self):
         self.start()

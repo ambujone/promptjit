@@ -1,0 +1,89 @@
+"""Shows the dashboard with a recorded run, so it needs no model, no API and no GPU.
+
+    python3 -m promptjit.demo [port]
+
+The recorded calls go through the real engine again. demo.jsonl holds them without the messages: the first line
+describes the run and each other line is one call. tests/make_demo.py wrote it.
+"""
+import json
+import math
+import os
+import sys
+from http.server import ThreadingHTTPServer
+
+from .engine import Group
+from .proxy import Handler
+
+FILE = os.path.join(os.path.dirname(__file__), "demo.jsonl")
+
+
+class Recorded:
+    """Takes the place of the random numbers: a call is checked if it was checked in the run."""
+    checked = False
+
+    def random(self):
+        return 0.0 if self.checked else 1.0
+
+
+def play(path=FILE):
+    """Returns the history of the run, in the form that Proxy.history() gives."""
+    with open(path) as f:
+        run = json.loads(next(f))
+        calls = [{}] * run["calls_before"] + [json.loads(line) for line in f]
+    group, rng, points, marked = Group(run["limit"], run["hot_after"]), Recorded(), [], None
+    models = {m["call"]: m["threshold"] for m in run["models"]}
+    for number, call in enumerate(calls, 1):
+        phase, epoch = group.arrive(), group.epoch
+        key, doubt, wrong = call.get("key"), call.get("doubt", 0), call.get("wrong")
+        doubt = math.inf if doubt is None else doubt
+        if phase == "shadow":
+            group.shadow(epoch, key, doubt, wrong)
+        elif phase == "live":
+            rng.checked = key is not None
+            if group.live(epoch, doubt, rng) == "check":
+                group.check(epoch, key, wrong)
+        if number in models:  # its held-out calls gave this threshold
+            group.new_model("recorded", [["held out", models[number], False]])
+        if group.mark() != marked:
+            marked = group.mark()
+            points.append(group.point())
+    moves = [dict(call=c, phase=p, reason=r, time=t) for (c, p, r), t in zip(group.moves, run["times"])]
+    return dict(time=run["times"][-1], replay=run["about"], groups=[dict(
+        group.report(), id="demo", name=run["name"], wrong_means="different from the big model", model=None, training=None,
+        moves=moves, notes=run["notes"], points=points + [group.point()])])
+
+
+class Page(Handler):
+    """The dashboard and the recorded run, and nothing else."""
+
+    def _handle(self, method):
+        if (method, self.path) == ("GET", "/"):
+            self.page()
+        elif (method, self.path) == ("GET", "/history"):
+            self.reply(200, self.history)
+        else:
+            self.close_connection = True
+            self.error(404, "this is a replay, it answers no calls")
+
+
+def serve(port):
+    Page.history = play()
+    return ThreadingHTTPServer(("127.0.0.1", port), Page)
+
+
+def main():
+    if len(sys.argv) > 2 or not (sys.argv[1:] or ["0"])[0].isdigit():
+        sys.exit("usage: python3 -m promptjit.demo [port]")
+    try:
+        server = serve(int((sys.argv[1:] or [8401])[0]))
+    except OSError as e:
+        sys.exit(f"promptjit: {e}")
+    print(f"a replay of a recorded run is at http://127.0.0.1:{server.server_port}, Ctrl-C stops it", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()

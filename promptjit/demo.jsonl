@@ -1,0 +1,3501 @@
+{"name": "bank messages", "about": "This is a replay of a recorded test from 2026-12-16. No model runs now. Public bank messages were sent through promptjit. The small model was a Qwen3-0.6B that frugl trained during the test. The big model's answers were made by Qwen3.6-35B before it.", "limit": 0.05, "hot_after": 50, "calls_before": 6124, "models": [{"call": 6124, "threshold": 0.14741065712659832}, {"call": 8152, "threshold": 0.03884132889232725}], "notes": [{"call": 7625, "note": "The messages change", "reason": "half of them are now about adding money to the account, a topic that was not in the training"}], "times": [1797418930.832296, 1797420009.1348248, 1797420326.8011608, 1797420427.5269017, 1797421899.077166, 1797422222.1879103]}
+{"key": "594abaabc37d", "doubt": 0.0048886553290329185, "wrong": false}
+{"key": "4e3ebe1afc94", "doubt": 0.677876105054819, "wrong": true}
+{"key": "db1bc899103e", "doubt": 0.0017911439965359985, "wrong": false}
+{"key": "24e5fb43a451", "doubt": 0.00270177622603242, "wrong": false}
+{"key": "242f71b3790c", "doubt": 0.0008301003566108436, "wrong": false}
+{"key": "bfe9d5ee24e0", "doubt": 0.04666245877221288, "wrong": false}
+{"key": "0f5f62a2625c", "doubt": 0.0008858745146299757, "wrong": false}
+{"key": "4e45b26758ce", "doubt": 0.06361976081626732, "wrong": false}
+{"key": "73d6cd1c5820", "doubt": 0.0007268900215443655, "wrong": false}
+{"key": "086f88c32911", "doubt": 0.0016090130265546084, "wrong": false}
+{"key": "13441831478f", "doubt": 0.0018957688795121902, "wrong": false}
+{"key": "64580e0bed1f", "doubt": 0.017518764084734084, "wrong": false}
+{"key": "67fe02ecdb9a", "doubt": 0.01794543591379863, "wrong": false}
+{"key": "6caa328ee488", "doubt": 0.004088113565659482, "wrong": false}
+{"key": "31b99a8416e4", "doubt": 0.646893480032291, "wrong": false}
+{"key": "7ff99d659cad", "doubt": 0.09927362292140528, "wrong": true}
+{"key": "9fb0756f3eb5", "doubt": 0.3348908586089759, "wrong": false}
+{"key": "1e63d9e417da", "doubt": 0.032547155657785494, "wrong": false}
+{"key": "d5d8bd2e7576", "doubt": 0.0014459975399842787, "wrong": false}
+{"key": "5239cc7f1e44", "doubt": 0.0009133058240627229, "wrong": false}
+{"key": "86eddf677fe5", "doubt": 0.0007304408654211647, "wrong": false}
+{"key": "42fd75cfa907", "doubt": 0.4393167904676944, "wrong": true}
+{"key": "c4551ceca563", "doubt": 0.07801963948348602, "wrong": true}
+{"key": "314ce3c25fbc", "doubt": 0.8974793808051402, "wrong": true}
+{"key": "2aeb70131b2c", "doubt": 0.0015165379999192983, "wrong": false}
+{"key": "c3017cd1a7fc", "doubt": 0.013484074719323582, "wrong": false}
+{"key": "56daa5be2552", "doubt": 0.3228110474669221, "wrong": true}
+{"key": "c0fe542d6e67", "doubt": 0.0006477929605692172, "wrong": false}
+{"key": "03ae66aad603", "doubt": 0.002500497983757296, "wrong": false}
+{"key": "b664bf3ef211", "doubt": 0.13568394215036, "wrong": false}
+{"key": "7a88f833b65c", "doubt": 0.0006842035830611892, "wrong": false}
+{"key": "84f6ce4f58d5", "doubt": 0.004975916107895521, "wrong": false}
+{"key": "95762a402e7e", "doubt": 0.0003999141645681827, "wrong": false}
+{"key": "a4c1c8f7d59d", "doubt": 0.5689055174332087, "wrong": false}
+{"key": "ef09241b83f2", "doubt": 0.0008113742121218504, "wrong": false}
+{"key": "18b331c74253", "doubt": 0.14279457346665955, "wrong": false}
+{"key": "7df3f394d714", "doubt": 0.0012725797986364276, "wrong": false}
+{"key": "646de6aa5db6", "doubt": 0.0014867196155166854, "wrong": false}
+{"key": "579c4c00497e", "doubt": 0.37288396365016524, "wrong": false}
+{"key": "f4816eee596c", "doubt": 0.013714239046269325, "wrong": false}
+{"key": "8d0bbf986372", "doubt": 0.00024290618541955475, "wrong": false}
+{"key": "859480531601", "doubt": 0.0003282145763435092, "wrong": false}
+{"key": "c330ed4ddddc", "doubt": 0.009831421147740455, "wrong": false}
+{"key": "e0fb72c70a81", "doubt": 0.013075681284002817, "wrong": true}
+{"key": "f1dba6db1d55", "doubt": 0.00510128164050983, "wrong": false}
+{"key": "fb5164e5a294", "doubt": 0.007432517640879244, "wrong": false}
+{"key": "6dd11e81b796", "doubt": 0.2589065751196366, "wrong": false}
+{"key": "3476fb4532d8", "doubt": 0.0005662417207488432, "wrong": false}
+{"key": "0ce6c7fcea36", "doubt": 0.12617213150358128, "wrong": false}
+{"key": "71fc4f9ae80c", "doubt": 0.0390865072561062, "wrong": false}
+{"key": "6d9185ff276f", "doubt": 0.0021213895624886663, "wrong": false}
+{"key": "61fe80d97e82", "doubt": 0.0012948600236368682, "wrong": false}
+{"key": "be09718f419e", "doubt": 0.0014767785004873419, "wrong": false}
+{"key": "32cf513ace1e", "doubt": 0.006693305126257949, "wrong": false}
+{"key": "a7b49876ad41", "doubt": 0.01139535892498652, "wrong": false}
+{"key": "14906d162774", "doubt": 0.0017745661125350403, "wrong": false}
+{"key": "4ffde5dfb2d7", "doubt": 0.0022971737282365618, "wrong": false}
+{"key": "85d5613dc781", "doubt": 1.7418592433676015, "wrong": true}
+{"key": "7817625c7a81", "doubt": 0.0019644099834258046, "wrong": false}
+{"key": "c9e60ec6ce1d", "doubt": 0.00036081581231634603, "wrong": false}
+{"key": "ff5fe27d7370", "doubt": 0.005402377259849164, "wrong": false}
+{"key": "0251458855c3", "doubt": 0.0068217103643793305, "wrong": false}
+{"key": "7b13b6eb6185", "doubt": 0.010077552718831354, "wrong": false}
+{"key": "036455e0a7f1", "doubt": 0.0018877209286113404, "wrong": false}
+{"key": "36f0c74decfb", "doubt": 0.014536150147977232, "wrong": false}
+{"key": "62329c424487", "doubt": 0.002314798598064258, "wrong": false}
+{"key": "4c3e2591b72f", "doubt": 0.004808199319142687, "wrong": false}
+{"key": "bc9876e4751d", "doubt": 0.00016413492917729183, "wrong": false}
+{"key": "a20b3162a002", "doubt": 0.0025447562645051105, "wrong": false}
+{"key": "cd5c22476fb0", "doubt": 0.0015557620278520224, "wrong": false}
+{"key": "98205c8c2a3a", "doubt": 0.014938012769610997, "wrong": false}
+{"key": "9fa52bccf8e8", "doubt": 0.41545253004189475, "wrong": true}
+{"key": "c48a7c945366", "doubt": 0.0017119818686934254, "wrong": false}
+{"key": "bc34944e161d", "doubt": 0.00092686841826172, "wrong": false}
+{"key": "850fd58b5abe", "doubt": 0.3548263118876874, "wrong": false}
+{"key": "7e99e834ecfc", "doubt": 0.5100878920368679, "wrong": true}
+{"key": "dafd472710d9", "doubt": 0.0012954754867863494, "wrong": false}
+{"key": "936260924a31", "doubt": 0.004271765931096482, "wrong": false}
+{"key": "42606ba82f6c", "doubt": 0.0004684827783856002, "wrong": false}
+{"key": "a6c92118e88d", "doubt": 0.008130754942294975, "wrong": false}
+{"key": "2dd1faea5ba0", "doubt": 0.3807428719386877, "wrong": true}
+{"key": "1ac132cc9a8d", "doubt": 0.0003464674630091612, "wrong": false}
+{"key": "f28e9c96e5aa", "doubt": 0.00196345631723776, "wrong": false}
+{"key": "7c4cc36473d3", "doubt": 0.00033916363466991137, "wrong": false}
+{"key": "52b9738e5cd3", "doubt": 0.07666562668030293, "wrong": false}
+{"key": "2bf29ba6f45e", "doubt": 0.009815384281141601, "wrong": false}
+{"key": "05361e50e95f", "doubt": 0.0014832515344628703, "wrong": false}
+{"key": "fe8af57eb2aa", "doubt": 0.0005065254455229386, "wrong": false}
+{"key": "745f859ad03b", "doubt": 0.0009376357853558687, "wrong": false}
+{"key": "95b4fb283d82", "doubt": 0.5776054790478956, "wrong": true}
+{"key": "d9c9c6132484", "doubt": 0.002121134485073688, "wrong": false}
+{"key": "dd0364dc66f1", "doubt": 0.0012463019310045803, "wrong": false}
+{"key": "37840ce50257", "doubt": 0.09923895549439557, "wrong": false}
+{"key": "dd9e07b8c54f", "doubt": 0.009428994613852545, "wrong": false}
+{"key": "6c3a9edd6965", "doubt": 0.020366457257269825, "wrong": false}
+{"key": "298abdb02c4c", "doubt": 0.0027517156590823304, "wrong": false}
+{"key": "37e72b76d2b1", "doubt": 0.01173358115743899, "wrong": false}
+{"key": "b80e8706f908", "doubt": 0.00016584429059254846, "wrong": false}
+{"key": "ad472a8540c3", "doubt": 0.0005870693188554214, "wrong": false}
+{"key": "f48516895027", "doubt": 0.6815242243898406, "wrong": false}
+{"key": "5f7f503fb459", "doubt": 0.15243971804582993, "wrong": false}
+{"key": "697a344083f7", "doubt": 0.0001299559372172306, "wrong": false}
+{"key": "c34048100bd2", "doubt": 0.0034425172017150873, "wrong": false}
+{"key": "4ef3073595db", "doubt": 0.0019096947837558438, "wrong": false}
+{"key": "a9c90a952b11", "doubt": 0.008859032103470823, "wrong": false}
+{"key": "20507143a470", "doubt": 0.001173152399422693, "wrong": false}
+{"key": "84d73058b1c9", "doubt": 0.0019595482136992824, "wrong": false}
+{"key": "68213f2fd64a", "doubt": 0.037251249808098366, "wrong": false}
+{"key": "4f12bfeb3156", "doubt": 0.027247161989860085, "wrong": false}
+{"key": "7737f13638d0", "doubt": 0.007863165982434505, "wrong": false}
+{"key": "4b2ccadd5c8d", "doubt": 0.65219145862301, "wrong": true}
+{"key": "dd5a2c5dc257", "doubt": 0.028877868227363417, "wrong": true}
+{"key": "a7d43ddce31a", "doubt": 0.015375874107056434, "wrong": false}
+{"key": "181de28ca97c", "doubt": 0.0053444639423617865, "wrong": false}
+{"key": "9a0e9f75fac7", "doubt": 0.007646673187319429, "wrong": false}
+{"key": "264cdda89883", "doubt": 0.0011232534324965779, "wrong": false}
+{"key": "49cf808dcccd", "doubt": 0.0009240882333424832, "wrong": false}
+{"key": "6c5a832b3a08", "doubt": 0.01571607025434701, "wrong": false}
+{"key": "b507d74ae98f", "doubt": 0.0007024776898409098, "wrong": false}
+{"key": "208c8fa43511", "doubt": 0.004521061247641923, "wrong": false}
+{"key": "03518cda4ea5", "doubt": 0.008698660600755396, "wrong": false}
+{"key": "13c5cfb05a15", "doubt": 0.0040668053075964316, "wrong": false}
+{"key": "a65a60ea7b07", "doubt": 0.0025734128209115355, "wrong": false}
+{"key": "ff775c50a129", "doubt": 0.005741677581800206, "wrong": false}
+{"key": "c2c2134c048b", "doubt": 0.0023695262238929487, "wrong": false}
+{"key": "1463aa79b2fb", "doubt": 0.5825714136465051, "wrong": false}
+{"key": "a0758d6bb500", "doubt": 0.0014712037385813499, "wrong": false}
+{"key": "7583a4c26d05", "doubt": 0.0017680599996697669, "wrong": false}
+{"key": "baf373ebd426", "doubt": 0.002387638883721904, "wrong": false}
+{"key": "0aa939904b0f", "doubt": 0.007507545948327814, "wrong": false}
+{"key": "1fe28357d794", "doubt": 0.3139916684572437, "wrong": false}
+{"key": "eb44863fc878", "doubt": 0.03829041947489006, "wrong": true}
+{"key": "ad59b8a89c12", "doubt": 0.0463531298903504, "wrong": false}
+{"key": "36aa9d25ba4d", "doubt": 0.022545097320870136, "wrong": false}
+{"key": "dfec3e903d2e", "doubt": 0.00454539144698078, "wrong": false}
+{"key": "04fd894994ee", "doubt": 0.0014063227333196875, "wrong": false}
+{"key": "9eb9726e4567", "doubt": 0.2743848117649518, "wrong": true}
+{"key": "52b7412d7feb", "doubt": 0.12292905535868202, "wrong": false}
+{"key": "a09a35c78f1a", "doubt": 0.0017587428640023297, "wrong": false}
+{"key": "32862bcbcd00", "doubt": 0.0030203141785578183, "wrong": false}
+{"key": "b0e50119d6c9", "doubt": 0.0008172232189910261, "wrong": false}
+{"key": "2a864f3fecb6", "doubt": 0.1434171689985314, "wrong": false}
+{"key": "ef36ebb96700", "doubt": 0.0012631534486163736, "wrong": false}
+{"key": "02de5fe80542", "doubt": 0.0020657355091612847, "wrong": false}
+{"key": "38aa2d834055", "doubt": 0.23147997050868876, "wrong": false}
+{"key": "792568a355b6", "doubt": 0.01234732475656394, "wrong": false}
+{"key": "6c07812ed390", "doubt": 0.07784590844759998, "wrong": false}
+{"key": "9690afc9b39e", "doubt": 0.0013491900979639055, "wrong": false}
+{"key": "68b466ca8ccf", "doubt": 0.002125657947260637, "wrong": false}
+{"key": "a41d7a3735d4", "doubt": 0.0006357846816563989, "wrong": false}
+{"key": "b8689c6b4c1b", "doubt": 0.011077285922446268, "wrong": false}
+{"key": "2c54688463b2", "doubt": 0.0029341292821355412, "wrong": false}
+{"key": "324a7de4445d", "doubt": 0.20424006853662766, "wrong": false}
+{"key": "cc3ba17abf75", "doubt": 0.0013803316434867396, "wrong": false}
+{"key": "28038a2ac78f", "doubt": 0.0022085356416952423, "wrong": false}
+{"key": "b5c69cf79968", "doubt": 0.0006998987242115373, "wrong": false}
+{"key": "c32dea50741e", "doubt": 0.006926938544248579, "wrong": false}
+{"key": "f0d4aaa9a73a", "doubt": 0.007722791117054825, "wrong": false}
+{"key": "e8a29ae4f4d1", "doubt": 0.25889952066002847, "wrong": false}
+{"key": "ba4325c5b6d4", "doubt": 0.0025592386774549456, "wrong": false}
+{"key": "578ed685e10b", "doubt": 0.006333927396510439, "wrong": false}
+{"key": "1a8f9cc1f2c7", "doubt": 0.0053568816330996786, "wrong": false}
+{"key": "81906f0444c2", "doubt": 0.0035495455489417535, "wrong": false}
+{"key": "a25ca0dec9ff", "doubt": 0.0020664326351236173, "wrong": false}
+{"key": "180c83ed0f10", "doubt": 0.2978807428738019, "wrong": false}
+{"key": "9229241fe75f", "doubt": 0.001332564302933297, "wrong": false}
+{"key": "d2312505b9cd", "doubt": 0.0032662310248821147, "wrong": false}
+{"key": "dcbc5396a6cd", "doubt": 0.002093661006731271, "wrong": false}
+{"key": "dae7e77fe89f", "doubt": 0.013727601435566771, "wrong": false}
+{"key": "b77dd7eacf17", "doubt": 0.0016286278270778408, "wrong": false}
+{"key": "6424a3c49f63", "doubt": 0.0004542008028912836, "wrong": false}
+{"key": "a5b43b3047cc", "doubt": 0.017306478732319257, "wrong": false}
+{"key": "349f9c5fb5f5", "doubt": 0.10292267890754782, "wrong": false}
+{"key": "b10d31a69cfc", "doubt": 0.00028640121107697874, "wrong": false}
+{"key": "b825530ec10c", "doubt": 0.001696377725741397, "wrong": false}
+{"key": "03d4c6061818", "doubt": 0.008158796641306854, "wrong": false}
+{"key": "c0ce45d050ef", "doubt": 0.0009046141486871991, "wrong": false}
+{"key": "eed5b98f3401", "doubt": 0.00806124562726075, "wrong": false}
+{"key": "e774886a687a", "doubt": 0.013820528525600556, "wrong": false}
+{"key": "901c4c404694", "doubt": 0.6892477265093558, "wrong": true}
+{"key": "f8e3b8a28df6", "doubt": 0.1320075330053987, "wrong": true}
+{"key": "e30f522f0903", "doubt": 0.0008410692136879961, "wrong": false}
+{"key": "90ac07632ee9", "doubt": 0.007477277167063559, "wrong": false}
+{"key": "d5f93969f8ae", "doubt": 0.02734725894285301, "wrong": false}
+{"key": "bb07fa834af7", "doubt": 0.058131164382308906, "wrong": false}
+{"key": "9a882d315eae", "doubt": 0.0024715167548624334, "wrong": false}
+{"key": "c0c7cf2e4841", "doubt": 0.0007034759812911866, "wrong": false}
+{"key": "91bad0c5bca6", "doubt": 0.002956790203884982, "wrong": false}
+{"key": "95208d12e566", "doubt": 0.01572828699183321, "wrong": false}
+{"key": "097a7b091a4b", "doubt": 0.0025576913811687827, "wrong": false}
+{"key": "33c22f48bd37", "doubt": 0.003511041290455449, "wrong": false}
+{"key": "450922b934f5", "doubt": 0.2857003226832827, "wrong": false}
+{"key": "b22f58627064", "doubt": 0.003634201296263397, "wrong": false}
+{"key": "2239bdc9fb14", "doubt": 0.21111993691184505, "wrong": false}
+{"key": "64524983dab0", "doubt": 0.21730027935774052, "wrong": false}
+{"key": "cf38af4c2864", "doubt": 0.000802799912217903, "wrong": false}
+{"key": "5036c1c10629", "doubt": 0.0007364837994275749, "wrong": false}
+{"key": "ccd2637c8b1f", "doubt": 0.023304170874565953, "wrong": false}
+{"key": "b1960d28b801", "doubt": 0.0025227783297044164, "wrong": false}
+{"key": "5b0321b1ffab", "doubt": 0.0042018396726704495, "wrong": false}
+{"key": "fe85d79aada0", "doubt": 0.004090878836409348, "wrong": false}
+{"key": "96fc26fa7a69", "doubt": 0.3327690968683366, "wrong": false}
+{"key": "a246406e6eed", "doubt": 0.004217202870315374, "wrong": false}
+{"key": "7b87254c16ba", "doubt": 0.0019087495132528985, "wrong": false}
+{"key": "e57b4b0d7404", "doubt": 0.0010605283294933116, "wrong": false}
+{"key": "7966e85f5452", "doubt": 0.0008758777987597738, "wrong": false}
+{"key": "71af6518e1cb", "doubt": 0.009694742815771033, "wrong": false}
+{"key": "3bac4197f6b7", "doubt": 0.002452402633770045, "wrong": false}
+{"key": "eae7448b1433", "doubt": 0.0029411268837113568, "wrong": false}
+{"key": "a7cb00ddcebc", "doubt": 0.0048971090048934365, "wrong": false}
+{"key": "8cec184bfae9", "doubt": 0.006469357125932507, "wrong": false}
+{"key": "d80ae3452042", "doubt": null, "wrong": true}
+{"key": "6bf243700e66", "doubt": 0.001036402053436014, "wrong": false}
+{"key": "a8537408071c", "doubt": 0.00033675787028275886, "wrong": false}
+{"key": "22520d3ad39c", "doubt": 0.011254981721660003, "wrong": false}
+{"key": "6d5f4d358355", "doubt": 0.010036060588313588, "wrong": false}
+{"key": "a8eb02cadd32", "doubt": 0.0012656843249438244, "wrong": false}
+{"key": "ebc09f0303c9", "doubt": 0.004166492153247784, "wrong": false}
+{"key": "68df08d9dd4c", "doubt": 0.002384118203112658, "wrong": false}
+{"key": "c2392b6ac1a5", "doubt": 0.0007978366559677883, "wrong": false}
+{"key": "66007b80e3b4", "doubt": 0.0006438848404003793, "wrong": false}
+{"key": "f1de68ab9d75", "doubt": 0.007700392958194178, "wrong": true}
+{"key": "6b8806f51cf5", "doubt": 0.5101720706302295, "wrong": false}
+{"key": "feeb404557a6", "doubt": 0.054847354029818794, "wrong": false}
+{"key": "1319cadad448", "doubt": 0.1929194211211509, "wrong": false}
+{"key": "1e112124d98f", "doubt": 0.626114935373253, "wrong": true}
+{"key": "65aa21382b84", "doubt": 0.0292945663390855, "wrong": false}
+{"key": "c303be9f37aa", "doubt": 0.0019017649405256676, "wrong": false}
+{"key": "498fc20c2c17", "doubt": 0.012706494535849133, "wrong": false}
+{"key": "fa3c07c17a0b", "doubt": 0.0008937312521180016, "wrong": false}
+{"key": "746f4f3da0db", "doubt": 0.38434468180576636, "wrong": true}
+{"key": "ba53b7bc66b9", "doubt": 0.0665996298894434, "wrong": false}
+{"key": "b85a650a75a1", "doubt": 0.029553273866007042, "wrong": false}
+{"key": "8871d15289a5", "doubt": 0.00613250984982492, "wrong": false}
+{"key": "4c10c11d51b6", "doubt": 0.00440402661322746, "wrong": false}
+{"key": "42ea6cc06f0f", "doubt": 1.3423813304353713, "wrong": true}
+{"key": "53f38a971aae", "doubt": 0.009626277928440561, "wrong": false}
+{"key": "aa55eab1000f", "doubt": 0.0013005606385636847, "wrong": false}
+{"key": "3d9a0cfb31ba", "doubt": 0.04744375478755771, "wrong": false}
+{"key": "39a0c0b1cd11", "doubt": 0.0002504729620230329, "wrong": false}
+{"key": "3923f48e3eda", "doubt": 0.016608652234884037, "wrong": false}
+{"key": "85b8f72dc398", "doubt": 0.015642594298644088, "wrong": false}
+{"key": "e96d051fc51b", "doubt": 0.006207562015902749, "wrong": false}
+{"key": "74b0688bff5c", "doubt": 0.002678604462134653, "wrong": false}
+{"key": "220a33b9827e", "doubt": 0.031034029334356412, "wrong": false}
+{"key": "05b90ae95eda", "doubt": 0.21779263170985938, "wrong": false}
+{"key": "5af07bcdc28d", "doubt": 0.006084711164142347, "wrong": false}
+{"key": "426aea3adc6f", "doubt": 0.07801952616350079, "wrong": false}
+{"key": "d5b4d8c5e11a", "doubt": 0.0013297623422981117, "wrong": false}
+{"key": "c04f30fef412", "doubt": 0.00845865164454972, "wrong": false}
+{"key": "b4a9594d7217", "doubt": 0.30808504408995674, "wrong": false}
+{"key": "b2b81e3a4d10", "doubt": 0.001722525425540428, "wrong": false}
+{"key": "931d4f264c11", "doubt": 0.010502918372107406, "wrong": false}
+{"key": "f3fe400bb6c5", "doubt": 0.010467485471028404, "wrong": false}
+{"key": "48f786e56dbe", "doubt": 0.14704057992072544, "wrong": false}
+{"key": "abb8ace49376", "doubt": 0.2748683547666847, "wrong": false}
+{"key": "f48420d93f00", "doubt": 0.0005439091097631267, "wrong": false}
+{"key": "b4b87c6a2e7e", "doubt": 0.008120550337774703, "wrong": false}
+{"key": "96be39f96c32", "doubt": 0.002120028743736539, "wrong": false}
+{"key": "776835bdec90", "doubt": null, "wrong": true}
+{"key": "c3359f51fa20", "doubt": 0.0029554201605247817, "wrong": false}
+{"key": "16455b79e24f", "doubt": 0.00023422153069282693, "wrong": false}
+{"key": "b388cb0e8034", "doubt": 0.00035012085901837774, "wrong": false}
+{"key": "29a09f5a6933", "doubt": 0.001756636564822242, "wrong": false}
+{"key": "54ef53a11c1d", "doubt": 0.27740135282065614, "wrong": false}
+{"key": "3b263161172a", "doubt": 0.001695735561004606, "wrong": false}
+{"key": "266b1eea6a2f", "doubt": 0.01914997783330533, "wrong": false}
+{"key": "7730b1450915", "doubt": 0.003110923766152763, "wrong": false}
+{"key": "4e6aabb32616", "doubt": 0.0011539165884332828, "wrong": false}
+{"key": "e2bf36d54b2f", "doubt": 0.0006067034057223361, "wrong": false}
+{"key": "fbaf8900dcaf", "doubt": 0.002760967869861477, "wrong": false}
+{"key": "97e5e639eb8f", "doubt": 0.0027174005480360866, "wrong": false}
+{"key": "cc7b4147ab12", "doubt": 0.004798550266681635, "wrong": false}
+{"key": "925513f5d8ed", "doubt": 0.4529550959063145, "wrong": true}
+{"key": "521196655e65", "doubt": 0.002159181686670936, "wrong": false}
+{"key": "e427e87c453e", "doubt": 0.002872402002094536, "wrong": false}
+{"key": "19daefa21e10", "doubt": 0.0008777538406831494, "wrong": false}
+{"key": "518c859d4465", "doubt": 0.0029966432095159365, "wrong": false}
+{"key": "3458ccdd4afc", "doubt": 0.0024261819684166927, "wrong": false}
+{"key": "944fc24669c8", "doubt": 0.08505035620831719, "wrong": false}
+{"key": "cce1025c8cda", "doubt": 0.011414737749242804, "wrong": false}
+{"key": "c840c72f0b90", "doubt": 0.012000422226813303, "wrong": false}
+{"key": "7f9f576aff93", "doubt": 0.018755359335938734, "wrong": false}
+{"key": "11279b4ab284", "doubt": 0.024575195320467126, "wrong": false}
+{"key": "7d01d81367a5", "doubt": 0.00032168557015711883, "wrong": false}
+{"key": "eb29991cec50", "doubt": 0.03644013078112074, "wrong": false}
+{"key": "acc1f72a1897", "doubt": 0.022313460195077527, "wrong": false}
+{"key": "807f4056ad14", "doubt": 0.004465894804212278, "wrong": false}
+{"key": "f0733d1ed939", "doubt": 0.021924186553448043, "wrong": false}
+{"key": "993f97cd69ef", "doubt": 0.006363622909740381, "wrong": false}
+{"key": "2e6c843d7800", "doubt": 0.001615166615554654, "wrong": false}
+{"key": "ba8938d0ccf9", "doubt": 0.0016100732643892796, "wrong": false}
+{"key": "112779fae6a3", "doubt": 0.0009947104813835981, "wrong": false}
+{"key": "609dc0769a3e", "doubt": 0.0014806872548943015, "wrong": false}
+{"key": "6dc0f7badfec", "doubt": 0.000595582821156185, "wrong": false}
+{"key": "9bbcbb14704a", "doubt": 0.006115332737366105, "wrong": false}
+{"key": "d8dd4f710cf0", "doubt": 0.0019161398362090912, "wrong": false}
+{"key": "fef6d2ec1dac", "doubt": 0.0015449813244527806, "wrong": false}
+{"key": "78da72f6f401", "doubt": 0.12166455328796327, "wrong": false}
+{"key": "819d59447a2b", "doubt": 0.00021222066068000547, "wrong": false}
+{"key": "d9fac508221e", "doubt": 1.3514400035115457, "wrong": true}
+{"key": "3a98e54c0b6c", "doubt": 0.0003273307683446441, "wrong": false}
+{"key": "3b5fb31e2847", "doubt": 0.0017385997976616966, "wrong": false}
+{"key": "0b0e0f4baca4", "doubt": 0.004027609818777401, "wrong": false}
+{"key": "fd8942ca7203", "doubt": 0.5385201688241951, "wrong": true}
+{"key": "8a14dd54a062", "doubt": 0.0010198206964939375, "wrong": false}
+{"key": "442117cc4fda", "doubt": 0.01692917601883975, "wrong": false}
+{"key": "aed87feae489", "doubt": 0.0004703039604605814, "wrong": false}
+{"key": "436a4fc36077", "doubt": 0.006710703522135325, "wrong": false}
+{"key": "ab390cf16b57", "doubt": 0.001433526709597318, "wrong": false}
+{"key": "fd88638d9080", "doubt": 0.022688197388303022, "wrong": false}
+{"key": "599e6df8b749", "doubt": 0.007706478703735333, "wrong": false}
+{"key": "afe23ea40e96", "doubt": 0.005496952754890189, "wrong": false}
+{"key": "9184c3f47a9c", "doubt": 0.0035888829877046267, "wrong": false}
+{"key": "e0057492ca99", "doubt": 0.0018382440000509054, "wrong": false}
+{"key": "027143a8085c", "doubt": 0.39268594185101174, "wrong": false}
+{"key": "c71dcdcdc497", "doubt": 0.002177794917594399, "wrong": false}
+{"key": "9b84a50e97a4", "doubt": 0.013735986185347928, "wrong": false}
+{"key": "795170e00b60", "doubt": 0.0002943593898454298, "wrong": false}
+{"key": "2b3ab70b97a8", "doubt": 0.37970192565170924, "wrong": true}
+{"key": "c242f1237fbe", "doubt": 0.008200881598155558, "wrong": false}
+{"key": "042f9d9c223b", "doubt": 0.07346030906334275, "wrong": true}
+{"key": "dc94bddefde0", "doubt": 0.0013622808603510539, "wrong": false}
+{"key": "46508e61947e", "doubt": 0.0008739346815595325, "wrong": false}
+{"key": "493038d23481", "doubt": 0.0005820517821299911, "wrong": false}
+{"key": "9ec06312abcd", "doubt": 0.0005484486487854903, "wrong": false}
+{"key": "068f0948f2f7", "doubt": 0.015677975177361064, "wrong": false}
+{"key": "a3ade26963da", "doubt": 0.004823896064095407, "wrong": false}
+{"key": "f6ac9ee10976", "doubt": 0.0009213105386652436, "wrong": false}
+{"key": "fff3cd42e574", "doubt": 0.054440854285873495, "wrong": false}
+{"key": "e3a5e908169b", "doubt": 0.01904095488245019, "wrong": false}
+{"key": "a3a31e87718c", "doubt": 0.0012847608658363482, "wrong": false}
+{"key": "c451396683cb", "doubt": 0.004088763461813976, "wrong": false}
+{"key": "ab559097e402", "doubt": 0.00012862403534011027, "wrong": false}
+{"key": "2799ebd0ddd4", "doubt": 0.006334199561420899, "wrong": false}
+{"key": "023ccf1bc84e", "doubt": 0.001708040658724255, "wrong": false}
+{"key": "cbe2f20279f3", "doubt": 0.013945083705054819, "wrong": false}
+{"key": "74b9d06a18ba", "doubt": 0.009285690210240454, "wrong": false}
+{"key": "e41c54e7d73d", "doubt": 0.023163709573511937, "wrong": false}
+{"key": "3a0734c30cc7", "doubt": 0.020519910091008432, "wrong": false}
+{"key": "349412745103", "doubt": 0.0002483748908372416, "wrong": false}
+{"key": "9b113e0aac7d", "doubt": 0.020216616288821668, "wrong": false}
+{"key": "7575c43d6d46", "doubt": 0.30399251996388815, "wrong": false}
+{"key": "e0fcee479a7b", "doubt": 0.0006289110583696646, "wrong": false}
+{"key": "10c20195198a", "doubt": 0.6643410836101896, "wrong": true}
+{"key": "43965804d211", "doubt": 0.7044414922974713, "wrong": true}
+{"key": "ff4d6cc2f4c0", "doubt": 0.009186756554227545, "wrong": false}
+{"key": "2d78093c3a6b", "doubt": 0.8850095367359971, "wrong": false}
+{"key": "2d49ea4d59db", "doubt": 0.0008358558063116078, "wrong": false}
+{"key": "36e73edb3d22", "doubt": 0.05532723490252001, "wrong": false}
+{"key": "5e113381376f", "doubt": 0.009316944491913514, "wrong": false}
+{"key": "b246b3c6ef36", "doubt": 0.5437681224418391, "wrong": false}
+{"key": "69d4a47cefad", "doubt": 0.06260585918917982, "wrong": false}
+{"key": "970623c5ba8f", "doubt": 0.006815489545633708, "wrong": false}
+{"key": "f21694843ac9", "doubt": 0.002526801661329808, "wrong": false}
+{"key": "0905c8143f15", "doubt": 0.0029018744629615146, "wrong": false}
+{"key": "59c8c6ea11ac", "doubt": 0.0008424324811023905, "wrong": false}
+{"key": "127fa2a3d4f6", "doubt": 0.00221781318290902, "wrong": true}
+{"key": "71017f0dcf6d", "doubt": 0.0020626078206842473, "wrong": false}
+{"key": "9bcd51abfb3e", "doubt": 0.002835963635349102, "wrong": false}
+{"key": "e0e14bfa7531", "doubt": 0.0076910463257251534, "wrong": false}
+{"key": "8ecc0b1530c1", "doubt": 0.06443969859382187, "wrong": false}
+{"key": "cd2d296d85fb", "doubt": 0.003743435859913813, "wrong": false}
+{"key": "3af7f30ecbc6", "doubt": 0.00631656800396439, "wrong": false}
+{"key": "ca950334c1fb", "doubt": 0.00015762523585183526, "wrong": false}
+{"key": "d7398272add7", "doubt": 0.5519765107817054, "wrong": false}
+{"key": "fa45422226d2", "doubt": 0.002477443420127701, "wrong": false}
+{"key": "53dcfb2dceca", "doubt": 0.0009788795161471571, "wrong": false}
+{"key": "3664979185ef", "doubt": 0.3068763930018601, "wrong": true}
+{"key": "9ab35ef0242e", "doubt": 0.18585056093497979, "wrong": true}
+{"key": "43f75a04808b", "doubt": 0.009824711105863923, "wrong": false}
+{"key": "cdd02962a9e5", "doubt": 0.0008357774428615618, "wrong": false}
+{"key": "13969a659954", "doubt": 0.003554795415838274, "wrong": false}
+{"key": "cf7d9852ddc3", "doubt": 0.11272571912923751, "wrong": false}
+{"key": "8eef6f89c3c3", "doubt": 0.0005393262991570036, "wrong": false}
+{"key": "8fe2b7a74cd8", "doubt": 0.0003080220151843901, "wrong": false}
+{"key": "a79934adfe75", "doubt": 0.42742943776792575, "wrong": false}
+{"key": "e20b9cd01c69", "doubt": 0.010514371183552695, "wrong": false}
+{"key": "531a65c1d971", "doubt": 0.032921797729820027, "wrong": false}
+{"key": "98dded56467c", "doubt": 0.0018946470641933277, "wrong": false}
+{"key": "98d3b4977a73", "doubt": 0.0010712243162157688, "wrong": false}
+{"key": "0c1907ef8ada", "doubt": 0.0019359203762209017, "wrong": false}
+{"key": "6cb161ccc794", "doubt": 0.008940682802063806, "wrong": false}
+{"key": "030cdc02f8a7", "doubt": 0.002259595174931547, "wrong": false}
+{"key": "90a32be9b555", "doubt": 0.0012707947825290793, "wrong": false}
+{"key": "5c2ba6cbcbdb", "doubt": 0.028333568499902755, "wrong": false}
+{"key": "23af967f95f3", "doubt": 0.012604662064208232, "wrong": false}
+{"key": "b9b9e791e53c", "doubt": 0.07310064820880278, "wrong": false}
+{"key": "fcc20b088a28", "doubt": 0.0005684642639633166, "wrong": false}
+{"key": "3f65a6341054", "doubt": 0.0008896083869652624, "wrong": false}
+{"key": "899cff0eaa2b", "doubt": 0.0005040969160596323, "wrong": false}
+{"key": "dd1b15bbc51a", "doubt": 0.12233568178706136, "wrong": true}
+{"key": "a9192e0e6891", "doubt": 0.11008058241761128, "wrong": false}
+{"key": "d51597e67765", "doubt": 0.14293544394124977, "wrong": false}
+{"key": "d2038fcaf253", "doubt": 0.007695029574669138, "wrong": false}
+{"key": "feac2b3750a2", "doubt": 0.05409014932062939, "wrong": true}
+{"key": "2ac638afb003", "doubt": 0.0035622505739897068, "wrong": true}
+{"key": "8c81e3c4fafb", "doubt": 0.0005186876355609405, "wrong": false}
+{"key": "000ac3223dfc", "doubt": 0.027633123620123184, "wrong": false}
+{"key": "a8d41ef0f555", "doubt": 0.0014287220444567817, "wrong": false}
+{"key": "c1b1bb657983", "doubt": 0.02658083989662309, "wrong": false}
+{"key": "8431bd549265", "doubt": 0.0006748239366625435, "wrong": false}
+{"key": "e1ae281a3e1e", "doubt": 0.0009318015638599176, "wrong": false}
+{"key": "c0cc50bd94a5", "doubt": 0.0339199995514554, "wrong": true}
+{"key": "24e041caf566", "doubt": 0.005406804969013131, "wrong": false}
+{"key": "692f5971c264", "doubt": 0.0010130992462934361, "wrong": false}
+{"key": "6f6fedb30463", "doubt": 0.0014378860369091938, "wrong": false}
+{"key": "c1a18d61d2ae", "doubt": 0.0025009947338105205, "wrong": false}
+{"key": "60b43e8d8a89", "doubt": 0.00020931965566666654, "wrong": false}
+{"key": "ee289c10a049", "doubt": 0.003331872320652286, "wrong": false}
+{"key": "ced37e1cf06b", "doubt": 0.029387240755994477, "wrong": false}
+{"key": "072c732a7bcd", "doubt": 0.00043730787936690715, "wrong": false}
+{"key": "b877be95144a", "doubt": 0.0005156737743142829, "wrong": false}
+{"key": "d4cfa2d1d253", "doubt": 0.002920485796118838, "wrong": false}
+{"key": "b34d629c996e", "doubt": 0.04440020165642022, "wrong": false}
+{"key": "2c79117fe776", "doubt": 0.5191266066506042, "wrong": true}
+{"key": "4a3d04bb0725", "doubt": 0.0015649784177691544, "wrong": false}
+{"key": "12f50304cce5", "doubt": 0.04512524754758427, "wrong": true}
+{"key": "afe2a876905a", "doubt": 0.2780544898012954, "wrong": false}
+{"key": "e4a23dd03105", "doubt": 0.0012311025961551317, "wrong": false}
+{"key": "a24c9bfdf81c", "doubt": 0.0035297704563025333, "wrong": false}
+{"key": "5abda4f73f71", "doubt": 0.007776866833859936, "wrong": false}
+{"key": "e3482569a6fa", "doubt": 0.004598395373357487, "wrong": false}
+{"key": "9d2c518d07fc", "doubt": 0.26289276572704273, "wrong": true}
+{"key": "3427d0521b8d", "doubt": 0.0018479454649579807, "wrong": false}
+{"key": "0a42f213b85a", "doubt": 0.002614085858936264, "wrong": false}
+{"key": "be9ef18793ac", "doubt": 0.0014399678672895656, "wrong": false}
+{"key": "a03c7d44d7c0", "doubt": 0.0023729329072148613, "wrong": false}
+{"key": "6bf6d55f6f62", "doubt": 0.0027810500277071363, "wrong": false}
+{"key": "e5c501e6da7c", "doubt": 0.002457687013064841, "wrong": false}
+{"key": "ff576d61263d", "doubt": 0.0008121257821666294, "wrong": false}
+{"key": "eb4d5f86a0a1", "doubt": 0.002041720118127288, "wrong": false}
+{"key": "be65460cb6cf", "doubt": 0.0009227704020674127, "wrong": false}
+{"key": "700e234ba070", "doubt": 0.006621907612347103, "wrong": false}
+{"key": "eabd1aab8677", "doubt": 0.18362440642872477, "wrong": true}
+{"key": "7fd90f7fc986", "doubt": 0.0044887816062362225, "wrong": false}
+{"key": "bb661d90dbde", "doubt": 0.002896253845091818, "wrong": false}
+{"key": "4f7ea8836da6", "doubt": 0.004306243743300459, "wrong": false}
+{"key": "5a9166980d37", "doubt": 0.010318255731607313, "wrong": false}
+{"key": "593152492457", "doubt": 0.0007377675360396922, "wrong": false}
+{"key": "9a92daf684cb", "doubt": 0.0014285986618055308, "wrong": false}
+{"key": "f5eae32a339c", "doubt": 0.15994358311854773, "wrong": false}
+{"key": "66bc98467f90", "doubt": 0.014397791181688806, "wrong": false}
+{"key": "ce7baab99885", "doubt": 0.0018277595660944842, "wrong": false}
+{"key": "a202d3730d79", "doubt": 0.0005393486005257043, "wrong": false}
+{"key": "00690cb47e18", "doubt": 0.02506164552750661, "wrong": false}
+{"key": "9481ecb8cade", "doubt": 0.08406644359941329, "wrong": false}
+{"key": "32383a1b5d83", "doubt": 0.00396676900831489, "wrong": false}
+{"key": "f6be3d01c4e3", "doubt": 0.01999249625506814, "wrong": false}
+{"key": "f6a114d6243f", "doubt": 0.04222351497786448, "wrong": false}
+{"key": "d256a2061368", "doubt": 0.0013634462420411045, "wrong": false}
+{"key": "6eddc52637db", "doubt": 0.005816929953327527, "wrong": false}
+{"key": "2c49ce6a877d", "doubt": 0.4569624021588365, "wrong": false}
+{"key": "b1e8191a0b9e", "doubt": 0.0001543515851486671, "wrong": false}
+{"key": "cdd4d5df6a3c", "doubt": 0.006694437174989534, "wrong": false}
+{"key": "7976b1718f38", "doubt": 0.008447661406229259, "wrong": false}
+{"key": "e9a0b195a8ee", "doubt": 0.004332619030122942, "wrong": false}
+{"key": "adddbb1f7636", "doubt": 0.19801805103776948, "wrong": false}
+{"key": "db371c54cab1", "doubt": 0.008976643310959586, "wrong": false}
+{"key": "de364062bd04", "doubt": 0.03328710266902324, "wrong": false}
+{"key": "4e7291cbf942", "doubt": 0.03184114251033697, "wrong": false}
+{"key": "7474e0ba7131", "doubt": 0.0009593021218562458, "wrong": false}
+{"key": "54dd22c49736", "doubt": 0.004989329368941246, "wrong": false}
+{"key": "b7fc0729d3f5", "doubt": 0.00682237308735541, "wrong": false}
+{"key": "22b3b835ea92", "doubt": 0.0009519569817629967, "wrong": false}
+{"key": "46bd457199f5", "doubt": 0.11713980490978079, "wrong": true}
+{"key": "42cd7d72340f", "doubt": 0.18664042685293836, "wrong": true}
+{"key": "f27d95246c08", "doubt": 0.00039852128493544556, "wrong": false}
+{"key": "7057673a748b", "doubt": 0.0018891658466503023, "wrong": false}
+{"key": "ccc03f5799e9", "doubt": 0.08152808457474958, "wrong": false}
+{"key": "d97f3baa126d", "doubt": 0.018796178889557574, "wrong": false}
+{"key": "f3bde20e3349", "doubt": 0.0013601560537887206, "wrong": false}
+{"key": "ae5b08627b2d", "doubt": 0.0008010900611178483, "wrong": false}
+{"key": "141092de7853", "doubt": 0.289211497100563, "wrong": true}
+{"key": "2b54f2744101", "doubt": 0.003536011785815342, "wrong": false}
+{"key": "a395a82db4ef", "doubt": 0.08970637806477791, "wrong": false}
+{"key": "9a13ee919ee7", "doubt": 0.8571196356586122, "wrong": false}
+{"key": "64e6df420fb1", "doubt": 0.0372202247760838, "wrong": false}
+{"key": "faa3a04df9be", "doubt": 0.0015511559922077082, "wrong": false}
+{"key": "db8555d80e99", "doubt": 0.0005177267215555255, "wrong": false}
+{"key": "5f9b73bef725", "doubt": 0.0005400493341534625, "wrong": false}
+{"key": "06d41992c5cf", "doubt": 0.0009736474499137856, "wrong": false}
+{"key": "d39bdb1bc7d6", "doubt": 0.002779297893950267, "wrong": false}
+{"key": "eb0a57b49133", "doubt": 0.0017759244719890892, "wrong": false}
+{"key": "071cdee9bfd6", "doubt": 0.008306093265038554, "wrong": false}
+{"key": "1cd0168954b5", "doubt": 0.0077432539700399705, "wrong": false}
+{"key": "7517895b5c8c", "doubt": 0.0009975163245807966, "wrong": false}
+{"key": "ab32997583cb", "doubt": 0.008118914628090296, "wrong": false}
+{"key": "bef5c15a7766", "doubt": 0.017225817506479123, "wrong": false}
+{"key": "9605dcd6b82e", "doubt": 0.0016889541684856147, "wrong": false}
+{"key": "c4643448fd1d", "doubt": 0.16830893413185669, "wrong": true}
+{"key": "9ae1076d7ddd", "doubt": 0.002634043414752835, "wrong": false}
+{"key": "19f4a29d0485", "doubt": 0.725958715261732, "wrong": false}
+{"key": "5e4a5349b5cc", "doubt": 0.011757603600727012, "wrong": false}
+{"key": "5c376bca9cb7", "doubt": 0.001363178396115047, "wrong": false}
+{"key": "66b967a39ae1", "doubt": 0.0008654189367825067, "wrong": false}
+{"key": "0e090ced06df", "doubt": 0.0005915259486932916, "wrong": false}
+{"key": "387d11ede0df", "doubt": 0.35955135066476257, "wrong": true}
+{"key": "2328d41c2db8", "doubt": 0.3124831416852131, "wrong": true}
+{"key": "55f6f48281c5", "doubt": 0.11103442460888552, "wrong": false}
+{"key": "7ee0f3c4915f", "doubt": 0.0018635080636146284, "wrong": false}
+{"key": "82f525a00014", "doubt": 0.8135881274476615, "wrong": true}
+{"key": "0e8a1c69befd", "doubt": 0.33210183303945984, "wrong": false}
+{"key": "5107bdb05a13", "doubt": 0.0005817131486299143, "wrong": false}
+{"key": "0317fe0274e0", "doubt": 0.0011719459616852186, "wrong": false}
+{"key": "26369ccc4dd8", "doubt": 0.00048268116971799025, "wrong": false}
+{"key": "a4f9bfd8e082", "doubt": 0.001269471795609046, "wrong": false}
+{"key": "79058acf7f0f", "doubt": 0.0009960741141390559, "wrong": false}
+{"key": "7d1dcddeabe1", "doubt": 0.009468503471343228, "wrong": false}
+{"key": "bfda1a666f77", "doubt": 0.0014396178045857043, "wrong": false}
+{"key": "5a3bd4ef4d0e", "doubt": 0.018815425254869542, "wrong": false}
+{"key": "046a6ed6a434", "doubt": 0.0005362957508301642, "wrong": false}
+{"key": "31f1af1b0424", "doubt": 0.48973439481949843, "wrong": true}
+{"key": "b515549fdbab", "doubt": 0.5537401570363272, "wrong": true}
+{"key": "ee46f862a1e5", "doubt": 0.00490466049547009, "wrong": false}
+{"key": "61cceedd59b2", "doubt": 0.0019991451548980227, "wrong": false}
+{"key": "f305565d32ca", "doubt": 0.0991523239085222, "wrong": false}
+{"key": "e109d989d383", "doubt": 0.014830083051021471, "wrong": false}
+{"key": "535cb83ac7cc", "doubt": 0.026447880551127654, "wrong": false}
+{"key": "e5a96a8e4c1b", "doubt": 0.006501409635673529, "wrong": false}
+{"key": "be4bf800c416", "doubt": 0.0025414085866798386, "wrong": false}
+{"key": "3e8ce6e97a5a", "doubt": 0.003149947384833075, "wrong": false}
+{"key": "819e3d12ffd8", "doubt": 0.0009875912768812186, "wrong": false}
+{"key": "d36f8407759b", "doubt": 0.0012813589690530616, "wrong": false}
+{"key": "4e7c8d3d7bda", "doubt": 0.013571540277783045, "wrong": false}
+{"key": "d8a4ab2f456f", "doubt": 0.0010994380515254522, "wrong": false}
+{"key": "18244ac11f60", "doubt": 0.0012541984283038611, "wrong": false}
+{"key": "685710ae1fbe", "doubt": 0.0041664969999166985, "wrong": false}
+{"key": "3904c4a2d4b9", "doubt": 0.0011960373464245042, "wrong": false}
+{"key": "d3f626c27442", "doubt": 0.0014355104547994662, "wrong": false}
+{"key": "c30d2725e37e", "doubt": 0.007090378858854209, "wrong": false}
+{"key": "1b578e649389", "doubt": 0.02044543756153526, "wrong": false}
+{"key": "66b212d5c4d5", "doubt": 0.001771050425373442, "wrong": false}
+{"key": "593fdcc661d4", "doubt": 0.06322851686295737, "wrong": false}
+{"key": "426d08fb28c9", "doubt": 0.0040947295818979474, "wrong": false}
+{"key": "5a51155058b6", "doubt": 0.008625269246648823, "wrong": false}
+{"key": "7352f4097c0d", "doubt": 0.0004174509121545279, "wrong": false}
+{"key": "84af0d61307c", "doubt": 0.0035729047481298966, "wrong": true}
+{"key": "60ed117f4eff", "doubt": 0.0005795291492641532, "wrong": false}
+{"key": "cc0a8679e7a4", "doubt": 0.0012871366429387883, "wrong": false}
+{"key": "45cc898b41d0", "doubt": 0.006338594699081668, "wrong": false}
+{"key": "29d2b812cd97", "doubt": 0.5192420297721434, "wrong": true}
+{"key": "e0c7bc18b505", "doubt": 0.001294990979156153, "wrong": false}
+{"key": "3fcd29f475ee", "doubt": 0.006080937126050844, "wrong": false}
+{"key": "a821e5888765", "doubt": 0.029806784712614415, "wrong": false}
+{"key": "9c9f155b6089", "doubt": 0.3028143927450231, "wrong": false}
+{"key": "4cea575419c4", "doubt": 0.0002999355826747462, "wrong": false}
+{"key": "0eb7fd8a9745", "doubt": 0.002594646149665788, "wrong": false}
+{"key": "003acf5b7047", "doubt": 0.7053454337792596, "wrong": true}
+{"key": "5e5fb0a02c4e", "doubt": 0.3288531942701596, "wrong": false}
+{"key": "d828a8c8b4db", "doubt": 0.0038361842561336987, "wrong": false}
+{"key": "c693c24d1fcf", "doubt": 0.0018346910441422318, "wrong": false}
+{"key": "f9bf39e8f87f", "doubt": 0.5357479362263071, "wrong": false}
+{"key": "0ea96ec166e7", "doubt": 0.017675734817094658, "wrong": false}
+{"key": "515871f8d043", "doubt": 0.0031988250721855815, "wrong": false}
+{"key": "a967f47f7d04", "doubt": 0.00129189985897761, "wrong": false}
+{"key": "2464d50b5f7e", "doubt": 0.004914608456401282, "wrong": false}
+{"key": "b819537815f6", "doubt": 0.00043777939806746594, "wrong": false}
+{"key": "d636224c3c3e", "doubt": 0.0055452158190682265, "wrong": false}
+{"key": "b187a46af429", "doubt": 0.002154437606073387, "wrong": false}
+{"key": "955e61ce3e0d", "doubt": 0.002158759329602005, "wrong": false}
+{"key": "647fc7962448", "doubt": 0.012227695726846994, "wrong": false}
+{"key": "d5a6d68fe371", "doubt": 0.002483813309252948, "wrong": false}
+{"key": "7ac867b48ce9", "doubt": 0.0004305532413260585, "wrong": false}
+{"key": "05db293193de", "doubt": 0.0008742886646283678, "wrong": false}
+{"key": "89ae3ca1377a", "doubt": 0.021171531709626237, "wrong": false}
+{"key": "d9a0f85b93c7", "doubt": 0.12833777561204188, "wrong": false}
+{"key": "27705326a66d", "doubt": 0.009767063101550923, "wrong": false}
+{"key": "ebaaa95c57c7", "doubt": 0.009391599424015667, "wrong": false}
+{"key": "bd48cd2569ae", "doubt": 0.6023000767548156, "wrong": true}
+{"key": "36898a3aca87", "doubt": 0.01469567865184459, "wrong": false}
+{"key": "5fea39cd09ab", "doubt": 0.0003926637184070422, "wrong": false}
+{"key": "a82b76ae6ff9", "doubt": 0.0010894900901077752, "wrong": false}
+{"key": "03b190f22ca7", "doubt": 0.0034926420214388253, "wrong": false}
+{"key": "bbc88b53547a", "doubt": 0.000986011643153107, "wrong": false}
+{"key": "bc84af019e75", "doubt": 0.0006091905642213422, "wrong": false}
+{"key": "ce7fea8ca27c", "doubt": 0.37738540557450095, "wrong": true}
+{"key": "e0923a437c98", "doubt": 0.0059703961133781396, "wrong": false}
+{"key": "da40250d745a", "doubt": 0.005324417984462808, "wrong": false}
+{"key": "007d910ab498", "doubt": 0.004233603110711218, "wrong": false}
+{"key": "1480e98045b3", "doubt": 0.0033197164852460546, "wrong": false}
+{"key": "6bbcff61106b", "doubt": 0.022532833802420365, "wrong": false}
+{"key": "1aa192e43fe6", "doubt": 0.03516988671121127, "wrong": false}
+{"key": "4cbcd7be3741", "doubt": 0.0010879427392677824, "wrong": false}
+{"key": "23ad1a51bd02", "doubt": 0.0013092483031478558, "wrong": false}
+{"key": "7f5d9f461ada", "doubt": 0.10456541017234397, "wrong": true}
+{"key": "966be3560a99", "doubt": 0.0006901763149177184, "wrong": false}
+{"key": "1aedb9763ba9", "doubt": 0.0003171790961287536, "wrong": false}
+{"key": "1858dee5ba71", "doubt": 0.0014510159086843207, "wrong": false}
+{"key": "9f931f66d5b9", "doubt": 0.004702304775472093, "wrong": false}
+{"key": "d353aa0f2a61", "doubt": 0.003896822295778433, "wrong": false}
+{"key": "a92d3c730d08", "doubt": 0.0007678888211507004, "wrong": false}
+{"key": "db47e7667ed1", "doubt": 0.00355786722843714, "wrong": false}
+{"key": "27e383d75c59", "doubt": 0.004229300280615759, "wrong": false}
+{"key": "047e4abd1ceb", "doubt": 0.010808375283159241, "wrong": false}
+{"key": "49402bac8625", "doubt": 0.001622492439269055, "wrong": false}
+{"key": "4d2252693f5b", "doubt": 0.0007914683965113765, "wrong": false}
+{"key": "ab1ed037c36f", "doubt": 0.5071893925612372, "wrong": true}
+{"key": "3f2a8ed4be04", "doubt": 0.0035444877419954727, "wrong": false}
+{"key": "a9e8882aff01", "doubt": 0.006249244700019879, "wrong": false}
+{"key": "7c95fdee30fc", "doubt": 0.006520384765903806, "wrong": false}
+{"key": "b61111365ff6", "doubt": 0.012688557401354321, "wrong": false}
+{"key": "51b4d95ac5c1", "doubt": 0.3387029953265761, "wrong": true}
+{"key": "5edb94932383", "doubt": 0.002621331405559048, "wrong": false}
+{"key": "07abcca963fb", "doubt": 0.00015384168554106995, "wrong": false}
+{"key": "2c2fc2e69e46", "doubt": 0.40915139595924416, "wrong": true}
+{"key": "83e867cf3925", "doubt": 0.753976253869066, "wrong": true}
+{"key": "5d8e2c0a1d44", "doubt": 0.007292327010353593, "wrong": false}
+{"key": "d1a6bfc98766", "doubt": 0.04059551948189072, "wrong": true}
+{"key": "66edd7802518", "doubt": 0.007871407400924625, "wrong": false}
+{"key": "3354460797f5", "doubt": 0.011170705973808159, "wrong": false}
+{"key": "598f2e8ac899", "doubt": 0.005215855961528285, "wrong": false}
+{"key": "1386ead0633d", "doubt": 0.0014381400616972934, "wrong": false}
+{"key": "ca7a35263a34", "doubt": 0.00028910056987524615, "wrong": false}
+{"key": "9b60b97c7c4a", "doubt": 0.0008422957613790588, "wrong": false}
+{"key": "da66f5b3873b", "doubt": 0.0013235736349970916, "wrong": false}
+{"key": "a75b9b2dde52", "doubt": 0.002130887479446531, "wrong": false}
+{"key": "e3fde2b66f55", "doubt": 0.0007493666745930045, "wrong": false}
+{"key": "f4d3d3101b6f", "doubt": 0.04298501011792735, "wrong": false}
+{"key": "81c43dfff79e", "doubt": 0.12473173736553288, "wrong": false}
+{"key": "b628a4558d0c", "doubt": 0.010451917791185828, "wrong": true}
+{"key": "b5524790b3f2", "doubt": 0.1039253354591304, "wrong": false}
+{"key": "875739148238", "doubt": 0.046200282886477866, "wrong": false}
+{"key": "3d210e95dab6", "doubt": 0.005024063995053849, "wrong": false}
+{"key": "b3ec60c74bfc", "doubt": 0.0008791989047625689, "wrong": false}
+{"key": "d3cc7f28f353", "doubt": 0.0028932179365515555, "wrong": false}
+{"key": "4ca73e7e32e6", "doubt": 0.0029751038211035274, "wrong": false}
+{"key": "e28b92dca44c", "doubt": 0.0026337532651107085, "wrong": false}
+{"key": "1ead8b1b5cd3", "doubt": 0.002011669207322417, "wrong": false}
+{"key": "e29783e3565d", "doubt": 0.0008751255916388401, "wrong": false}
+{"key": "9620367244dc", "doubt": 0.004233328226059463, "wrong": false}
+{"key": "94fdb367c638", "doubt": 0.00043964008177888844, "wrong": false}
+{"key": "57ed4498e2d8", "doubt": 0.00351531967449135, "wrong": false}
+{"key": "2c7b8fa10dac", "doubt": 0.009314291664798486, "wrong": false}
+{"key": "f1efdd6c0596", "doubt": 0.0941160859114554, "wrong": false}
+{"key": "1bdeb9c86282", "doubt": 0.00029532694975594495, "wrong": false}
+{"key": "e574ec8d5506", "doubt": 0.7942242853801604, "wrong": false}
+{"key": "7062b84d94ac", "doubt": 0.4430424028434237, "wrong": false}
+{"key": "85124fa66b44", "doubt": 0.0014822334850635563, "wrong": false}
+{"key": "6874fd6e56f7", "doubt": 0.004344901854209633, "wrong": false}
+{"key": "6e9145e4d9cb", "doubt": 0.0021824800875772238, "wrong": false}
+{"key": "9888f85ad9a5", "doubt": 0.004330764238181369, "wrong": false}
+{"key": "5983a434070c", "doubt": 0.0009982027451224424, "wrong": false}
+{"key": "b9dc35a87d40", "doubt": 0.003074472555450698, "wrong": false}
+{"key": "7eaab468b02e", "doubt": 0.11782925509003304, "wrong": false}
+{"key": "e66740c66a1a", "doubt": 0.005295054926752421, "wrong": false}
+{"key": "f80a5a587dac", "doubt": 0.0007725912698631607, "wrong": false}
+{"key": "6b1e9be4575e", "doubt": 0.000511187764031604, "wrong": false}
+{"key": "957fd367e962", "doubt": 0.0009504126238976483, "wrong": false}
+{"key": "0e7a6d4567a0", "doubt": 0.06945222021975436, "wrong": true}
+{"key": "7ed379b153cb", "doubt": 0.013346502702917684, "wrong": false}
+{"key": "3f1abdfcb598", "doubt": 0.23800260460821884, "wrong": false}
+{"key": "4dc942d73a04", "doubt": 0.22294012426165857, "wrong": true}
+{"key": "264f9f709ab4", "doubt": 0.027490426610505114, "wrong": false}
+{"key": "3953431a1d9a", "doubt": 0.0010675646850775457, "wrong": false}
+{"key": "3ce2509e3961", "doubt": 0.0010911690393190024, "wrong": false}
+{"key": "27ec16d34119", "doubt": 0.0017242572250275145, "wrong": false}
+{"key": "bcec36209268", "doubt": 0.09976973842555797, "wrong": false}
+{"key": "173253467dcb", "doubt": 0.0005708399275760991, "wrong": false}
+{"key": "03db854575b8", "doubt": 0.0018182136386940522, "wrong": false}
+{"key": "64d6ea3805b3", "doubt": 0.007316865065712359, "wrong": false}
+{"key": "09196fffe286", "doubt": 0.03373980479312435, "wrong": false}
+{"key": "3f0d7b644327", "doubt": 0.038784947148786414, "wrong": false}
+{"key": "801db96cc71f", "doubt": 0.40117756566529783, "wrong": false}
+{"key": "fef541a6da36", "doubt": 0.002011193879438641, "wrong": false}
+{"key": "dde3222ee49b", "doubt": 0.03563495418390089, "wrong": true}
+{"key": "d0428eb35eb8", "doubt": 0.0011221917237765244, "wrong": false}
+{"key": "6301567ec38d", "doubt": 0.3369890273588223, "wrong": false}
+{"key": "0ca9b3fb122b", "doubt": 0.0017770748436826988, "wrong": false}
+{"key": "fcd6a8ec3701", "doubt": 0.0006738815730775535, "wrong": false}
+{"key": "73e4c30b7915", "doubt": 0.0015999801290269811, "wrong": false}
+{"key": "b70e1d3ad28f", "doubt": 0.5957266134266428, "wrong": false}
+{"key": "cb26944e2f96", "doubt": 0.02734626726377606, "wrong": false}
+{"key": "44fdb10d7fca", "doubt": 0.0017850019095407908, "wrong": false}
+{"key": "a88f3b2b4a45", "doubt": 0.0008017621435645351, "wrong": false}
+{"key": "0640574b7d58", "doubt": 0.0006718450028332784, "wrong": false}
+{"key": "b007f99715b3", "doubt": 0.002428199864597391, "wrong": false}
+{"key": "69660849cef2", "doubt": 0.0006979887302708311, "wrong": false}
+{"key": "34ba71351646", "doubt": 0.4157343961286522, "wrong": false}
+{"key": "8a5e76f6b2bc", "doubt": 0.0004018722482659839, "wrong": false}
+{"key": "527fc6eb59ae", "doubt": 0.0037735503790510606, "wrong": false}
+{"key": "762d3be65556", "doubt": 0.0007034383824872963, "wrong": false}
+{"key": "da91f497123b", "doubt": 0.007411229219751201, "wrong": false}
+{"key": "7a01f9cb4aa5", "doubt": 0.007321874294407828, "wrong": false}
+{"key": "5c8b796feb93", "doubt": 0.0003385884970731616, "wrong": false}
+{"key": "b3b38dca54ab", "doubt": 0.18044722854460737, "wrong": false}
+{"key": "c7f9b3bef399", "doubt": 0.00041760766977164273, "wrong": false}
+{"key": "93f82031efef", "doubt": 0.0032415560533304148, "wrong": false}
+{"key": "c92091a35dd7", "doubt": 0.31179251313747336, "wrong": false}
+{"key": "b114ccc6964d", "doubt": 0.003653690711439874, "wrong": false}
+{"key": "8e77be57e7dc", "doubt": 0.001643546682066677, "wrong": false}
+{"key": "ce5c515b0175", "doubt": null, "wrong": true}
+{"key": "3eae0351b0f8", "doubt": 0.0006723561660072225, "wrong": false}
+{"key": "4c3f5aea864b", "doubt": 0.011852882835678211, "wrong": false}
+{"key": "70c2f2a23f7e", "doubt": 0.2915932763768653, "wrong": false}
+{"key": "8f66c03ce68b", "doubt": 0.005218316818022086, "wrong": false}
+{"key": "19e4df0ec0db", "doubt": 0.06335559091438618, "wrong": true}
+{"key": "f0d21ba23f28", "doubt": 0.0013153481178023033, "wrong": false}
+{"key": "ab8f1f40b0ae", "doubt": 0.007178933260849005, "wrong": false}
+{"key": "d69582a4f269", "doubt": 0.000901729224605771, "wrong": false}
+{"key": "ee8c4c53e790", "doubt": 0.0014276803288768808, "wrong": false}
+{"key": "05ec4f9e365e", "doubt": 0.6865640433835416, "wrong": true}
+{"key": "36e5cbfc6313", "doubt": 0.004977907714224604, "wrong": false}
+{"key": "bfa5b21e804a", "doubt": 0.3165644405206569, "wrong": false}
+{"key": "ab2e7d179819", "doubt": 0.17355195300045761, "wrong": false}
+{"key": "46142007c7a4", "doubt": 0.0010352322430588754, "wrong": false}
+{"key": "e8ef3215fd38", "doubt": 0.0010789347445656267, "wrong": false}
+{"key": "02c955cb5fb5", "doubt": 0.0003207271388889081, "wrong": false}
+{"key": "65560e060bb9", "doubt": 0.5850057369298929, "wrong": false}
+{"key": "b69823bff788", "doubt": 0.005744210988069333, "wrong": false}
+{"key": "0d76b4cfb7e0", "doubt": 0.0013703735924751684, "wrong": false}
+{"key": "de75ba0903fd", "doubt": 0.0006513486611323413, "wrong": false}
+{"key": "135b8fa24026", "doubt": 0.005358275581855627, "wrong": false}
+{"key": "ce16da2cfb3a", "doubt": 0.001006459100979103, "wrong": false}
+{"key": "4d945fc1e3e0", "doubt": 0.00295069321603941, "wrong": false}
+{"key": "b6fcd24644f4", "doubt": 0.008497842325722826, "wrong": false}
+{"key": "d6506604bfb8", "doubt": 0.010483268312276972, "wrong": false}
+{"key": "900ba8e38196", "doubt": 0.01834048034897583, "wrong": false}
+{"key": "f151961c1e97", "doubt": 0.009382732855549736, "wrong": true}
+{"key": "d626fd225554", "doubt": 0.03091329417482297, "wrong": false}
+{"key": "bf79f3f1003d", "doubt": 0.0005680183646784328, "wrong": false}
+{"key": "af33bc5a73b3", "doubt": 0.0021482250236726456, "wrong": false}
+{"key": "c576db5db899", "doubt": 0.00841580381054788, "wrong": false}
+{"key": "80e030e9f6ed", "doubt": 0.00045073923873517087, "wrong": false}
+{"key": "25dbd362569c", "doubt": 0.2669512527912219, "wrong": false}
+{"key": "f6f7c5ddcee5", "doubt": 0.0005382884251349657, "wrong": false}
+{"key": "e20efaed4ea8", "doubt": 0.08001657280960017, "wrong": false}
+{"key": "14d84769e09c", "doubt": 0.0022936222003928047, "wrong": false}
+{"key": "45b729561bc1", "doubt": 0.010759155945359714, "wrong": false}
+{"key": "41a182364ac7", "doubt": 0.053987607404066974, "wrong": false}
+{"key": "5ead28df79eb", "doubt": 0.004838706902622116, "wrong": false}
+{"key": "404fb6249f07", "doubt": 0.0007980734389710421, "wrong": false}
+{"key": "3747c507951b", "doubt": 0.001973754190382538, "wrong": false}
+{"key": "608ebd1b105c", "doubt": 0.0037775378462355388, "wrong": false}
+{"key": "f8dc7e971f60", "doubt": 0.0010897894770978444, "wrong": false}
+{"key": "62a936945577", "doubt": 0.0024248459280447974, "wrong": false}
+{"key": "7056d984d33f", "doubt": 0.006580872174308467, "wrong": false}
+{"key": "ae9cb49fabf4", "doubt": 0.0013368578678220134, "wrong": false}
+{"key": "37f52fddf71d", "doubt": 0.8943511727955252, "wrong": true}
+{"key": "fd403e8076fd", "doubt": 0.0990286613315739, "wrong": false}
+{"key": "b9a2a879b7db", "doubt": 0.00043622377295196287, "wrong": false}
+{"key": "1feb411ef92a", "doubt": 0.02357757672207367, "wrong": false}
+{"key": "9a9ea61cdd3a", "doubt": 0.0031129871748841937, "wrong": false}
+{"key": "ef2f6e823436", "doubt": 0.010044077964920746, "wrong": false}
+{"key": "432a3e9ef964", "doubt": 0.0049186800888633385, "wrong": false}
+{"key": "720b66f62528", "doubt": 0.4881775550806986, "wrong": false}
+{"key": "e90da5143be0", "doubt": 0.014596867402144264, "wrong": false}
+{"key": "2ef174e49b2a", "doubt": 0.0005548124053616651, "wrong": false}
+{"key": "677ea0d9904c", "doubt": 0.0009037895511634548, "wrong": false}
+{"key": "0c208e0c45b0", "doubt": 0.0011022374893920389, "wrong": false}
+{"key": "472c91b94392", "doubt": 0.010507830664531159, "wrong": false}
+{"key": "22c8aa8feff8", "doubt": 0.06936832349859369, "wrong": true}
+{"key": "a1878f7b3b71", "doubt": 0.0018664262131168306, "wrong": false}
+{"key": "79fa4d0ae686", "doubt": 0.201005234044269, "wrong": false}
+{"key": "638318734b4c", "doubt": 0.005801097911629535, "wrong": false}
+{"key": "950d0dcc36f4", "doubt": 0.0017847656868785347, "wrong": false}
+{"key": "6818b28a1ce1", "doubt": 0.0011850745433260362, "wrong": false}
+{"key": "56bd84532e2f", "doubt": 0.002014141625009641, "wrong": false}
+{"key": "4dde0f9b958d", "doubt": 0.002261226622537679, "wrong": false}
+{"key": "f8da8fa52aa1", "doubt": 0.14741065712659832, "wrong": false}
+{"key": "f9fb7d3d604f", "doubt": 0.43518361946906126, "wrong": false}
+{"key": "bf912d0df210", "doubt": 0.005719347507744136, "wrong": false}
+{"key": "1ffb32f2ebc2", "doubt": 0.01101150633623343, "wrong": false}
+{"key": "89aa16e141d0", "doubt": 0.44469418588882753, "wrong": false}
+{"key": "94e4c6199d86", "doubt": 0.07293923762631117, "wrong": true}
+{"key": "de7698547f79", "doubt": 0.005177848091801324, "wrong": false}
+{"key": "b745a5601d7f", "doubt": 0.0011565401038783516, "wrong": false}
+{"key": "d4c19b76f26f", "doubt": 0.001198743617786941, "wrong": false}
+{"key": "6b4a30191ab7", "doubt": 0.012153748391299533, "wrong": false}
+{"key": "8b90b5536e26", "doubt": 0.619705315866859, "wrong": true}
+{"key": "3e65baf391b5", "doubt": 0.001295374903157097, "wrong": false}
+{"key": "db33853a288c", "doubt": 0.0010066585460088817, "wrong": false}
+{"key": "ce0637be085a", "doubt": 0.0005965896289093612, "wrong": false}
+{"key": "f9cc27c1ec84", "doubt": 0.0008829363676134374, "wrong": false}
+{"key": "02e178cab196", "doubt": 0.006324004000446255, "wrong": false}
+{"key": "fda6c234b3d7", "doubt": 0.0035438443754414353, "wrong": false}
+{"key": "8c1bb2c0b3b4", "doubt": 0.006020721568216435, "wrong": false}
+{"key": "ccd48c915f8d", "doubt": 0.8841336837059878, "wrong": false}
+{"key": "bf76de12d029", "doubt": 0.0009579451896490022, "wrong": false}
+{"key": "aa6117785f50", "doubt": 0.689538061148769, "wrong": true}
+{"key": "f3dd3f0fe71a", "doubt": 0.0020378087851275783, "wrong": false}
+{"key": "8bddf7140ba7", "doubt": 0.0005356403765331841, "wrong": false}
+{"key": "22941997f414", "doubt": 0.0029384423907104665, "wrong": false}
+{"key": "943a7fdce441", "doubt": 0.0005114238197313835, "wrong": false}
+{"key": "576aa2de25d0", "doubt": 0.008616344781295146, "wrong": false}
+{"key": "8443f2eb1631", "doubt": 0.008029439312165994, "wrong": false}
+{"key": "18db3028946b", "doubt": 0.0016675741043020147, "wrong": false}
+{"key": "2f27fe1a0d35", "doubt": 0.0008813322300190831, "wrong": false}
+{"key": "44a5549b6e54", "doubt": 0.11215051721520794, "wrong": false}
+{"key": "41d67638a2ce", "doubt": 0.030634567160951646, "wrong": false}
+{"key": "0a8c9eb270fd", "doubt": 0.005733185560182039, "wrong": false}
+{"key": "191febfeb152", "doubt": 0.0008633565385831282, "wrong": false}
+{"key": "f95adfc9e635", "doubt": 0.8673762447762249, "wrong": false}
+{"key": "fd667ff5c579", "doubt": 0.00027778639026682214, "wrong": false}
+{"key": "f6490d9ae735", "doubt": 0.0006363747482946322, "wrong": false}
+{"key": "0a091cf8bb0f", "doubt": 0.0024525063747985404, "wrong": false}
+{"key": "f9beb798c1ac", "doubt": 0.0033586622239188918, "wrong": false}
+{"key": "dfec787fb905", "doubt": 0.018223715256160216, "wrong": false}
+{"key": "8f71fa046dfd", "doubt": 0.00027789581029761835, "wrong": false}
+{"key": "5ba157d4345a", "doubt": 0.3526071633428236, "wrong": true}
+{"key": "99c8df596e1b", "doubt": 0.0010172264362679827, "wrong": false}
+{"key": "4d38c53723b3", "doubt": 0.023047427557480578, "wrong": false}
+{"key": "9e079dd5a3c6", "doubt": 0.17461005265244162, "wrong": false}
+{"key": "e768f671649b", "doubt": 0.007329100458679303, "wrong": false}
+{"key": "b6977cdc9456", "doubt": 0.6622523477289445, "wrong": false}
+{"key": "947352c9b557", "doubt": 0.001007680766278303, "wrong": false}
+{"key": "7d2c50e4c4d6", "doubt": 0.0006656750215282268, "wrong": false}
+{"key": "4c828dd6c754", "doubt": 0.010425006348275775, "wrong": false}
+{"key": "86e3493e3b8b", "doubt": 0.0013543446542756364, "wrong": false}
+{"key": "74146ed44564", "doubt": 0.03227464870471796, "wrong": false}
+{"key": "4d1b85340d4e", "doubt": 0.0012341410921930195, "wrong": false}
+{"key": "9d7690bce149", "doubt": 0.0021537187188239403, "wrong": false}
+{"key": "7a3a011f5257", "doubt": 0.025926140905772825, "wrong": false}
+{"key": "59f58a9fc7ea", "doubt": 0.3626944921969996, "wrong": false}
+{"key": "3fdcca45ab1d", "doubt": 0.0014781344712776168, "wrong": false}
+{"key": "6cc8aae314df", "doubt": 0.00022355001543428882, "wrong": false}
+{"key": "c363d1a00aa2", "doubt": 0.1781470719962062, "wrong": false}
+{"key": "5da3e359298f", "doubt": 0.058247741189418854, "wrong": false}
+{"key": "80470aa0b633", "doubt": 0.02369198098416092, "wrong": false}
+{"key": "6ea8d8759b69", "doubt": 0.0031467061790905987, "wrong": false}
+{"key": "8c859af4ff7a", "doubt": 0.03636620897875517, "wrong": false}
+{"key": "93eb218027e4", "doubt": 0.00320081073571244, "wrong": false}
+{"key": "893273778d2a", "doubt": 0.0001797876869390197, "wrong": false}
+{"key": "a59ebe90369b", "doubt": 0.00273398843887689, "wrong": false}
+{"key": "95646b7cc314", "doubt": 0.0005042889305220915, "wrong": false}
+{"key": "98a116cc36c8", "doubt": 0.00200433513120403, "wrong": false}
+{"key": "852b7c68bf1b", "doubt": 0.002655848286958129, "wrong": false}
+{"key": "0ef1e4fc8fc0", "doubt": 0.00042581752433212816, "wrong": false}
+{"key": "572af76e0955", "doubt": 0.006252568063556716, "wrong": false}
+{"key": "cce776ce3788", "doubt": 0.6560149213733389, "wrong": false}
+{"key": "f3d2a78c2838", "doubt": 0.0012908267621328108, "wrong": false}
+{"key": "e7f3e834c630", "doubt": 0.02368081619842516, "wrong": true}
+{"key": "2958dd6ad890", "doubt": 0.00028994374873629185, "wrong": false}
+{"key": "d275ab08787f", "doubt": 0.751770955864246, "wrong": true}
+{"key": "ebeba41f3c38", "doubt": 0.006833913393963021, "wrong": false}
+{"key": "4a75b33bd2ef", "doubt": 0.0008156360160587353, "wrong": false}
+{"key": "93a3acdb1bb6", "doubt": 0.0016879445923264765, "wrong": false}
+{"key": "f65f71095285", "doubt": 0.49546127310788046, "wrong": false}
+{"key": "cf3cc7c62d3d", "doubt": 0.004453155629777854, "wrong": false}
+{"key": "4df07d3b0406", "doubt": 0.0070790174020997805, "wrong": false}
+{"key": "39c7073c36a7", "doubt": 0.0009854374273509199, "wrong": false}
+{"key": "7a42274d85c6", "doubt": 0.005841996002392115, "wrong": true}
+{"key": "96d7eccdb7fa", "doubt": 0.020363611740553823, "wrong": false}
+{"key": "4fc9fface1be", "doubt": 0.0010614105177988878, "wrong": false}
+{"key": "4b138a3fd684", "doubt": 0.5542948470501016, "wrong": false}
+{"key": "9a0f37079a88", "doubt": 0.005284856709496751, "wrong": false}
+{"key": "c19a51b68f3c", "doubt": 0.0016383063188346073, "wrong": false}
+{"key": "741898814286", "doubt": 0.0009478747902867343, "wrong": false}
+{"key": "80c944108cbf", "doubt": 0.00397760697944785, "wrong": false}
+{"key": "db1f40cc3658", "doubt": 0.003133951975435524, "wrong": false}
+{"key": "5f15d8feed94", "doubt": 0.04228101594520619, "wrong": false}
+{"key": "1ba35dfa7778", "doubt": 0.001267751261835996, "wrong": false}
+{"key": "c9abce3aae77", "doubt": 0.0019655507948946353, "wrong": false}
+{"key": "7c25bbde5817", "doubt": 0.0009883811951246716, "wrong": false}
+{"key": "7fafc5d12f3b", "doubt": 0.0013506610746253768, "wrong": false}
+{"key": "66bf8e7ac9fb", "doubt": 0.0023142279420279755, "wrong": false}
+{"key": "5ca756506200", "doubt": 0.021104562462075704, "wrong": false}
+{"key": "1013f1e9d3ae", "doubt": 0.003672996165774391, "wrong": false}
+{"key": "c834fe943aa6", "doubt": 0.003987786180782385, "wrong": false}
+{"key": "07c396c93f0a", "doubt": 0.007155004941560036, "wrong": false}
+{"key": "b17f61b052d6", "doubt": 0.001213485351623698, "wrong": false}
+{"key": "9d359ca20e63", "doubt": 0.0007966019790450572, "wrong": false}
+{"key": "34cd5f3bc46c", "doubt": 0.002323612989717148, "wrong": false}
+{"key": "613f3f634418", "doubt": 0.0034467493533857194, "wrong": false}
+{"key": "ef8a6332691f", "doubt": 0.022674720141615243, "wrong": false}
+{"key": "4972106b102b", "doubt": 0.006738954096207666, "wrong": false}
+{"key": "dac84feb0af3", "doubt": 0.008773416871381884, "wrong": false}
+{"key": "62149b93a6f2", "doubt": 0.006269794040273255, "wrong": false}
+{"key": "7d5138410627", "doubt": 0.0011691661904762512, "wrong": false}
+{"key": "19f81fe5a803", "doubt": 0.004444275828106539, "wrong": false}
+{"key": "fb9d661a426d", "doubt": 0.0022231798583601295, "wrong": false}
+{"key": "f2128394a508", "doubt": 0.0005203126856328244, "wrong": false}
+{"key": "b0e0d9c92db5", "doubt": 0.0013858897144176942, "wrong": false}
+{"key": "2db90886e8d7", "doubt": 0.5115220275403826, "wrong": false}
+{"key": "c812e7193fc5", "doubt": 0.0007717662288287437, "wrong": false}
+{"key": "eb82833703f6", "doubt": 0.0010801914249252665, "wrong": false}
+{"key": "7bc151cda15a", "doubt": 0.015385109300249958, "wrong": false}
+{"key": "cd7bd68c22ce", "doubt": 0.00021581443016700848, "wrong": false}
+{"key": "f36a88182233", "doubt": 0.002463848426150338, "wrong": false}
+{"key": "07f7ea54fe9f", "doubt": 0.023461792392439933, "wrong": false}
+{"key": "d57cb5a01b5a", "doubt": 0.15761478186701378, "wrong": false}
+{"key": "80e63e0cdcbc", "doubt": 0.0022050337510169916, "wrong": false}
+{"key": "022344d9f936", "doubt": 0.001474413754498812, "wrong": false}
+{"key": "2660f943106c", "doubt": 0.09024100121188207, "wrong": true}
+{"key": "1663872e3c46", "doubt": 0.16490946246676275, "wrong": true}
+{"key": "eea200f7881f", "doubt": 0.0006883245278429036, "wrong": false}
+{"key": "7b7b0cb411dd", "doubt": 0.0023594275759299525, "wrong": false}
+{"key": "d4f9a0370203", "doubt": 0.0013501059699682146, "wrong": false}
+{"key": "5dd8c28f96b2", "doubt": 0.03246724217849621, "wrong": false}
+{"key": "4b4c5f453518", "doubt": 0.9145213001990512, "wrong": true}
+{"key": "320538ab23cb", "doubt": 0.0016285627991153987, "wrong": false}
+{"key": "39b6550c55ca", "doubt": 0.0031235034691711318, "wrong": false}
+{"key": "099f1e6fe595", "doubt": 0.07589911979649852, "wrong": false}
+{"key": "62cbea5956a2", "doubt": 0.011771214315040348, "wrong": false}
+{"key": "8d923b4e8988", "doubt": 1.0818065350800334, "wrong": true}
+{"key": "c3f1e29e4346", "doubt": 0.09207059923281849, "wrong": false}
+{"key": "f7071d287bea", "doubt": 0.0006258379213456222, "wrong": false}
+{"key": "3a08db4028d9", "doubt": 0.00015255475578837072, "wrong": false}
+{"key": "6fffe7d9e10f", "doubt": 0.0005807729097095995, "wrong": false}
+{"key": "14cef4f01678", "doubt": 0.004227656227225274, "wrong": false}
+{"key": "269515e9583b", "doubt": 0.0023658792321080034, "wrong": false}
+{"key": "bd237afdf78c", "doubt": 0.0028256300305427033, "wrong": false}
+{"key": "d3f7cdd10d1e", "doubt": 0.012607239277186051, "wrong": false}
+{"key": "807eecf624b6", "doubt": 0.0029320461866320174, "wrong": false}
+{"key": "767949b0e2e4", "doubt": 0.03211102316960449, "wrong": false}
+{"key": "d028891fe1d1", "doubt": 0.0024364602870760167, "wrong": false}
+{"key": "19da22621a9d", "doubt": 0.0037888783272896636, "wrong": false}
+{"key": "66f6bc3506e0", "doubt": 0.4402907168233896, "wrong": true}
+{"key": "b850726c4923", "doubt": 0.0009928710563497786, "wrong": false}
+{"key": "6da2d884568e", "doubt": 0.01633839860899171, "wrong": false}
+{"key": "5600ad30d812", "doubt": 0.0004478402889897949, "wrong": false}
+{"key": "a8747d294b95", "doubt": 0.003869909380160678, "wrong": false}
+{"key": "6a6127a1358f", "doubt": 0.001580804662351857, "wrong": false}
+{"key": "782f3bfd10c2", "doubt": 0.013476612156106607, "wrong": false}
+{"key": "78e9737bb102", "doubt": 0.0022183332603177156, "wrong": false}
+{"key": "11617cbef234", "doubt": 0.0011290744645317762, "wrong": false}
+{"key": "0d3c65651136", "doubt": 0.005310450682934933, "wrong": false}
+{"key": "01d8f913a749", "doubt": 0.02664548551538416, "wrong": false}
+{"key": "818e898a034a", "doubt": 0.004074001259489658, "wrong": false}
+{"key": "d84eba101f65", "doubt": 0.004050766318345689, "wrong": false}
+{"key": "9bb83f496eec", "doubt": 0.006297434967285677, "wrong": false}
+{"key": "ff8e237ec354", "doubt": 0.0006726779731014561, "wrong": false}
+{"key": "a2d457bb6566", "doubt": 0.005955039173218996, "wrong": false}
+{"key": "8fd0c20a6bc4", "doubt": 0.0029277563975500386, "wrong": false}
+{"key": "004ef5cb32d7", "doubt": 0.0023944406975575515, "wrong": false}
+{"key": "d5212640aa82", "doubt": 0.0019650292375712705, "wrong": false}
+{"key": "20cbc1bd5f37", "doubt": 0.025449935412250446, "wrong": false}
+{"key": "3a550a3e7dc4", "doubt": 0.08977031467992855, "wrong": false}
+{"key": "4e82373be927", "doubt": 0.08537523628862323, "wrong": false}
+{"key": "9729f2d6dca7", "doubt": 0.007341102684304045, "wrong": false}
+{"key": "73914dee3eec", "doubt": 0.0021193806170269657, "wrong": false}
+{"key": "db48d3197d91", "doubt": 0.0029784322942279272, "wrong": false}
+{"key": "8d3df6102053", "doubt": 0.002285691232216872, "wrong": false}
+{"key": "7f607040719f", "doubt": 0.0012185816627915762, "wrong": false}
+{"key": "fce4dbfc4a6d", "doubt": 0.0009531531248963332, "wrong": false}
+{"key": "0d83c59b0761", "doubt": 0.42921933290886344, "wrong": false}
+{"key": "4c7f0feaabf1", "doubt": 0.0009797355137409378, "wrong": false}
+{"key": "7d4f6afffd09", "doubt": 0.005747284384191839, "wrong": false}
+{"key": "dd03fc8c1b92", "doubt": 0.0011010580519778476, "wrong": false}
+{"key": "b5be683719d8", "doubt": 0.0010370885753158404, "wrong": false}
+{"key": "e7b8ed48baa5", "doubt": 0.0034988852002600214, "wrong": false}
+{"key": "ab06fd0a7385", "doubt": 0.012413537044438655, "wrong": false}
+{"key": "f5a5a7ef1ec3", "doubt": 0.000575383993864636, "wrong": false}
+{"key": "0a8a131b7a33", "doubt": 0.0037896250825269332, "wrong": false}
+{"key": "e32e8eb3cc4e", "doubt": 0.0008658025356029914, "wrong": false}
+{"key": "c61e154bcd5f", "doubt": 0.26903504763932873, "wrong": false}
+{"key": "7da4a5342c4f", "doubt": 0.00402585871733467, "wrong": false}
+{"key": "a28b2768a2b5", "doubt": 0.04421474761072552, "wrong": false}
+{"key": "6ac93bb81df6", "doubt": 0.0008375450326002418, "wrong": false}
+{"key": "48cfb5b8cc85", "doubt": 0.0007430736594713338, "wrong": false}
+{"key": "559c3894d506", "doubt": 0.011168201976851803, "wrong": false}
+{"key": "2e8e0001e12f", "doubt": 0.0005338463908044058, "wrong": false}
+{"key": "88b4c0e6b2d3", "doubt": 0.0009196035735219116, "wrong": false}
+{"key": "c8d820f4e9bd", "doubt": 0.001004120809782574, "wrong": false}
+{"key": "018510236208", "doubt": 0.0016034429525310942, "wrong": false}
+{"key": "428b131c6e39", "doubt": 0.14429213628127965, "wrong": false}
+{"key": "2e89f23a0287", "doubt": 0.0003879190322753396, "wrong": false}
+{"key": "1669c006e0b8", "doubt": 0.00011727778765994806, "wrong": false}
+{"key": "36c63af2bdc4", "doubt": 0.6875801157412224, "wrong": false}
+{"key": "8a802a1bf22b", "doubt": 0.003256716720957143, "wrong": false}
+{"key": "550feef62b44", "doubt": 0.2000795620017724, "wrong": false}
+{"key": "bee9b9581bb3", "doubt": 0.002172143754681982, "wrong": false}
+{"key": "cb6b805db194", "doubt": 0.010016224788888584, "wrong": false}
+{"key": "171543f15ee7", "doubt": 0.0003882779039405868, "wrong": false}
+{"key": "5292263e80bc", "doubt": 0.01878419267652079, "wrong": false}
+{"key": "0cbecbfccdb8", "doubt": 0.013207564016270941, "wrong": false}
+{"key": "87d853c1fa8c", "doubt": 0.6036938361238607, "wrong": false}
+{"key": "c1b21cbece8d", "doubt": 0.12407513330547411, "wrong": false}
+{"key": "7b3628b36f3d", "doubt": 0.8204191378026988, "wrong": true}
+{"key": "6fe194452eba", "doubt": 0.11239518421955662, "wrong": false}
+{"key": "ad1f2f4e69ff", "doubt": 0.009091094547642878, "wrong": false}
+{"key": "826f4eef0d65", "doubt": 0.626491435390341, "wrong": true}
+{"key": "465ea87210ce", "doubt": 0.7408055899445325, "wrong": true}
+{"key": "3fa585161dc8", "doubt": 0.00030172603617779773, "wrong": false}
+{"key": "289fddbb917a", "doubt": 0.0008604638756909357, "wrong": false}
+{"key": "8cde3a653a5a", "doubt": 0.04445211145917869, "wrong": false}
+{"key": "8e9ddeb2b0a0", "doubt": 0.0076863063158898485, "wrong": false}
+{"key": "b86559c1a21c", "doubt": 0.0046278526406717405, "wrong": false}
+{"key": "c6abe37fa512", "doubt": 0.0016267753278574916, "wrong": false}
+{"key": "7bbc490a46d2", "doubt": 0.010093073169432802, "wrong": false}
+{"key": "2870a1ac1fee", "doubt": 0.46685758586990905, "wrong": false}
+{"key": "6d2a586a0e65", "doubt": 0.007832428950340245, "wrong": false}
+{"key": "39cf5a80ec77", "doubt": 0.0562759442101061, "wrong": false}
+{"key": "117cb01340de", "doubt": 0.0012136376706926193, "wrong": false}
+{"key": "35025914d63b", "doubt": 0.0018767001446966256, "wrong": false}
+{"key": "e3a859b844b7", "doubt": 0.0007892817769020331, "wrong": false}
+{"key": "ffe0d813251e", "doubt": 0.0012326395036613422, "wrong": false}
+{"key": "3c2eebfe4008", "doubt": 0.013041023845816624, "wrong": false}
+{"key": "e14daa472cbd", "doubt": 0.0012057514718302304, "wrong": false}
+{"key": "f6e5902d735f", "doubt": 0.000235076206007884, "wrong": false}
+{"key": "a55a9e6ae2b6", "doubt": 0.00015564924814448006, "wrong": false}
+{"key": "9a7626dc7969", "doubt": 0.00027464175778154785, "wrong": false}
+{"key": "2720dcfed0fb", "doubt": 0.0401075030651541, "wrong": false}
+{"key": "fcb4b13ea731", "doubt": 0.0004968549654923693, "wrong": false}
+{"key": "0a267cc65f7c", "doubt": 0.005108777909020007, "wrong": false}
+{"key": "c950090b8ff3", "doubt": 0.009752995453886143, "wrong": false}
+{"key": "46266d55623d", "doubt": 0.0002200998183826707, "wrong": false}
+{"key": "6c1c6e0645f9", "doubt": 0.0016152869193312742, "wrong": false}
+{"key": "d327920edc88", "doubt": 0.05317242290135682, "wrong": false}
+{"key": "472a712227d3", "doubt": 1.2211735176082348, "wrong": true}
+{"key": "4d3af54f3e7d", "doubt": 0.0005608531679530566, "wrong": false}
+{"key": "4ef8f9925e17", "doubt": 0.0076540669802985, "wrong": false}
+{"key": "1826486d707d", "doubt": 0.03579192941228664, "wrong": false}
+{"key": "33c1ba61c8c4", "doubt": 0.00359199550627185, "wrong": false}
+{"key": "8b92d876ccd3", "doubt": 0.0015070975141917647, "wrong": false}
+{"key": "e79101234c26", "doubt": 0.00012556973145278933, "wrong": false}
+{"key": "50b3da6eb28f", "doubt": 0.00020028061708869845, "wrong": false}
+{"key": "37e61269682a", "doubt": 0.012148298114842412, "wrong": false}
+{"key": "6f949e5ee268", "doubt": 0.037836506793112956, "wrong": false}
+{"key": "c478e7c10002", "doubt": 0.000662730377185671, "wrong": false}
+{"key": "6e3fb89a06d3", "doubt": 0.0005463104158782966, "wrong": false}
+{"key": "eee067a9f44a", "doubt": 0.01472259786172662, "wrong": false}
+{"key": "32428d2688fe", "doubt": 0.08311677093273995, "wrong": false}
+{"key": "07f3e3a6b9dc", "doubt": 0.0010551723965991236, "wrong": false}
+{"key": "21222bd256ee", "doubt": 0.0004174078468226831, "wrong": false}
+{"key": "4716e9574135", "doubt": 0.03192942845018656, "wrong": false}
+{"key": "c8fd51d6fd15", "doubt": 0.057974471348731335, "wrong": false}
+{"key": "f5dac3901ec1", "doubt": 0.0018890998344286392, "wrong": false}
+{"key": "1eee18f9123a", "doubt": 0.0013621151928641727, "wrong": false}
+{"key": "9dfa40dace7b", "doubt": 0.0006737315344134476, "wrong": false}
+{"key": "00acbe16163f", "doubt": 0.04560912112304144, "wrong": false}
+{"key": "3b7732da47da", "doubt": 0.0009133362794525355, "wrong": false}
+{"key": "45c434f0855d", "doubt": 0.017264134115931733, "wrong": false}
+{"key": "ef73deb885ce", "doubt": 0.1916618824623016, "wrong": false}
+{"key": "5570bf6aeff8", "doubt": 0.0004655677279997663, "wrong": false}
+{"key": "2feb2503bf59", "doubt": 0.008024854507844854, "wrong": false}
+{"key": "d7a32a374ff3", "doubt": 0.0008578793881365687, "wrong": false}
+{"key": "eab91fb451fe", "doubt": 0.002023086391707621, "wrong": false}
+{"key": "dcfef324c735", "doubt": 0.0007807329796427251, "wrong": false}
+{"key": "69f3849e2a64", "doubt": 0.000779400921228492, "wrong": false}
+{"key": "27c43dd5a578", "doubt": 0.44381834622467625, "wrong": false}
+{"key": "eb40f0a0eaf8", "doubt": 0.6045812849019737, "wrong": true}
+{"key": "badd67ec0722", "doubt": 0.021617722280017376, "wrong": true}
+{"key": "a24e8f2a1d67", "doubt": 0.006863369139046395, "wrong": false}
+{"key": "aa3a012b9340", "doubt": 0.07443137823903062, "wrong": false}
+{"key": "530bdfe5ff6e", "doubt": 0.00592815027781447, "wrong": false}
+{"key": "040463260314", "doubt": 0.0037257076533328782, "wrong": false}
+{"key": "6d608fc46d45", "doubt": 0.00800725343763654, "wrong": false}
+{"key": "6ec398e4073b", "doubt": 0.0021836711001739315, "wrong": false}
+{"key": "159f92e8008b", "doubt": 0.005326077810777071, "wrong": false}
+{"key": "479137c4b9ea", "doubt": 0.8923589853390083, "wrong": false}
+{"key": "e1b84f94fbf3", "doubt": 0.0004609683927358756, "wrong": false}
+{"key": "3ac97030da3d", "doubt": 0.0002220399020785161, "wrong": false}
+{"key": "1c76f51e60df", "doubt": 0.005657551503778622, "wrong": false}
+{"key": "8c32d02fa69a", "doubt": 0.4418679896216733, "wrong": true}
+{"key": "06df0c14ea3b", "doubt": 0.0014261680076031024, "wrong": false}
+{"key": "33bcf5c50490", "doubt": 0.008253080375828427, "wrong": false}
+{"key": "92aa9dfe61e1", "doubt": 0.0036303334102887846, "wrong": false}
+{"key": "2d401be35662", "doubt": 0.0018041167515942082, "wrong": false}
+{"key": "bd4d6ccb81d3", "doubt": 0.0029224610251857496, "wrong": false}
+{"key": "843e1dcb18a6", "doubt": 0.03715724463763759, "wrong": false}
+{"key": "4fc80d2e94ca", "doubt": 0.0005895263878534487, "wrong": false}
+{"key": "9191456e0778", "doubt": 0.06573645589476197, "wrong": true}
+{"key": "ab05b68912c3", "doubt": 0.11763168615286972, "wrong": false}
+{"key": "8831aa6a6a12", "doubt": 0.005670684664133867, "wrong": false}
+{"key": "4c7ff8e9780b", "doubt": 0.00020899562590893545, "wrong": false}
+{"key": "ebf573f77e5e", "doubt": 0.21707573793479268, "wrong": false}
+{"key": "ab72da121200", "doubt": 0.004941692638268395, "wrong": false}
+{"key": "405068bd3a17", "doubt": 0.01187132780915861, "wrong": false}
+{"key": "00722d95bfad", "doubt": 0.00404278423034656, "wrong": false}
+{"key": "57c2ce1b1a51", "doubt": 0.9930084713683138, "wrong": false}
+{"key": "d515179b25a6", "doubt": 0.0013858898642257799, "wrong": false}
+{"key": "6bff121e059d", "doubt": 0.002312232382772766, "wrong": false}
+{"key": "71aba1702c99", "doubt": 0.0171075411729743, "wrong": false}
+{"key": "fc3998573e29", "doubt": 0.0865967328102121, "wrong": true}
+{"key": "3d862feb265d", "doubt": 0.005432044215426808, "wrong": false}
+{"key": "afb34a57ae12", "doubt": 0.000736697107570633, "wrong": false}
+{"key": "be1da495d85f", "doubt": 0.05566765733350552, "wrong": false}
+{"key": "c07ad1049d68", "doubt": 0.0030237813751103734, "wrong": false}
+{"key": "7179a07f4ca3", "doubt": 0.0012011857853361904, "wrong": false}
+{"key": "7dff0d676851", "doubt": 0.33981359828905544, "wrong": true}
+{"key": "d367d6bb4367", "doubt": 0.23175530184488763, "wrong": true}
+{"key": "2d7d64e397b0", "doubt": 0.0032225059861552704, "wrong": false}
+{"key": "5f6b25e7ee89", "doubt": 0.0006192954490057931, "wrong": false}
+{"key": "509814fe8ac0", "doubt": 0.0073091575340871835, "wrong": false}
+{"key": "20b28d1150de", "doubt": 0.0028462680829916946, "wrong": false}
+{"key": "14560f280aa4", "doubt": 0.0018419226925621031, "wrong": false}
+{"key": "bb553e06248b", "doubt": 0.00048257670805430006, "wrong": false}
+{"key": "334362c80d24", "doubt": 0.013534756514027574, "wrong": false}
+{"key": "d8d0f16287e6", "doubt": 0.0012306906646426087, "wrong": false}
+{"key": "5be1920117a5", "doubt": 0.0006279651817780363, "wrong": false}
+{"key": "af103df12cdd", "doubt": 0.001196908723871213, "wrong": false}
+{"key": "e753d748ab8d", "doubt": 0.030923252095179453, "wrong": false}
+{"key": "76926f013226", "doubt": 0.003811456007210959, "wrong": false}
+{"key": "f2b821dd84e1", "doubt": 0.49802031819443127, "wrong": true}
+{"key": "3215cdd98196", "doubt": 0.010789200202194581, "wrong": false}
+{"key": "46d216e06680", "doubt": 0.00042206007141263024, "wrong": false}
+{"key": "943d676138c2", "doubt": 0.0018449027405898432, "wrong": false}
+{"key": "e34481391965", "doubt": 0.31640937978611305, "wrong": false}
+{"key": "c0e1814059a0", "doubt": 0.0006194583907923174, "wrong": false}
+{"key": "33391e0a4763", "doubt": 0.0006433069097627726, "wrong": false}
+{"key": "7448254d88c0", "doubt": null, "wrong": true}
+{"key": "0dfe3514bbd8", "doubt": 0.5010202004838565, "wrong": false}
+{"key": "04d45b5ee0ff", "doubt": 0.0005041980918923739, "wrong": false}
+{"key": "1993e8a9f5b1", "doubt": 0.00013044587569676117, "wrong": false}
+{"key": "866c2d2da0e9", "doubt": 0.0012854511669754347, "wrong": false}
+{"key": "57867318ba75", "doubt": 0.002036155927305908, "wrong": false}
+{"key": "1156e0809b4b", "doubt": 0.014082326943196605, "wrong": false}
+{"key": "ba28c1d18a95", "doubt": 0.0009095183451129101, "wrong": false}
+{"key": "22e35ce7bf06", "doubt": 0.004360234323550853, "wrong": false}
+{"key": "92da41165617", "doubt": 0.005098595011171863, "wrong": false}
+{"key": "59e844586e09", "doubt": 0.0015149628313392888, "wrong": false}
+{"key": "2b014bb95be4", "doubt": 0.004804287409542103, "wrong": false}
+{"key": "12a25469b029", "doubt": 0.00021045379567100772, "wrong": false}
+{"key": "9cf1af6229f8", "doubt": 0.02976744349718353, "wrong": false}
+{"key": "f8f6b71cce12", "doubt": 0.0016736011847868647, "wrong": false}
+{"key": "628bfbef1b5c", "doubt": 0.19523851607103657, "wrong": false}
+{"key": "4cf67914c077", "doubt": 0.4843171513138765, "wrong": false}
+{"key": "118f57ff1ae5", "doubt": 0.007098400730905647, "wrong": false}
+{"key": "4c5be99e9e2a", "doubt": 0.042520153993649855, "wrong": false}
+{"key": "59c416fa5ff4", "doubt": 0.48154059917322634, "wrong": true}
+{"key": "869f7b6e3293", "doubt": 0.0018713930761001412, "wrong": false}
+{"key": "3d91fd8f6f79", "doubt": 0.0027468656843126667, "wrong": false}
+{"key": "3973a1ca4073", "doubt": 0.03193394353494781, "wrong": false}
+{"key": "eaa26ba31126", "doubt": 0.4830523798403257, "wrong": false}
+{"key": "2e3fcbf12abb", "doubt": 0.09075408347231931, "wrong": false}
+{"key": "3f7a0e4ca896", "doubt": 0.009530026740278566, "wrong": false}
+{"key": "dc8399ef7e52", "doubt": 0.0038327708676305205, "wrong": false}
+{"key": "5198fc28de49", "doubt": 0.0025645980096510148, "wrong": false}
+{"key": "eabc28912e7c", "doubt": 0.0006417951055003611, "wrong": false}
+{"key": "9fd72b55cdcc", "doubt": 0.0006048576883137065, "wrong": false}
+{"key": "b6e68e86a542", "doubt": 0.0009296055451678543, "wrong": false}
+{"key": "677b74d6844d", "doubt": 0.00029836071604403186, "wrong": false}
+{"key": "14b77384b95b", "doubt": 0.15885648076298228, "wrong": false}
+{"key": "69286c642f75", "doubt": 0.0006619131501854259, "wrong": false}
+{"key": "0073cdb1a0f5", "doubt": 0.01418123035713193, "wrong": false}
+{"key": "d10fc179269d", "doubt": 0.006920564674773186, "wrong": false}
+{"key": "bafb36d57495", "doubt": 0.008132318318511063, "wrong": false}
+{"key": "ca7d85ab4ddc", "doubt": 0.006987346936468038, "wrong": false}
+{"key": "de4c29efe6fa", "doubt": 0.007520328082041547, "wrong": false}
+{"key": "e07036fecc86", "doubt": 0.026953570011488615, "wrong": false}
+{"key": "f12513ac161d", "doubt": 0.0008987518776882021, "wrong": false}
+{"key": "d0478735f557", "doubt": 0.1518573854334777, "wrong": false}
+{"key": "0e0a36e8ba0c", "doubt": 0.004255737562407148, "wrong": false}
+{"key": "9913580c2957", "doubt": 0.0020990789309485555, "wrong": false}
+{"key": "0e44b0b30336", "doubt": 0.013515154086200796, "wrong": false}
+{"key": "c87e4a76b660", "doubt": 0.062030284239445205, "wrong": false}
+{"key": "3daf69743d8c", "doubt": 0.17204774372703488, "wrong": true}
+{"key": "778b80f8e20f", "doubt": 0.0009372998604997829, "wrong": false}
+{"key": "f7bcdccf06c7", "doubt": 0.008527895670327964, "wrong": false}
+{"key": "f648728f455e", "doubt": 0.0018081122358511313, "wrong": false}
+{"key": "528535c99d8a", "doubt": 0.0012277481274167547, "wrong": false}
+{"key": "98c97b59eb76", "doubt": 0.0020746702800907837, "wrong": false}
+{"key": "1588db892b13", "doubt": 0.000586920719690394, "wrong": false}
+{"key": "70f99fb83b07", "doubt": 0.0005235276114010287, "wrong": false}
+{"key": "f474e5bfff44", "doubt": 0.005924539580195169, "wrong": false}
+{"key": "c808014e17ec", "doubt": 0.0005779872872549081, "wrong": false}
+{"key": "a83071f3a92c", "doubt": 0.0042892088312438915, "wrong": false}
+{"key": "7393834bd18a", "doubt": 0.042579394621002416, "wrong": false}
+{"key": "f2c885a5d1d2", "doubt": 0.004458602500321718, "wrong": false}
+{"key": "1f5f3670011c", "doubt": 0.00658582409985846, "wrong": false}
+{"key": "a350ab2f8e95", "doubt": 0.013547604640404992, "wrong": false}
+{"key": "6775f487d6f9", "doubt": 0.03284807121312242, "wrong": false}
+{"key": "89f6efb9acea", "doubt": 0.0003035006271678223, "wrong": false}
+{"key": "811ac86d309c", "doubt": 0.002711741914470526, "wrong": false}
+{"key": "84b8c6507ce7", "doubt": 0.002193307858569336, "wrong": false}
+{"key": "25b183be089a", "doubt": 0.004167297544139192, "wrong": false}
+{"key": "bdcfd1445fa9", "doubt": 0.03448255971376248, "wrong": false}
+{"key": "f994eb92df0c", "doubt": 0.000737565207195418, "wrong": false}
+{"key": "569eb07d82f1", "doubt": 0.0006405746127015894, "wrong": false}
+{"key": "d6a0e3210972", "doubt": 0.0032408849052267077, "wrong": false}
+{"key": "28f2e2a00cd9", "doubt": 0.02767522489105762, "wrong": false}
+{"key": "ab571a6e9580", "doubt": 0.04804139438860029, "wrong": true}
+{"key": "ea3fea86e91d", "doubt": 0.001636777612830408, "wrong": false}
+{"key": "de3044d5a4ce", "doubt": 0.041857290076468066, "wrong": false}
+{"key": "2180d6476c8b", "doubt": 0.0010955736779010407, "wrong": false}
+{"key": "d020b8993bfd", "doubt": 0.000779991462662268, "wrong": false}
+{"key": "84da98939184", "doubt": 0.2821035997598088, "wrong": false}
+{"key": "f18cee02c0be", "doubt": 0.0018830122533543463, "wrong": false}
+{"key": "ef3b40614ecc", "doubt": 0.0005084441128413738, "wrong": false}
+{"key": "a7b0790c4c8f", "doubt": 0.0011279454269182783, "wrong": false}
+{"key": "d63911cb6b08", "doubt": 0.004449447411682843, "wrong": false}
+{"key": "a76cde81e26c", "doubt": 0.014128931928075806, "wrong": false}
+{"key": "acdd112e2146", "doubt": 0.0010015703266266322, "wrong": false}
+{"key": "56175c993e65", "doubt": 0.0016858623844340024, "wrong": false}
+{"key": "0da1681ed221", "doubt": 0.0009023471263472742, "wrong": false}
+{"key": "b54cf71ab53c", "doubt": 0.014981548388972695, "wrong": false}
+{"key": "0ac01b262b0c", "doubt": 0.0006812020499363306, "wrong": false}
+{"key": "20855ed7bd38", "doubt": 0.8603742016569751, "wrong": true}
+{"key": "ad8faa1c3531", "doubt": 0.0016109147972748978, "wrong": false}
+{"key": "865a16c89afc", "doubt": 0.006729312885907616, "wrong": false}
+{"key": "56614230415f", "doubt": 0.01775647750217971, "wrong": false}
+{"key": "323c3f000293", "doubt": 0.0011150106855482796, "wrong": false}
+{"key": "031db3da6fe6", "doubt": 0.14529735603009916, "wrong": true}
+{"key": "d4dc93d2a3fd", "doubt": 0.0012856975583922807, "wrong": false}
+{"key": "27026a8d2dac", "doubt": 0.003063420783683398, "wrong": false}
+{"key": "fb70a42d013e", "doubt": 0.0048642428877186525, "wrong": false}
+{"key": "60b249d43263", "doubt": 0.0027209693044810473, "wrong": false}
+{"key": "005bfb73a8c2", "doubt": 0.007480670692443094, "wrong": false}
+{"key": "05834d316e3e", "doubt": 0.005281527121795508, "wrong": false}
+{"key": "72bdf0afc671", "doubt": 0.1179880881077726, "wrong": true}
+{"key": "cb1248cbcae3", "doubt": 0.011188594797111895, "wrong": false}
+{"key": "7ce98e6173b7", "doubt": 0.002854177589229803, "wrong": false}
+{"key": "cbebee0bb10c", "doubt": 0.003292626899258766, "wrong": false}
+{"key": "bcc8df84d1fd", "doubt": 0.00021986718277821214, "wrong": false}
+{"key": "da8f74777ba9", "doubt": 0.005668428419612653, "wrong": false}
+{"key": "70511df05895", "doubt": 0.0019121358307689228, "wrong": false}
+{"key": "92bbbcdf1718", "doubt": 0.004729846354574388, "wrong": false}
+{"key": "dcd95d8cf5d1", "doubt": 0.029473049461291836, "wrong": false}
+{"key": "8195bb460811", "doubt": 0.001161557974708242, "wrong": false}
+{"key": "33397a317bb9", "doubt": 0.0037462161243097345, "wrong": false}
+{"key": "6c6e24f7bd0c", "doubt": 0.21134829339394814, "wrong": false}
+{}
+{}
+{"key": "6daf316461f6", "doubt": 0.004766447790807188, "wrong": false}
+{}
+{}
+{}
+{}
+{}
+{}
+{"key": "73a52c184bf3", "doubt": 0.15975064646456077, "wrong": false}
+{}
+{"key": "85f01982c317", "doubt": 0.19316646657411268, "wrong": false}
+{}
+{}
+{}
+{}
+{"key": "921c574993f8", "doubt": 0.2714422177781524, "wrong": false}
+{}
+{"key": "ed3ccc568c7e", "doubt": 0.46805044916918054, "wrong": true}
+{}
+{}
+{}
+{"key": "5c49884780e5", "doubt": 0.0008058512521425408, "wrong": false}
+{}
+{}
+{"key": "1fac708ef7a8", "doubt": 0.0001593555188557332, "wrong": false}
+{}
+{}
+{}
+{"key": "1b21bffc2483", "doubt": 0.00210981440288655, "wrong": false}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{"key": "fdf1105eeafc", "doubt": 0.005969656897189573, "wrong": false}
+{}
+{}
+{}
+{"key": "2474afc5ed0f", "doubt": 1.152843626976958, "wrong": false}
+{}
+{}
+{}
+{}
+{}
+{"key": "30a30920eee7", "doubt": 0.534906337081313, "wrong": false}
+{}
+{}
+{}
+{"key": "ffd28493715f", "doubt": 0.29370988772261536, "wrong": false}
+{"key": "aa344f95b61c", "doubt": 0.20362466628384074, "wrong": false}
+{}
+{}
+{}
+{"key": "701b6792b579", "doubt": 0.3726554705257865, "wrong": true}
+{}
+{}
+{}
+{}
+{}
+{}
+{"key": "8f57a343e2f8", "doubt": 0.0034202647073376, "wrong": false}
+{}
+{}
+{"key": "c160b2c496df", "doubt": 0.4872795412204294, "wrong": false}
+{}
+{"key": "210050dbe5a3", "doubt": 0.0011798106027530947, "wrong": false}
+{}
+{"key": "e66bf42d5362", "doubt": 0.0339208955362021, "wrong": false}
+{"key": "9f653dbfa03c", "doubt": 0.052670446700730934, "wrong": false}
+{"key": "2f5ea538d909", "doubt": 0.4161162529803647, "wrong": false}
+{}
+{}
+{}
+{}
+{"key": "d1ad79deed07", "doubt": 0.44272263545536533, "wrong": false}
+{}
+{}
+{"key": "676c4c46fc0a", "doubt": 0.3794784965930716, "wrong": false}
+{}
+{}
+{"key": "ba4071f4397e", "doubt": 0.31363527481886766, "wrong": false}
+{}
+{}
+{}
+{}
+{}
+{}
+{"key": "4fbac1c81f2c", "doubt": 0.0011460320212302603, "wrong": false}
+{}
+{}
+{}
+{}
+{"key": "8d4d52bf1708", "doubt": 0.174398880360396, "wrong": true}
+{"key": "37ddcccbc97e", "doubt": 0.005096503073564345, "wrong": false}
+{}
+{"key": "aebc42da65ec", "doubt": 0.8358566668836547, "wrong": true}
+{"key": "2000ef938eba", "doubt": 0.004039262378952121, "wrong": false}
+{"key": "46945ab6cab7", "doubt": 0.2536842209335384, "wrong": true}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{"key": "187d6ca1741f", "doubt": null, "wrong": true}
+{}
+{}
+{}
+{}
+{"key": "bd9e68ee440b", "doubt": 0.045998223411566404, "wrong": false}
+{}
+{}
+{}
+{"key": "a8a9455d39d7", "doubt": 0.00020904816702346237, "wrong": false}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{"key": "acc73518a016", "doubt": 0.20242783936800418, "wrong": false}
+{}
+{}
+{}
+{}
+{"key": "848332232cf4", "doubt": 0.0005478140468687426, "wrong": false}
+{}
+{}
+{}
+{}
+{}
+{"key": "45306d12335c", "doubt": 0.0019258647059182408, "wrong": false}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{"key": "4776fbd56cfa", "doubt": 0.0007861890329793503, "wrong": false}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{"key": "1e212364e40b", "doubt": 0.5751950919201797, "wrong": false}
+{"key": "54cf0d491839", "doubt": 0.6470494359766434, "wrong": false}
+{}
+{}
+{}
+{}
+{}
+{}
+{"key": "259c588d4dd9", "doubt": 0.3864738649117193, "wrong": false}
+{}
+{"key": "de9926a52c02", "doubt": 0.0005170069061167502, "wrong": false}
+{}
+{}
+{}
+{}
+{}
+{"key": "0c01c2455894", "doubt": 0.743830089275726, "wrong": true}
+{}
+{"key": "ab78747194c6", "doubt": 0.036289693748179065, "wrong": false}
+{}
+{"key": "7cf5d7275b61", "doubt": 0.0017581214055856025, "wrong": false}
+{}
+{}
+{}
+{}
+{}
+{}
+{"key": "d8b122731b89", "doubt": 0.2000185623127055, "wrong": true}
+{}
+{}
+{}
+{}
+{"key": "ed1137fac9ef", "doubt": 0.19852700786314295, "wrong": false}
+{"key": "c276fe04d3e9", "doubt": 0.3850770942619984, "wrong": false}
+{}
+{}
+{}
+{"key": "18713b7b0c74", "doubt": 0.3528110531294767, "wrong": false}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{"key": "08324948c341", "doubt": 0.4823146481182762, "wrong": false}
+{}
+{}
+{}
+{"key": "e909c707acfb", "doubt": 0.6823700443396873, "wrong": false}
+{}
+{"key": "548e1e977f3b", "doubt": 0.16358963413273678, "wrong": false}
+{}
+{"key": "c857e6611450", "doubt": 1.036901586349636, "wrong": true}
+{}
+{}
+{"key": "5ad9a26296e5", "doubt": 0.006472057474081686, "wrong": false}
+{}
+{}
+{}
+{"key": "e6ae86fc199e", "doubt": 0.3141288770712598, "wrong": true}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{"key": "33a0aa3be909", "doubt": 0.7380362235085921, "wrong": true}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{"key": "63d8c50cea5e", "doubt": 0.20936614655060587, "wrong": false}
+{}
+{"key": "341c810bb06a", "doubt": 0.009438044786485482, "wrong": false}
+{}
+{}
+{"key": "56e5c6981184", "doubt": 0.35435588511761373, "wrong": false}
+{"key": "683986efa435", "doubt": 0.8137860443254663, "wrong": false}
+{"key": "d76541ee18d8", "doubt": 0.3156298012883807, "wrong": false}
+{}
+{}
+{"key": "be45c81b1926", "doubt": 0.0015490622345657196, "wrong": false}
+{}
+{"key": "af2cac896d10", "doubt": 0.0008937635319742451, "wrong": false}
+{}
+{"key": "02e1e5627557", "doubt": 0.7598366239951571, "wrong": false}
+{}
+{}
+{}
+{}
+{"key": "5a00276e5429", "doubt": 0.3850733894335153, "wrong": false}
+{"key": "9b02ba34bc1f", "doubt": 0.0005367823423996779, "wrong": false}
+{}
+{}
+{}
+{}
+{}
+{}
+{"key": "9b149701dd9a", "doubt": 0.003558214449511923, "wrong": false}
+{}
+{}
+{}
+{}
+{}
+{}
+{"key": "3d9bf25f84bf", "doubt": 0.5292453146664265, "wrong": false}
+{"key": "ec5fc7cd626c", "doubt": 0.25542584623420506, "wrong": true}
+{"key": "641603781773", "doubt": null, "wrong": true}
+{}
+{}
+{}
+{"key": "6c3c18f366e7", "doubt": 0.691696092993924, "wrong": true}
+{}
+{}
+{}
+{}
+{}
+{}
+{"key": "81945e5ccd1f", "doubt": null, "wrong": true}
+{"key": "f75f66307c18", "doubt": null, "wrong": true}
+{"key": "fc98703b2723", "doubt": 0.36037837947741114, "wrong": true}
+{}
+{"key": "95cd6c3739e8", "doubt": null, "wrong": true}
+{"key": "dea7a1eb753c", "doubt": 0.39376643252584104, "wrong": false}
+{}
+{}
+{"key": "313f8f4f5b06", "doubt": null, "wrong": true}
+{}
+{}
+{"key": "15f8ac818665", "doubt": null, "wrong": true}
+{}
+{"key": "0483a59dd5f7", "doubt": 1.0080545461838872, "wrong": false}
+{}
+{}
+{"key": "1ba4ad55644d", "doubt": 0.9834022140768937, "wrong": true}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{"key": "add68ba33b10", "doubt": 0.032056549338254275, "wrong": false}
+{"key": "393044ada09d", "doubt": 0.020057977333297262, "wrong": false}
+{"key": "477f52e8b341", "doubt": 0.003228675175122195, "wrong": false}
+{"key": "1da663da7e75", "doubt": 0.057524419355269946, "wrong": false}
+{"key": "29204ee0c98f", "doubt": 0.024076410639027383, "wrong": true}
+{"key": "bbc4672529fe", "doubt": 0.011739346186613042, "wrong": false}
+{"key": "83d807780f79", "doubt": 0.024504344579974403, "wrong": false}
+{"key": "8a3236c5f35b", "doubt": 0.04977415005290223, "wrong": false}
+{"key": "98b42885940e", "doubt": 0.17308490525685238, "wrong": true}
+{"key": "581ca87f4a58", "doubt": 0.6654029983245593, "wrong": true}
+{"key": "1d85e2ea2840", "doubt": 0.014425636764165141, "wrong": false}
+{"key": "7256403b418c", "doubt": 0.0009712125864825019, "wrong": false}
+{"key": "9e27e1bf6661", "doubt": 0.03928730592836982, "wrong": false}
+{"key": "7e0480ecb5fb", "doubt": 0.1703067196680813, "wrong": false}
+{"key": "32a313a9d8a4", "doubt": 0.09208852033619873, "wrong": false}
+{"key": "5560c69982ce", "doubt": 0.004386426494272065, "wrong": false}
+{"key": "64847a0809f2", "doubt": 0.010399624762566628, "wrong": false}
+{"key": "1f3fa8d2cc24", "doubt": 0.07603811505923196, "wrong": false}
+{"key": "55ba68131f5d", "doubt": 0.0021015072018932884, "wrong": false}
+{"key": "cadb3b284e15", "doubt": 0.006617163158235683, "wrong": false}
+{"key": "def1553396f2", "doubt": 0.4998185779419296, "wrong": false}
+{"key": "0abd3598b0f7", "doubt": 0.00029932879149527407, "wrong": false}
+{"key": "66acf5b61cb9", "doubt": 0.0009557517111550143, "wrong": false}
+{"key": "547dd9e94998", "doubt": 0.14690813824710847, "wrong": false}
+{"key": "7c8bc8aa7709", "doubt": 0.04593095722914256, "wrong": false}
+{"key": "9335b264a2fe", "doubt": 0.0003720920838083075, "wrong": false}
+{"key": "a869a9d4b483", "doubt": 0.18750732669762368, "wrong": false}
+{"key": "84dae842c622", "doubt": 0.0013263891820284464, "wrong": false}
+{"key": "ca97ed46d4eb", "doubt": 0.003872355251035769, "wrong": false}
+{"key": "2043202d2e07", "doubt": 0.046008859766356755, "wrong": false}
+{"key": "b739f6d05ead", "doubt": 0.0024348594242884778, "wrong": false}
+{"key": "e38488130c0a", "doubt": 0.0010054574897394998, "wrong": false}
+{"key": "d24dba19bea8", "doubt": 0.0015540564126126641, "wrong": false}
+{"key": "29982316091c", "doubt": 0.00036525662879950606, "wrong": false}
+{"key": "e79b7d15ed58", "doubt": 0.10170966602650039, "wrong": false}
+{"key": "7469952748bd", "doubt": null, "wrong": true}
+{"key": "359cd2a88179", "doubt": 0.005872743677365136, "wrong": false}
+{"key": "5d284d226ff6", "doubt": null, "wrong": true}
+{"key": "6c2789c15d46", "doubt": 0.02783366741469945, "wrong": false}
+{"key": "22f9cd513040", "doubt": 0.2988943646488363, "wrong": true}
+{"key": "6459ac812134", "doubt": 0.001239172998884826, "wrong": false}
+{"key": "f4a1f64cacd5", "doubt": 0.004217304135317212, "wrong": false}
+{"key": "433ba0e0d54b", "doubt": 0.007436080880293046, "wrong": false}
+{"key": "e18dab2f00c7", "doubt": 0.022554339823896638, "wrong": false}
+{"key": "423125d76937", "doubt": 0.00020255251005720496, "wrong": false}
+{"key": "ab7c8ce1d3ad", "doubt": 0.16525852084292048, "wrong": false}
+{"key": "38469bfb8c65", "doubt": 0.016078896706908954, "wrong": false}
+{"key": "cbbb2defeac5", "doubt": 0.00043629776882518444, "wrong": false}
+{"key": "1f93ac2f3e6a", "doubt": 0.5174251713158602, "wrong": false}
+{"key": "cf3ba88fc1df", "doubt": 0.6901557552085763, "wrong": false}
+{"key": "bcf55201c4a5", "doubt": 0.00021881945455699977, "wrong": false}
+{"key": "3ead01fcade7", "doubt": 0.0029618578125645612, "wrong": false}
+{"key": "a46c47f39e63", "doubt": 0.020917310862223464, "wrong": false}
+{"key": "729b84f95b4e", "doubt": 0.00028789139760320055, "wrong": false}
+{"key": "99cd4744d71a", "doubt": 0.0002984353568366131, "wrong": false}
+{"key": "a2e8b1dd868c", "doubt": 0.026620770536755014, "wrong": false}
+{"key": "607d00710a9c", "doubt": 0.1399979616936248, "wrong": false}
+{"key": "afc07fa88831", "doubt": 0.0013449143644603048, "wrong": false}
+{"key": "dab3640349aa", "doubt": 0.0034116177319539914, "wrong": false}
+{"key": "f6e5bb9770dd", "doubt": 0.6331974688005174, "wrong": false}
+{"key": "5f02988b7ec0", "doubt": 0.005936639235896601, "wrong": false}
+{"key": "d741070ca10f", "doubt": 0.0030779687188570858, "wrong": false}
+{"key": "b357b230ecfe", "doubt": 0.00750687879201573, "wrong": false}
+{"key": "b32449fd1df4", "doubt": 0.003076717526159475, "wrong": false}
+{"key": "cf211efa9bbf", "doubt": 0.00013238265804198067, "wrong": false}
+{"key": "82696faccd12", "doubt": 0.0039165704999327275, "wrong": false}
+{"key": "35b499153854", "doubt": 0.22552436412665572, "wrong": false}
+{"key": "9103ce63d713", "doubt": 0.001168351961721819, "wrong": false}
+{"key": "7142989714b0", "doubt": 0.009254450842896798, "wrong": false}
+{"key": "dcc2abb42aa0", "doubt": 0.000894919293221466, "wrong": false}
+{"key": "07abdea32a88", "doubt": 0.0715213141083185, "wrong": false}
+{"key": "7300d7642bb3", "doubt": 0.0005466326284207303, "wrong": false}
+{"key": "70c224966dfc", "doubt": 0.481780285654795, "wrong": false}
+{"key": "58744a604a0f", "doubt": 0.002043398069312182, "wrong": false}
+{"key": "42e4bbc85f8c", "doubt": 0.003233752183785065, "wrong": false}
+{"key": "0269f546a00c", "doubt": 0.4196244121427317, "wrong": false}
+{"key": "02cd75140a85", "doubt": 0.0010461312369628773, "wrong": false}
+{"key": "e7bb7b3e347d", "doubt": 0.00022532064107745852, "wrong": false}
+{"key": "19b24f27de7c", "doubt": 0.03884132889232725, "wrong": false}
+{"key": "491d355d87d8", "doubt": 0.0034541818460606583, "wrong": false}
+{"key": "f219a56e7d02", "doubt": 0.019061772578210595, "wrong": false}
+{"key": "d5ae67846099", "doubt": 0.016147345888349363, "wrong": false}
+{"key": "d13f51cff081", "doubt": 0.02197248746881821, "wrong": false}
+{"key": "5164b1f97ba9", "doubt": 0.004996075450325971, "wrong": false}
+{"key": "96646eab7cdd", "doubt": 0.006050002064434646, "wrong": false}
+{"key": "9e36029154f6", "doubt": 0.0005663988028851107, "wrong": false}
+{"key": "2091d963a9da", "doubt": 0.01681142486303706, "wrong": true}
+{"key": "aa2c63ef8766", "doubt": 0.003084533457082977, "wrong": false}
+{"key": "013ce652220f", "doubt": 0.0020343080397161382, "wrong": false}
+{"key": "5516ae62a7e4", "doubt": 0.033804808215249844, "wrong": false}
+{"key": "347dc354ce90", "doubt": 0.00315354207239747, "wrong": false}
+{"key": "259fed52d82d", "doubt": 0.043736468589778095, "wrong": false}
+{"key": "b12beab6b527", "doubt": 0.0020547113598502766, "wrong": false}
+{"key": "7fba24e846fe", "doubt": 0.0004707976808620201, "wrong": false}
+{"key": "29aa8dbcbe56", "doubt": 0.037846105600129534, "wrong": true}
+{"key": "aa11a8a4cdae", "doubt": 0.0002819519422362741, "wrong": false}
+{"key": "ccb63640a5ad", "doubt": 0.13820228185272945, "wrong": true}
+{"key": "30fb583a805d", "doubt": 0.09127874897036198, "wrong": false}
+{"key": "9bd093edb154", "doubt": 0.0012175789175562157, "wrong": false}
+{"key": "94a0ca493ce0", "doubt": 0.3512810356158934, "wrong": true}
+{"key": "5141587c3cbc", "doubt": 0.04066778562879206, "wrong": false}
+{"key": "73ee9baabd1e", "doubt": 0.0012563700625631876, "wrong": false}
+{"key": "ef17ba5504e6", "doubt": 0.004015262607859697, "wrong": false}
+{"key": "688b2bb42179", "doubt": 0.6750759107638403, "wrong": true}
+{"key": "d05b511e10cb", "doubt": 0.007334331727330105, "wrong": false}
+{"key": "f0a3edecbef3", "doubt": 0.0017086247115861686, "wrong": false}
+{"key": "497a20d37706", "doubt": 0.003793472990153183, "wrong": false}
+{"key": "8f4575b19e2f", "doubt": 0.0016833440179114768, "wrong": false}
+{"key": "aaecac143f27", "doubt": 0.0011829883403808444, "wrong": false}
+{"key": "d46fa61a1e30", "doubt": 0.00041058198925055824, "wrong": false}
+{"key": "07842f70f9a1", "doubt": 0.0010376460749998537, "wrong": false}
+{"key": "433a7b212f1f", "doubt": 0.017958088203459205, "wrong": false}
+{"key": "38fc21168a32", "doubt": 0.0017363219722462905, "wrong": false}
+{"key": "9b45d7183309", "doubt": 0.03496465938636754, "wrong": false}
+{"key": "87ea1ebbcbe3", "doubt": 0.16402810968989387, "wrong": true}
+{"key": "5d4e96114300", "doubt": 0.0003768038840143249, "wrong": false}
+{"key": "9397330f9eef", "doubt": 0.6305105101537634, "wrong": true}
+{"key": "a8629ca06f84", "doubt": 1.44776325950008, "wrong": true}
+{"key": "319ed41f51e7", "doubt": 0.1135522661488453, "wrong": true}
+{"key": "955574afce4c", "doubt": 0.29651704551812513, "wrong": true}
+{"key": "e5aaecd1b84b", "doubt": 0.0032724319880536087, "wrong": false}
+{"key": "c270518bc8ed", "doubt": 0.6318071878657434, "wrong": false}
+{"key": "fb0299c3b26d", "doubt": 0.07864704070945502, "wrong": false}
+{"key": "debde3777f5f", "doubt": 0.004231878988924445, "wrong": false}
+{"key": "82e6b1b729f7", "doubt": 0.011624624595941511, "wrong": false}
+{"key": "99e88682adf7", "doubt": 0.0003529807666313394, "wrong": false}
+{"key": "baf754b9cfba", "doubt": 0.00032708330678464287, "wrong": false}
+{"key": "764bf17b70de", "doubt": 0.01878509811341737, "wrong": false}
+{"key": "cebbcd3be43c", "doubt": 0.0028594978746329944, "wrong": false}
+{"key": "18eaf4d9c062", "doubt": 0.06691681681339696, "wrong": false}
+{"key": "5935a0281df3", "doubt": 0.05299199685696096, "wrong": false}
+{"key": "60d2db871eb6", "doubt": 0.7272667801868213, "wrong": false}
+{"key": "4e583b02e55d", "doubt": 0.0018734439041020673, "wrong": false}
+{"key": "3eb8ddf5888c", "doubt": 0.5898288369299708, "wrong": true}
+{"key": "3bc8ed03b1a0", "doubt": 0.029744705834105108, "wrong": false}
+{"key": "490efd994111", "doubt": 0.0015978847325740075, "wrong": false}
+{"key": "8282b4fbb4aa", "doubt": 0.0008561904568411205, "wrong": false}
+{"key": "4f4206b4f488", "doubt": 0.03183060079619345, "wrong": false}
+{"key": "e94fde588e31", "doubt": 0.0005762277767351442, "wrong": false}
+{"key": "ee0b70026d26", "doubt": 0.003227578560317554, "wrong": false}
+{"key": "1fd35657b741", "doubt": 0.002431639168237211, "wrong": false}
+{"key": "c7fabb20e9fd", "doubt": 0.04089113854885732, "wrong": false}
+{"key": "4ea3f80e6666", "doubt": 1.2158021493020308, "wrong": true}
+{"key": "65e6da94c94c", "doubt": 0.0005072881075399152, "wrong": false}
+{"key": "61239c1f58d8", "doubt": 0.05696561271157448, "wrong": false}
+{"key": "778906cb672b", "doubt": 0.21967788395414778, "wrong": false}
+{"key": "537bb5d0704d", "doubt": 0.8105735018830691, "wrong": true}
+{"key": "16295395aa07", "doubt": 0.04722194393949507, "wrong": false}
+{"key": "89cb27627d80", "doubt": 0.027275659455613603, "wrong": false}
+{"key": "d6bc8c41d428", "doubt": null, "wrong": true}
+{"key": "03d23cb8f649", "doubt": 0.22636554807222795, "wrong": false}
+{"key": "d588bb83fc9b", "doubt": 0.04073966959232324, "wrong": true}
+{"key": "643c7a77df96", "doubt": 0.09512239379231435, "wrong": false}
+{"key": "0afab00669d6", "doubt": 0.08685385412946774, "wrong": true}
+{"key": "1a49f063d2a2", "doubt": 1.014061592032679, "wrong": false}
+{"key": "0de05bf4976e", "doubt": 0.0014452255858279973, "wrong": false}
+{"key": "191207976992", "doubt": 0.0017814535551168176, "wrong": false}
+{"key": "31d2b78fdfe1", "doubt": 0.03235434730350723, "wrong": false}
+{"key": "fe85c6cf774c", "doubt": 1.0055262035548278, "wrong": true}
+{"key": "ee91622a413c", "doubt": 0.0018097847225228942, "wrong": false}
+{"key": "367b22c959fa", "doubt": 0.008902318872856828, "wrong": false}
+{"key": "b9b6ce44f3c6", "doubt": 0.03273792535769036, "wrong": false}
+{"key": "13e4931148c9", "doubt": 0.00424185769737712, "wrong": false}
+{"key": "7e5e78887b77", "doubt": 0.16553973945300948, "wrong": false}
+{"key": "2911e1c3345b", "doubt": 0.015032709932597045, "wrong": false}
+{"key": "a838a6a2ea27", "doubt": 0.5760988151277467, "wrong": true}
+{"key": "658ec424c997", "doubt": 0.0015562255931894078, "wrong": false}
+{"key": "20ec4f3f52d1", "doubt": 0.0005377913593166086, "wrong": false}
+{"key": "cfaffd4d17f0", "doubt": 0.0024597556734110545, "wrong": false}
+{"key": "2d4458a21181", "doubt": 0.04260750564358039, "wrong": false}
+{"key": "e9f1ab486445", "doubt": 0.0018710580316760848, "wrong": false}
+{"key": "43927bc864da", "doubt": 0.00805593365280374, "wrong": false}
+{"key": "3861c8d61685", "doubt": 0.060172747772947066, "wrong": false}
+{"key": "c8e977633562", "doubt": 0.006161796452233413, "wrong": false}
+{"key": "e523a0568119", "doubt": 0.0003396205160655787, "wrong": false}
+{"key": "c9a4b2b57ed4", "doubt": 0.19687239562011843, "wrong": false}
+{"key": "db4df9eeade8", "doubt": 0.012386284861407673, "wrong": false}
+{"key": "0131a483a3ed", "doubt": 0.00014679537764139552, "wrong": false}
+{"key": "8aa2cb8a8e0c", "doubt": 0.0007364311657447212, "wrong": false}
+{"key": "8d7216e42789", "doubt": 0.005239650982645464, "wrong": false}
+{"key": "53b663fe6cfa", "doubt": 0.000595615087415359, "wrong": false}
+{"key": "402ae013d948", "doubt": 0.020126706034373082, "wrong": false}
+{"key": "26028aa36f82", "doubt": 0.001869840737062943, "wrong": false}
+{"key": "390beb31516c", "doubt": 0.026785546674398412, "wrong": false}
+{"key": "eea24448b7e7", "doubt": 0.002605539499010654, "wrong": false}
+{"key": "a0b68036aab6", "doubt": 0.000316991952310742, "wrong": false}
+{"key": "780f56ce5c07", "doubt": 0.004898399012255262, "wrong": false}
+{"key": "bf19760878a0", "doubt": 0.013653980118951933, "wrong": false}
+{"key": "ec8439b47bb6", "doubt": 0.0037890188557321318, "wrong": false}
+{"key": "f7d4a2e3fb01", "doubt": 0.002571119323344351, "wrong": false}
+{"key": "035fc92b5a3c", "doubt": 0.07819002797379096, "wrong": false}
+{"key": "4e9b50c5a6b3", "doubt": 0.046825451169007305, "wrong": false}
+{"key": "67a2e0dee580", "doubt": 0.001312283763523255, "wrong": false}
+{"key": "c49d3cba58d9", "doubt": 0.0027247990723459274, "wrong": false}
+{"key": "878b1ba56f91", "doubt": 0.0004127815255779049, "wrong": false}
+{"key": "72e2f9f2c1e2", "doubt": 0.20427299552669587, "wrong": false}
+{"key": "c0d9f3ed1818", "doubt": 0.0009771096558857638, "wrong": false}
+{"key": "9497f55f1fb2", "doubt": 0.003520128345189135, "wrong": false}
+{"key": "cb9e5d454ba2", "doubt": 0.0016989570902361053, "wrong": false}
+{"key": "58e4fdf1335c", "doubt": 0.038357947110717966, "wrong": false}
+{"key": "72c2bdb900d4", "doubt": 0.0007467620312841523, "wrong": false}
+{"key": "d77840795a15", "doubt": 0.0019490500781050599, "wrong": false}
+{"key": "29ab84b1bcc6", "doubt": 0.007439361514227927, "wrong": false}
+{"key": "4e58be96eee6", "doubt": 0.02266442215728818, "wrong": false}
+{"key": "8e4c0eadc94b", "doubt": 0.0016239109129070584, "wrong": false}
+{"key": "6d51da4c68ba", "doubt": 0.6381715439011645, "wrong": true}
+{"key": "70ba61411925", "doubt": 0.0010980524630459757, "wrong": false}
+{"key": "fa0b561e1998", "doubt": 0.03200619895316206, "wrong": false}
+{"key": "e2dee41b30a7", "doubt": 0.0024881076779233444, "wrong": false}
+{"key": "304ba4d69bf3", "doubt": 0.0695610380259507, "wrong": false}
+{"key": "e459cb6ae289", "doubt": 0.005278004272254249, "wrong": false}
+{"key": "61466543422b", "doubt": 0.003934430838090202, "wrong": false}
+{"key": "c18ce5776076", "doubt": 0.050964513648637154, "wrong": false}
+{"key": "a92a662b1d8f", "doubt": 0.012279714765108791, "wrong": false}
+{"key": "75a816403d9f", "doubt": 0.012717403274463157, "wrong": false}
+{"key": "1f25c90672d0", "doubt": 0.0008251790926872035, "wrong": false}
+{"key": "c93710ed7b1f", "doubt": 0.05944676962873497, "wrong": false}
+{"key": "44e1c799c62d", "doubt": 0.0009727955574586398, "wrong": false}
+{"key": "4f8cfc2ad1ec", "doubt": 0.0022966631836724037, "wrong": false}
+{"key": "26038b042534", "doubt": 0.005035201763638149, "wrong": false}
+{"key": "c69d7c75975c", "doubt": 0.0019365106364926507, "wrong": false}
+{"key": "fce867db7be2", "doubt": 0.003061570617089015, "wrong": false}
+{"key": "c9bd9b80a879", "doubt": 0.029076429350707495, "wrong": false}
+{"key": "a99d934936b4", "doubt": 0.03165687118431277, "wrong": false}
+{"key": "8d3eef6e4a26", "doubt": 0.14452991563727044, "wrong": true}
+{"key": "99ad2e2992ca", "doubt": 0.0793450086102441, "wrong": false}
+{"key": "7e79fdc38dcb", "doubt": 0.009446976283136531, "wrong": false}
+{"key": "7ac17a896fc3", "doubt": 0.005938694170870806, "wrong": false}
+{"key": "7c87c37c3735", "doubt": 0.048887270888164296, "wrong": false}
+{"key": "65f9c7a7a2c7", "doubt": 0.004725524341144568, "wrong": false}
+{"key": "a2b3afd01f33", "doubt": 0.014831556184287996, "wrong": false}
+{"key": "cafac2c34e5a", "doubt": 0.000725611726876088, "wrong": false}
+{"key": "b1208ff736b9", "doubt": 0.003997106465569519, "wrong": false}
+{"key": "69973b68051e", "doubt": 0.0010061028021526334, "wrong": false}
+{"key": "9601ccb22a91", "doubt": 0.9238556369731894, "wrong": false}
+{"key": "ed5c40aa1336", "doubt": 0.004702098601607939, "wrong": false}
+{"key": "db186932f27f", "doubt": 0.00019908558775420332, "wrong": false}
+{"key": "66dd6e9e1e24", "doubt": 0.0007698753702399741, "wrong": false}
+{"key": "7b7afd10255b", "doubt": 0.0021043590543685423, "wrong": false}
+{"key": "0b94fda09442", "doubt": 0.002005010365696905, "wrong": false}
+{"key": "da863247fdac", "doubt": 0.004438347169112881, "wrong": false}
+{"key": "ed0a48d98ed2", "doubt": 0.35905628600865463, "wrong": true}
+{"key": "85d0cd114a09", "doubt": 0.0005274914658464258, "wrong": false}
+{"key": "64410fefe272", "doubt": 0.28680004678302967, "wrong": true}
+{"key": "a11e991e6539", "doubt": 0.15550863250936448, "wrong": true}
+{"key": "3f85cbb732e1", "doubt": 0.0008204508305651766, "wrong": false}
+{"key": "52188afa502f", "doubt": 0.0030400724966649344, "wrong": false}
+{"key": "52164c275ff7", "doubt": 0.0006309659847187154, "wrong": false}
+{"key": "8f9607572968", "doubt": null, "wrong": true}
+{"key": "41055ad20943", "doubt": 0.0056975028329038484, "wrong": false}
+{"key": "a11980f525ec", "doubt": 0.001935380957057044, "wrong": false}
+{"key": "97d4304c449a", "doubt": 0.00047275398988187354, "wrong": false}
+{"key": "beb8f20d71ec", "doubt": 0.00664256984667953, "wrong": false}
+{"key": "777bcfb2d597", "doubt": 0.0034471170645620198, "wrong": false}
+{"key": "5984c9e05a73", "doubt": 0.0020800776138701653, "wrong": false}
+{"key": "0b2f34596372", "doubt": 0.7582533489373469, "wrong": true}
+{"key": "b178e37025cf", "doubt": 0.02905499113169475, "wrong": false}
+{"key": "d2213dd1f884", "doubt": 0.03465112092061318, "wrong": false}
+{"key": "e0e2683a925d", "doubt": 0.007767279139417901, "wrong": false}
+{"key": "e73341f22aaf", "doubt": 0.002514622433469182, "wrong": false}
+{"key": "c4cecda738a0", "doubt": 0.0016788889508098893, "wrong": false}
+{"key": "69da2fa8a5a7", "doubt": 0.3265146973086094, "wrong": true}
+{"key": "1f5b32872538", "doubt": 0.003874669015625187, "wrong": false}
+{"key": "a8485a25f903", "doubt": 0.027714281625116688, "wrong": false}
+{"key": "8e871befd6d5", "doubt": 0.005888903066172985, "wrong": false}
+{"key": "4ca6cbef8e3c", "doubt": 0.0019506183896615115, "wrong": true}
+{"key": "ef66c6579e9d", "doubt": 0.011004597288105926, "wrong": false}
+{"key": "782262b403ea", "doubt": 0.0009000393445826045, "wrong": false}
+{"key": "d6acb77eace2", "doubt": 0.05012125944294628, "wrong": false}
+{"key": "ec18eb26d5e9", "doubt": 0.005494508059916688, "wrong": false}
+{"key": "fc532ac878f0", "doubt": 0.00016757819693687337, "wrong": false}
+{"key": "6ccca4722f0f", "doubt": 0.0010085227250369582, "wrong": false}
+{"key": "6921c63c8cb9", "doubt": 0.12932140317637278, "wrong": false}
+{"key": "03b0b345c83b", "doubt": 0.019560550672816496, "wrong": false}
+{"key": "4b07688fd31d", "doubt": 0.0007883204992903509, "wrong": false}
+{"key": "dbf7a23107a0", "doubt": 1.0903940686622862, "wrong": true}
+{"key": "f11b9d77f665", "doubt": 0.0003778625855654195, "wrong": false}
+{"key": "016244d38a31", "doubt": 0.0020078924075378458, "wrong": false}
+{"key": "de8ba58c9d0e", "doubt": 0.09724477503002578, "wrong": false}
+{"key": "b4c44cbde715", "doubt": 0.031482798194343235, "wrong": false}
+{"key": "298de774ec72", "doubt": 0.842724917682716, "wrong": true}
+{"key": "c8679698e844", "doubt": 0.0006860249546960973, "wrong": false}
+{"key": "52b791b281ff", "doubt": 0.0032921111014130905, "wrong": false}
+{"key": "ddb49db7829e", "doubt": 0.004791785447967852, "wrong": false}
+{"key": "fc98fc7a2b83", "doubt": 0.6620888945799821, "wrong": false}
+{"key": "6c150441591f", "doubt": 0.007577165130740567, "wrong": false}
+{"key": "a4545e13045a", "doubt": 0.002020200178126408, "wrong": false}
+{"key": "b5e73ab9b93d", "doubt": 0.013789661653126586, "wrong": false}
+{"key": "386b59c5f207", "doubt": 0.012220996535878353, "wrong": false}
+{"key": "f8d79ba5e9c3", "doubt": 0.021255327540521434, "wrong": false}
+{"key": "ab52e1d8912a", "doubt": null, "wrong": true}
+{"key": "a6291d0e89d8", "doubt": 0.05494007875507133, "wrong": false}
+{"key": "0f5be2315329", "doubt": 0.016868893595161045, "wrong": false}
+{"key": "07ecc8fb2a0a", "doubt": 0.0005304005690264273, "wrong": false}
+{"key": "4d95a73a9628", "doubt": 0.006322295133282743, "wrong": false}
+{"key": "aa10daaf4333", "doubt": 0.16126943682310715, "wrong": false}
+{"key": "1c80beb3cd6e", "doubt": 0.015924477978511577, "wrong": false}
+{"key": "65327cc32146", "doubt": 0.1937413445517451, "wrong": false}
+{"key": "3dc2292cd535", "doubt": 0.5901068741959606, "wrong": true}
+{"key": "493ecc6178b8", "doubt": 0.6357328795505582, "wrong": false}
+{"key": "e60743428628", "doubt": 0.18075077588144317, "wrong": true}
+{"key": "c4238fec0d4b", "doubt": null, "wrong": true}
+{"key": "08e8878acbc9", "doubt": 0.17169345466412242, "wrong": true}
+{"key": "8c1794417253", "doubt": 0.9146668787402452, "wrong": true}
+{"key": "bbd441a282c7", "doubt": 0.17435724114220832, "wrong": true}
+{"key": "43e493190a33", "doubt": 0.004239498622975902, "wrong": false}
+{"key": "af823f2ddb70", "doubt": 0.7555249086672412, "wrong": false}
+{"key": "98bfbce1ee18", "doubt": 0.6349630668982412, "wrong": false}
+{"key": "ce027d1ac6d8", "doubt": 0.000232427853114093, "wrong": false}
+{"key": "478b0b1edce0", "doubt": 0.0019415398182954426, "wrong": false}
+{"key": "6b1cd47abea4", "doubt": 0.010140585231891418, "wrong": false}
+{"key": "58777073b586", "doubt": 0.11800163676389387, "wrong": false}
+{"key": "2db5db7f0b70", "doubt": 0.062319723264540536, "wrong": false}
+{"key": "78922d482baa", "doubt": 0.001166868638186368, "wrong": false}
+{"key": "b8173fab1fea", "doubt": 0.012345172097489622, "wrong": false}
+{"key": "b0009751dc00", "doubt": 0.25726526286933016, "wrong": true}
+{"key": "837d3069af1b", "doubt": 0.00178356294118534, "wrong": false}
+{"key": "4f2c408ccf0e", "doubt": 0.0004893285256482521, "wrong": false}
+{"key": "75790ae4cad3", "doubt": 0.9401168577749062, "wrong": true}
+{"key": "559b7556ec53", "doubt": 0.0005415524014563284, "wrong": false}
+{"key": "60bf9c1fa4d6", "doubt": null, "wrong": true}
+{"key": "54d67b465ebb", "doubt": 0.05958781448478399, "wrong": false}
+{"key": "cd1b97b63f24", "doubt": 0.0021318568760081836, "wrong": false}
+{"key": "386c2aa7e0e2", "doubt": 0.006347097552110137, "wrong": false}
+{"key": "34eaf12231fa", "doubt": 0.009792372988747364, "wrong": false}
+{"key": "5211ab8c6bb7", "doubt": 0.00031478594847103006, "wrong": false}
+{"key": "245766ce065f", "doubt": 0.004452743017722978, "wrong": false}
+{"key": "b41c7c5a6486", "doubt": 0.0015924247805844953, "wrong": false}
+{"key": "7c26bea7e5c4", "doubt": 0.010576623772312384, "wrong": false}
+{"key": "647cec860d40", "doubt": 0.08198999805069934, "wrong": false}
+{"key": "031863c0cbc4", "doubt": 0.0013056560818478062, "wrong": false}
+{"key": "bc2886f6a474", "doubt": 0.04916702520397073, "wrong": false}
+{"key": "00e32bd50fca", "doubt": 0.01819448975267462, "wrong": false}
+{"key": "e6795a984ef8", "doubt": 0.015858235622941995, "wrong": false}
+{"key": "a55a9e38598e", "doubt": 0.0009402305826728021, "wrong": false}
+{"key": "c0b601259aa3", "doubt": 0.013450596434086843, "wrong": false}
+{"key": "cdb7b6481b83", "doubt": 0.00605270542211934, "wrong": false}
+{"key": "423108ca3f08", "doubt": 0.6951718915165904, "wrong": true}
+{"key": "3060a0e1e43c", "doubt": 0.4196566945010226, "wrong": true}
+{"key": "eac2a89949c1", "doubt": 0.0010337069695624322, "wrong": false}
+{"key": "45cb7aa28e78", "doubt": 0.037788268979559725, "wrong": true}
+{"key": "80c1c4001e27", "doubt": 0.0010956266183448455, "wrong": false}
+{"key": "8af0fec9f7cc", "doubt": 0.21912220809574343, "wrong": false}
+{"key": "062e59b11a17", "doubt": 0.956790081591392, "wrong": true}
+{"key": "3c6ef79b8acb", "doubt": 0.07524376860642094, "wrong": false}
+{"key": "67d7206d4572", "doubt": 0.0838347281273333, "wrong": false}
+{"key": "207d730422fd", "doubt": 0.002810501719074558, "wrong": false}
+{"key": "ad6e5c437423", "doubt": 0.008363917593263458, "wrong": false}
+{"key": "f1841d3380e1", "doubt": 0.014842072500209049, "wrong": false}
+{"key": "60443cfdaf9f", "doubt": 0.0015333783915267986, "wrong": false}
+{"key": "e80a5122a862", "doubt": 0.224975291161646, "wrong": false}
+{"key": "cbdf70e0e104", "doubt": 0.12435135724742995, "wrong": false}
+{"key": "3acf2163b23c", "doubt": 0.004171737057267778, "wrong": false}
+{"key": "f4ebc0c709cb", "doubt": 0.12141473620902934, "wrong": false}
+{"key": "c5b172395b05", "doubt": 0.002478691254966506, "wrong": false}
+{"key": "f2a74ce0dd67", "doubt": 0.0016582868057689343, "wrong": false}
+{"key": "542b735d2e7b", "doubt": 0.034460659512847054, "wrong": false}
+{"key": "715d84c2ea28", "doubt": 0.04253888499457152, "wrong": false}
+{"key": "2a0deb499617", "doubt": 0.5587813836871275, "wrong": true}
+{"key": "9c360217cc53", "doubt": 1.3781428844670762, "wrong": true}
+{"key": "443175e20eaa", "doubt": 0.002053534351057562, "wrong": false}
+{"key": "8fd492dc36e0", "doubt": 0.0017918173432273812, "wrong": false}
+{"key": "ded3c670d9f6", "doubt": 0.0022189099315571502, "wrong": false}
+{"key": "191f8e05ad76", "doubt": 0.0034497686217537767, "wrong": false}
+{"key": "c85784d83e9d", "doubt": 0.016460680967228022, "wrong": false}
+{"key": "74a54732933c", "doubt": 1.2561988700229942, "wrong": true}
+{"key": "2b738f6c1044", "doubt": 0.6221470860474312, "wrong": false}
+{"key": "95972208e31f", "doubt": 0.02112396806538707, "wrong": false}
+{"key": "d9aee33d867f", "doubt": 0.001549934423826066, "wrong": false}
+{"key": "718157ed70a6", "doubt": 0.5570852321477887, "wrong": false}
+{"key": "c2b5d3a6e72b", "doubt": 0.005239083789733885, "wrong": false}
+{"key": "33418e35315f", "doubt": 0.0012108088290427857, "wrong": false}
+{"key": "4ccfc6f34c20", "doubt": 0.01082972023017891, "wrong": false}
+{"key": "352b6784a7b0", "doubt": 0.011007674382509328, "wrong": false}
+{"key": "dc42ed169f5b", "doubt": 0.0005770506226835403, "wrong": false}
+{"key": "65b88948989d", "doubt": 0.0003315496111944674, "wrong": false}
+{"key": "560bd380fe62", "doubt": 0.0004001970118055982, "wrong": false}
+{"key": "426f386c32a9", "doubt": 0.0030070503938002422, "wrong": false}
+{"key": "d3c3f8f97c04", "doubt": 0.0007323033550670792, "wrong": false}
+{"key": "d902bbfe51ad", "doubt": 0.0586354645045992, "wrong": false}
+{"key": "5bcb3de58fb8", "doubt": 0.11377599846758112, "wrong": false}
+{"key": "cdf123d74fcc", "doubt": 0.00033351149286524697, "wrong": false}
+{"key": "260d55fbc145", "doubt": 0.015359675476260904, "wrong": false}
+{"key": "370a52cd9e73", "doubt": 0.0181108070160339, "wrong": false}
+{"key": "de5bda186ad0", "doubt": 0.0011862864786915256, "wrong": false}
+{"key": "47df937fd3b0", "doubt": 0.005199565123523748, "wrong": false}
+{"key": "6ad1a14925e4", "doubt": 0.00073844073513889, "wrong": false}
+{"key": "b51d5aacf39b", "doubt": null, "wrong": true}
+{"key": "65bfbb906fc9", "doubt": 0.0018181151850932263, "wrong": false}
+{"key": "14cc489c05d0", "doubt": 0.18817744218953367, "wrong": true}
+{"key": "8128f8db96d4", "doubt": 0.0005190647701652231, "wrong": false}
+{"key": "c1f9e00c0785", "doubt": 0.006680735933812575, "wrong": true}
+{"key": "12fe8c7f0de5", "doubt": 0.04926845703578485, "wrong": false}
+{"key": "2c058b3b7745", "doubt": 0.2113059690136051, "wrong": false}
+{"key": "c99bd65e465e", "doubt": 0.0008721520317183753, "wrong": false}
+{"key": "bee0d0287d50", "doubt": 0.23195386455890768, "wrong": false}
+{"key": "3f92a3057042", "doubt": 0.0004896061029709465, "wrong": false}
+{"key": "fb5f55b9944f", "doubt": 1.0502079083363172, "wrong": true}
+{"key": "16a150a98085", "doubt": 0.21512516514404417, "wrong": false}
+{"key": "c405da77d740", "doubt": 0.0025482521808363537, "wrong": false}
+{"key": "60dafad912bf", "doubt": 0.0007636549467150629, "wrong": false}
+{"key": "077b89bab9c3", "doubt": 0.006466879410022819, "wrong": false}
+{"key": "26d7b2cc0eae", "doubt": 0.04191346218138443, "wrong": false}
+{"key": "84aac7ba1661", "doubt": 0.036700168966408195, "wrong": false}
+{"key": "5bcef9e75a2b", "doubt": 0.09474201705573913, "wrong": false}
+{"key": "c60503b55330", "doubt": 0.6468261992598476, "wrong": false}
+{"key": "88f9e12cc4fa", "doubt": 0.5289386384844214, "wrong": false}
+{"key": "61d393d69377", "doubt": 0.04076744757122411, "wrong": false}
+{"key": "530b5b736715", "doubt": 0.0008114177469695468, "wrong": false}
+{"key": "0e157afae9ef", "doubt": 0.01461019889845375, "wrong": false}
+{"key": "634592c9652b", "doubt": 0.015268319575892624, "wrong": false}
+{"key": "569785261ae3", "doubt": 0.0005997477745491447, "wrong": false}
+{"key": "d4b3d62be4f7", "doubt": 0.07232360958840654, "wrong": false}
+{"key": "1420db97f385", "doubt": 0.003804069849035629, "wrong": false}
+{"key": "ce6bd3605fec", "doubt": 0.0026095765574681243, "wrong": false}
+{"key": "079b767e97c2", "doubt": 0.011913062579065891, "wrong": false}
+{"key": "d1ff7f81f094", "doubt": 0.008059774769162661, "wrong": false}
+{"key": "4a979edfab6a", "doubt": 0.0009402875902197719, "wrong": false}
+{"key": "7f9c4d537cac", "doubt": 0.0002497364725744338, "wrong": false}
+{"key": "424b6526c7dc", "doubt": 0.03804501547922703, "wrong": true}
+{"key": "a03db72082e3", "doubt": 0.29496831011836716, "wrong": false}
+{"key": "96fb27c5ac20", "doubt": 0.016497282373300455, "wrong": false}
+{"key": "6b17b937e1af", "doubt": 0.4974400576129354, "wrong": false}
+{"key": "333e99d676ed", "doubt": 0.0010600573634077439, "wrong": false}
+{"key": "2b7ab216fde3", "doubt": 0.00041076005522635347, "wrong": false}
+{"key": "e8ba3d65f3b0", "doubt": 0.1421727278628181, "wrong": true}
+{"key": "718d7761cf49", "doubt": 0.5008468476865088, "wrong": true}
+{"key": "e467a6c8e952", "doubt": 0.0329422537414647, "wrong": true}
+{"key": "c49146bee793", "doubt": 0.289535425737664, "wrong": false}
+{"key": "1e7a1b31b7f4", "doubt": 0.008372618493648598, "wrong": false}
+{"key": "402ec7d2d681", "doubt": 0.00047170409933085206, "wrong": false}
+{"key": "5c5197c9ae67", "doubt": 0.009203203989777874, "wrong": false}
+{"key": "4236eebfa537", "doubt": 0.7466968485479509, "wrong": false}
+{"key": "1736e337e920", "doubt": 0.0024761691840882553, "wrong": false}
+{"key": "475061b11ba9", "doubt": 0.7029382347516142, "wrong": false}
+{"key": "ec82d6d2bb02", "doubt": 0.1756743158770229, "wrong": false}
+{"key": "7cc50951fc0b", "doubt": 0.06058193698033253, "wrong": false}
+{"key": "7bdd0421c277", "doubt": 0.0007279652427457866, "wrong": false}
+{"key": "ce245db22b8a", "doubt": 0.009637945521782522, "wrong": true}
+{"key": "dc35f17b30d3", "doubt": 0.012124697610893128, "wrong": false}
+{"key": "b0acdb30acee", "doubt": 0.004839559764164925, "wrong": false}
+{"key": "e888efeec93a", "doubt": 0.03423225360547988, "wrong": false}
+{"key": "c1defbc046fe", "doubt": 0.0005951571355395911, "wrong": false}
+{"key": "94f9b80fc220", "doubt": 0.001514578123241931, "wrong": false}
+{"key": "036d6f6f60de", "doubt": 0.9708047678718438, "wrong": false}
+{"key": "270617d05798", "doubt": 0.41226742430064944, "wrong": false}
+{"key": "4f5d27af0e59", "doubt": 0.0003867470178153694, "wrong": false}
+{"key": "1372ef38f26f", "doubt": 0.06103836344643383, "wrong": false}
+{"key": "5e1c7cb57b1c", "doubt": 0.026768765230391803, "wrong": false}
+{"key": "64d0fd5a0d91", "doubt": 0.012031953136511873, "wrong": false}
+{"key": "fb625546c337", "doubt": 0.002036693642575099, "wrong": false}
+{"key": "071d990e4047", "doubt": 1.2020663865083359, "wrong": true}
+{"key": "fa5e2ed77513", "doubt": 0.04900976531948814, "wrong": false}
+{"key": "c69903fecc3f", "doubt": 0.0061779754772762156, "wrong": false}
+{"key": "47e91b7db268", "doubt": 0.060097909418091414, "wrong": false}
+{"key": "b18c92cf569b", "doubt": 0.022971948422678325, "wrong": false}
+{"key": "37476c872e5d", "doubt": 0.6529804630412467, "wrong": true}
+{"key": "1d995199eea7", "doubt": 0.002338216955378591, "wrong": false}
+{"key": "be7b984a9381", "doubt": 0.05666585134269711, "wrong": false}
+{"key": "eb207c144329", "doubt": 0.010967905508396283, "wrong": false}
+{"key": "44955765f809", "doubt": 0.0530450580396552, "wrong": false}
+{"key": "ecaed2ac775c", "doubt": 0.0016440258444709202, "wrong": false}
+{"key": "7fcb3f07b3df", "doubt": 0.0006101124023139961, "wrong": false}
+{"key": "9abf9a94e2b3", "doubt": 0.012263142527957011, "wrong": false}
+{"key": "685f50828c04", "doubt": 0.012133754151208181, "wrong": false}
+{"key": "a9513b1a2cba", "doubt": 0.6014027669515571, "wrong": false}
+{"key": "3f6a3e526a12", "doubt": 0.06071709386399691, "wrong": true}
+{"key": "f5814736efaa", "doubt": 0.003178512578278763, "wrong": false}
+{"key": "50f907390dcc", "doubt": 0.5382755217994727, "wrong": false}
+{"key": "b95927dfc3b5", "doubt": 0.004143035505313865, "wrong": false}
+{"key": "1fe208bb768b", "doubt": 0.2547990618656762, "wrong": true}
+{"key": "c8c8bdb50d11", "doubt": 0.05639750432607773, "wrong": false}
+{"key": "2010d016358f", "doubt": 0.006924759281329055, "wrong": false}
+{"key": "26033dbe72fa", "doubt": 0.3076497455898384, "wrong": false}
+{"key": "47785d519c99", "doubt": 0.0007530116956687941, "wrong": false}
+{"key": "a30aaa7acd29", "doubt": 0.0004170943736670351, "wrong": false}
+{"key": "892995701e9b", "doubt": 0.12357096086583659, "wrong": true}
+{"key": "556d35bed6a1", "doubt": 0.049436408108897205, "wrong": false}
+{"key": "3628c6c3db85", "doubt": 0.026523855194156436, "wrong": false}
+{"key": "3f3a601fc1e7", "doubt": 0.0009128818647104156, "wrong": false}
+{"key": "e4ae3f77be57", "doubt": 0.001673703248541926, "wrong": false}
+{"key": "6c78323c3ad1", "doubt": 0.00808580094431752, "wrong": false}
+{"key": "05adf181752d", "doubt": 0.0002931733273541295, "wrong": false}
+{"key": "085b15af970c", "doubt": 0.04281076672926241, "wrong": false}
+{"key": "d01789acecac", "doubt": 0.0683450457375097, "wrong": true}
+{"key": "cb91d0ef1719", "doubt": 0.002012330546669591, "wrong": false}
+{"key": "7e80df81d249", "doubt": 0.0014181396127624104, "wrong": false}
+{"key": "da15e2ec0b22", "doubt": 0.005387525201346143, "wrong": false}
+{"key": "24932dfd75f9", "doubt": 0.026578581567555076, "wrong": false}
+{"key": "a0c4dd86db62", "doubt": 0.005193268604904001, "wrong": false}
+{"key": "fcd43334e5cc", "doubt": 0.003097309895840778, "wrong": false}
+{"key": "45ffb366e687", "doubt": 0.007565901017996381, "wrong": false}
+{"key": "ab057ea52d34", "doubt": 0.16919497926723548, "wrong": false}
+{"key": "4565511c12c5", "doubt": 0.051455020545367595, "wrong": false}
+{"key": "2c30dcf8a1cb", "doubt": 0.047938468918973465, "wrong": false}
+{"key": "128375a30086", "doubt": 0.0012907156958530536, "wrong": false}
+{"key": "1c17bf1d400a", "doubt": 0.00537149385598515, "wrong": false}
+{"key": "bf41c9844401", "doubt": 0.0006645507550497699, "wrong": false}
+{"key": "a3caad53bed2", "doubt": 0.0021339662990793725, "wrong": true}
+{"key": "28cf8c5d9fed", "doubt": 0.08720114661165797, "wrong": true}
+{"key": "e7c059478352", "doubt": 0.0004992158943085688, "wrong": false}
+{"key": "05e83012d367", "doubt": 0.010346525938526911, "wrong": false}
+{"key": "54cc61b5c5b6", "doubt": 0.027360490449659648, "wrong": false}
+{"key": "29596e1003d0", "doubt": 0.0005396691111556805, "wrong": false}
+{"key": "2310284694be", "doubt": 0.005454273750766752, "wrong": false}
+{"key": "553b729f7e9b", "doubt": 0.0010588323462175783, "wrong": false}
+{"key": "bc9de2041aa0", "doubt": 0.06878271534640965, "wrong": true}
+{"key": "6163fc391aed", "doubt": 0.40189134232516915, "wrong": true}
+{"key": "2a249afd4b1f", "doubt": 0.13077956943563043, "wrong": false}
+{"key": "c0b374db7c02", "doubt": 0.005443659661663138, "wrong": false}
+{"key": "6241153cda52", "doubt": 0.0013631053286471781, "wrong": false}
+{"key": "5bd9cc61f82e", "doubt": 0.06311419833763084, "wrong": false}
+{"key": "65249fbecbdc", "doubt": 0.7539511319981103, "wrong": true}
+{"key": "f6dbdbae3ab8", "doubt": 0.0020761328396848, "wrong": false}
+{"key": "5a7c96f6ec0c", "doubt": 0.0009101144491255581, "wrong": false}
+{"key": "24d80ba68209", "doubt": 0.00030241362295457434, "wrong": false}
+{"key": "34343e8bb339", "doubt": 0.05145014310734815, "wrong": false}
+{"key": "f14955403898", "doubt": 0.0008843073132457646, "wrong": false}
+{"key": "e900f0f92cc2", "doubt": 0.002816002296701312, "wrong": false}
+{"key": "97eaa7ff3c99", "doubt": 0.17663471705030787, "wrong": false}
+{"key": "c575641bcefd", "doubt": 0.033065701821031, "wrong": false}
+{"key": "73a6d5c80a7d", "doubt": 0.005857645683805275, "wrong": false}
+{"key": "6276b4cd692a", "doubt": 0.14232376010142267, "wrong": false}
+{"key": "264d68948177", "doubt": 0.0007868178262214927, "wrong": false}
+{"key": "c97485149130", "doubt": 0.001967036123547811, "wrong": false}
+{"key": "693442f67e00", "doubt": 0.09727361460991002, "wrong": false}
+{"key": "0dfac84c10e4", "doubt": 0.0011414828292512168, "wrong": false}
+{"key": "c67e27de3803", "doubt": 0.0054581229141729, "wrong": false}
+{"key": "b4f11617ea1a", "doubt": 0.4181866664240586, "wrong": true}
+{"key": "ab8cab5f8506", "doubt": null, "wrong": true}
+{"key": "357022249eb8", "doubt": 0.00323481907227474, "wrong": false}
+{"key": "a58308c46ba2", "doubt": 0.00032412701810749706, "wrong": false}
+{"key": "67d38e78d5d9", "doubt": 0.0016935127401598734, "wrong": false}
+{"key": "66d387e438e5", "doubt": 0.0013508295220204438, "wrong": false}
+{"key": "62809cc8973f", "doubt": 0.0025744549664480443, "wrong": false}
+{"key": "9c2e64e2e397", "doubt": 0.0016572527992218548, "wrong": false}
+{"key": "eca7ec0b2e17", "doubt": 0.09454123573369046, "wrong": false}
+{"key": "5281621fa27d", "doubt": 0.19670054290367137, "wrong": false}
+{"key": "34cdb9ae187f", "doubt": null, "wrong": true}
+{"key": "a7f25251ef87", "doubt": 0.052538104162632694, "wrong": false}
+{"key": "d90ce60666b3", "doubt": 0.0003984352600977369, "wrong": false}
+{"key": "1e648f5a7f27", "doubt": 0.005378667064904022, "wrong": false}
+{"key": "89f095c76ba4", "doubt": 0.001316772983495218, "wrong": false}
+{"key": "78f0be74c57a", "doubt": 0.023211549362900853, "wrong": false}
+{"key": "c59e53da1bad", "doubt": 0.0016705785443750952, "wrong": false}
+{"key": "58435c006b6a", "doubt": 0.008082001748145747, "wrong": false}
+{"key": "3b366655983b", "doubt": 0.035341175107696035, "wrong": false}
+{"key": "d1380ce637db", "doubt": 0.003205247708771477, "wrong": false}
+{"key": "52120ca97182", "doubt": 0.004298906577222861, "wrong": false}
+{"key": "310f218bcbdc", "doubt": 0.00845153441132332, "wrong": false}
+{"key": "d86e571f8b6d", "doubt": 0.057346983532261316, "wrong": false}
+{"key": "8349a45f5af1", "doubt": 0.010937863698057656, "wrong": false}
+{"key": "a94d04cd9b66", "doubt": 0.006878358291762339, "wrong": false}
+{"key": "667127158482", "doubt": 0.0006684203306673463, "wrong": false}
+{"key": "c985ff1a9035", "doubt": 0.007907318823179778, "wrong": false}
+{"key": "133af31536fa", "doubt": 0.0010609704925484758, "wrong": false}
+{"key": "e9949023506d", "doubt": 0.002834176225164888, "wrong": false}
+{"key": "2bd04672632a", "doubt": 0.002863607807171527, "wrong": false}
+{"key": "bab23db58b03", "doubt": 0.5206531174019633, "wrong": false}
+{"key": "8926e977bf0d", "doubt": 0.008991687152271784, "wrong": false}
+{"key": "788556b8934e", "doubt": 0.4634008047707753, "wrong": false}
+{"key": "a8145a4ddb89", "doubt": 0.00097087691749317, "wrong": false}
+{"key": "a6905763ff4b", "doubt": 0.04274789506225726, "wrong": false}
+{"key": "a3f0333ab9ec", "doubt": 0.030338151522902028, "wrong": false}
+{"key": "1f50b058f679", "doubt": 0.017736475838043005, "wrong": false}
+{"key": "d6c2f89b0667", "doubt": 0.0031485061913732425, "wrong": false}
+{"key": "12e7a5ee6b9c", "doubt": 0.003494813873341527, "wrong": false}
+{"key": "12562f98d8ae", "doubt": 0.3342431391108814, "wrong": false}
+{"key": "3a52b4c9bda2", "doubt": 0.01067988580891991, "wrong": false}
+{"key": "88a7c3532ce3", "doubt": 0.49113229507394307, "wrong": true}
+{"key": "f87cc589aea5", "doubt": 0.043666131799284476, "wrong": false}
+{"key": "29eebe10d251", "doubt": 0.058352346004550824, "wrong": false}
+{"key": "9dfe49eef3d6", "doubt": 0.0008725184481050092, "wrong": false}
+{"key": "42a970d918da", "doubt": 0.0006217930802135525, "wrong": false}
+{"key": "65e94df961bf", "doubt": 0.00485592106732481, "wrong": false}
+{"key": "69cafbdf6b3d", "doubt": 0.001016078333512593, "wrong": false}
+{"key": "6a4943cf96b5", "doubt": 0.002762848129723089, "wrong": false}
+{"key": "8b23315e53e5", "doubt": 0.20600687097095166, "wrong": false}
+{"key": "8b97cba29d13", "doubt": 0.0005208356944591303, "wrong": false}
+{"key": "5858af0a275a", "doubt": 0.0012591899445932987, "wrong": false}
+{"key": "5a31421f92c5", "doubt": 0.00021531399830844236, "wrong": false}
+{"key": "d7c7d709e180", "doubt": 0.0006430355221643583, "wrong": false}
+{"key": "d9c7e7f24acf", "doubt": 0.0005694720632991876, "wrong": false}
+{"key": "88eb1d4e1e0c", "doubt": 0.028880903006546728, "wrong": false}
+{"key": "167c8fd4d330", "doubt": 0.0007334376453535697, "wrong": false}
+{"key": "457fdf57235c", "doubt": 0.00973265174819495, "wrong": false}
+{"key": "ff6de4a3c348", "doubt": 0.007182171260929016, "wrong": false}
+{"key": "0c7e2abaa53a", "doubt": 0.2687904521000309, "wrong": true}
+{"key": "9822e0a8a91c", "doubt": 0.3041922391496471, "wrong": true}
+{"key": "922c07ce319d", "doubt": 0.3765836477374689, "wrong": true}
+{"key": "c97641071948", "doubt": 0.0008842411514975374, "wrong": false}
+{"key": "3bad5f4d00e2", "doubt": 0.019563792405510483, "wrong": false}
+{"key": "fa44b52b9b1c", "doubt": 0.006217662718789606, "wrong": false}
+{"key": "872c66f47b7e", "doubt": 0.6021179008950573, "wrong": true}
+{"key": "0c0530f7bb8f", "doubt": 0.030361502190208094, "wrong": true}
+{"key": "310c134c37d2", "doubt": 0.06341310429850354, "wrong": false}
+{"key": "abe2afe5bcca", "doubt": 0.48470292657297454, "wrong": false}
+{"key": "99f41368505a", "doubt": 0.001215088032721805, "wrong": false}
+{"key": "5215e977cbbe", "doubt": 0.23993284146595195, "wrong": true}
+{"key": "cf7fc4f84b24", "doubt": 0.0030644569110125433, "wrong": false}
+{"key": "a76341b6cc8b", "doubt": 0.12012031881559738, "wrong": true}
+{"key": "00a68cf13a61", "doubt": 0.0009908770081874054, "wrong": false}
+{"key": "4ddc19a24f7a", "doubt": 0.008333598121649497, "wrong": false}
+{"key": "713ae848463b", "doubt": 0.22806034726946176, "wrong": false}
+{"key": "445ec3f839e7", "doubt": 0.0013424964195244094, "wrong": false}
+{"key": "d032b44252c3", "doubt": 0.262446661546851, "wrong": false}
+{"key": "aaa34fbc4458", "doubt": 0.013717458110121351, "wrong": false}
+{"key": "28bbadfd34be", "doubt": 0.0003672952566361954, "wrong": false}
+{"key": "aac28fd6eceb", "doubt": 0.0005574385828958023, "wrong": false}
+{"key": "345fc2e7b246", "doubt": 0.01230932646339902, "wrong": false}
+{"key": "d014f787d0cc", "doubt": 0.003350184233014126, "wrong": false}
+{"key": "8fe0163fb020", "doubt": 0.007852181527919982, "wrong": false}
+{"key": "b02b272d3e02", "doubt": 0.0035110532993017744, "wrong": false}
+{"key": "3a16eb243af2", "doubt": 0.00033616791151157115, "wrong": false}
+{"key": "af25a7e01cab", "doubt": 0.026906363964789817, "wrong": false}
+{"key": "accc296b9418", "doubt": 0.002849105064746722, "wrong": false}
+{"key": "cb6fde183ffb", "doubt": 0.001206411015596539, "wrong": false}
+{"key": "e2fa408da51b", "doubt": 0.041776360910812355, "wrong": false}
+{"key": "ff087339fdb4", "doubt": 0.009867760346593561, "wrong": false}
+{"key": "6f99eee786f3", "doubt": 0.15649044105374119, "wrong": true}
+{"key": "1cf5d8f31876", "doubt": 0.001105505975586896, "wrong": false}
+{"key": "18ae2513ebc7", "doubt": 0.8905620508350403, "wrong": true}
+{"key": "3a7d4394a31a", "doubt": 0.002003344784452259, "wrong": false}
+{"key": "3fa4ab503367", "doubt": 0.002662857390480008, "wrong": false}
+{"key": "d6f1d1bf1aae", "doubt": 0.011430846135027562, "wrong": false}
+{"key": "73f93cc6418f", "doubt": 0.039876321374378014, "wrong": false}
+{"key": "815eacc438a0", "doubt": 0.0023579047020016895, "wrong": false}
+{"key": "4cf37d1a6cc7", "doubt": 0.6107004534706084, "wrong": false}
+{"key": "aa0773c97f26", "doubt": 0.024761462555645885, "wrong": true}
+{"key": "7c6b95708de9", "doubt": 0.39851178148639776, "wrong": false}
+{"key": "2da63f276efa", "doubt": 0.0015199864688027124, "wrong": false}
+{"key": "5c42665b2d7a", "doubt": 1.0341886055819993, "wrong": true}
+{"key": "2f731ef7fadc", "doubt": 0.1920616373502746, "wrong": false}
+{"key": "af632f821527", "doubt": 0.002330028942397036, "wrong": false}
+{"key": "72a8348577a0", "doubt": 0.5168012161665279, "wrong": true}
+{"key": "9d2c43f6573d", "doubt": 0.0019173015094698107, "wrong": false}
+{"key": "013548122376", "doubt": 0.0022344221245252016, "wrong": false}
+{"key": "83dd944e6308", "doubt": 0.0013762794103659582, "wrong": false}
+{"key": "1159f3b03304", "doubt": 0.2920701293174482, "wrong": false}
+{"key": "ff5fa431da63", "doubt": 0.004189491802461259, "wrong": false}
+{"key": "36370122628c", "doubt": 0.045134934194298516, "wrong": false}
+{"key": "6b39b9569ebf", "doubt": 0.8120556757236753, "wrong": true}
+{"key": "0580e7b24cfd", "doubt": 0.49504615740620744, "wrong": false}
+{"key": "de4bcc9457dd", "doubt": 0.004036920234869405, "wrong": false}
+{"key": "abdce8d186e9", "doubt": 0.014272519898505356, "wrong": false}
+{"key": "77418f707599", "doubt": 0.0011254984490214302, "wrong": false}
+{"key": "25bfae025a67", "doubt": 0.7442840162170459, "wrong": true}
+{"key": "b74458d4ae07", "doubt": 0.007158843861745982, "wrong": false}
+{"key": "cd2d8a469dd7", "doubt": 0.0005726485137662351, "wrong": false}
+{"key": "0c680a81aa0b", "doubt": 0.00015656659682786997, "wrong": false}
+{"key": "ce03ffab3e29", "doubt": 0.0027069842938281154, "wrong": false}
+{"key": "4a5c9f6bb05c", "doubt": 0.00042277054244943416, "wrong": false}
+{"key": "606f329e5999", "doubt": 0.022446987416083024, "wrong": false}
+{"key": "f9ad224f2b03", "doubt": 0.002255478489094143, "wrong": false}
+{"key": "71bda8448c28", "doubt": 0.0007384474478975988, "wrong": false}
+{"key": "72e8bc74622c", "doubt": 0.0022741795076895344, "wrong": false}
+{"key": "185bcca3c4ce", "doubt": 0.018866554644928986, "wrong": false}
+{"key": "fd6474d38922", "doubt": 0.21859690055798928, "wrong": false}
+{"key": "2ec1ef15a81f", "doubt": 0.011943433279909649, "wrong": false}
+{"key": "97afba77b284", "doubt": 0.0009947275179509074, "wrong": false}
+{"key": "4e2ab69db851", "doubt": 0.001340575816392988, "wrong": false}
+{"key": "5d8da6e0d76c", "doubt": 0.42734242803966294, "wrong": true}
+{"key": "1f1a345285ba", "doubt": 0.4080793186115249, "wrong": false}
+{"key": "20ac70317611", "doubt": 0.0055877276658298294, "wrong": false}
+{"key": "fe17833e9dbf", "doubt": 0.04115911978496683, "wrong": false}
+{"key": "b2d788c0eb8c", "doubt": 0.05823117440968002, "wrong": true}
+{"key": "9930e0c11b28", "doubt": 0.008742150806678423, "wrong": false}
+{"key": "2b474a548a25", "doubt": 0.0006735452393770499, "wrong": false}
+{"key": "8bb06277ec41", "doubt": 0.006032957857293834, "wrong": false}
+{"key": "eeae59c1fe75", "doubt": 0.0003900245526089885, "wrong": false}
+{"key": "38a2646da680", "doubt": 0.01467804446601226, "wrong": false}
+{"key": "f7fab0ebc655", "doubt": 0.0018180283198034137, "wrong": false}
+{"key": "cc4fbd5d18ba", "doubt": 0.00613060717558736, "wrong": false}
+{"key": "41d1c3b32e92", "doubt": 0.004569745067678251, "wrong": false}
+{"key": "96bb520e9a02", "doubt": 0.02457754134952003, "wrong": false}
+{"key": "721cc9f23072", "doubt": 0.0006854023046087909, "wrong": false}
+{"key": "e72877470a19", "doubt": 0.0011394162060402696, "wrong": false}
+{"key": "6eb8c50dcbdc", "doubt": 0.0063512002471740065, "wrong": false}
+{"key": "2fa1cb6d7ab3", "doubt": 0.0035881091301226743, "wrong": false}
+{"key": "9b40176b1d9c", "doubt": 0.010682385372858828, "wrong": false}
+{"key": "5b0532cb9a71", "doubt": 0.0738465752465533, "wrong": false}
+{"key": "9fbbc8ada313", "doubt": 0.0005485684126157667, "wrong": false}
+{"key": "27b949b9acf3", "doubt": 0.008881632599676162, "wrong": false}
+{"key": "25bece956124", "doubt": 0.2501990268359387, "wrong": true}
+{"key": "f9374ea14d33", "doubt": 0.03382274635844683, "wrong": false}
+{"key": "cc64c7c59133", "doubt": 0.03394898645139544, "wrong": false}
+{"key": "99a9f97675ad", "doubt": 0.015398590256623473, "wrong": false}
+{"key": "6145de60fc28", "doubt": 0.0007278670929205879, "wrong": false}
+{"key": "419057da8544", "doubt": 0.0008447594535820643, "wrong": false}
+{"key": "7f3b776dc7ad", "doubt": 0.1054257117245492, "wrong": false}
+{"key": "ed6caa6bcbee", "doubt": 0.017133624135404115, "wrong": false}
+{"key": "c50f9f99a386", "doubt": 0.0036229931615340753, "wrong": false}
+{"key": "270075d3b69b", "doubt": 0.0029327474028145476, "wrong": false}
+{"key": "cfdaf35648e5", "doubt": 0.025162278542737393, "wrong": true}
+{"key": "e2a8758734b9", "doubt": null, "wrong": true}
+{"key": "7840b9e592fc", "doubt": 0.0018077532198604081, "wrong": false}
+{"key": "4d2b6789ee3b", "doubt": 0.009576406371462294, "wrong": false}
+{"key": "1b68179eced1", "doubt": 0.054282830337978746, "wrong": false}
+{"key": "5f7decb3ab7e", "doubt": 0.00550544873143415, "wrong": false}
+{"key": "b2f22cab7499", "doubt": 0.005228626178763963, "wrong": false}
+{"key": "e11946a7d0e8", "doubt": 0.012643720785399803, "wrong": false}
+{"key": "1ada722a23d2", "doubt": 0.00040792699279017486, "wrong": false}
+{"key": "7dac0ab27aa4", "doubt": 0.011934224665494828, "wrong": false}
+{"key": "37de30a1141e", "doubt": 1.0869363241849885, "wrong": true}
+{"key": "33f66f518042", "doubt": 0.0006636293992860198, "wrong": false}
+{"key": "f71339410dd4", "doubt": 0.14682832455983985, "wrong": true}
+{"key": "9f9d6ed91d7a", "doubt": 0.29656367366286923, "wrong": true}
+{"key": "b0405a1fa2c7", "doubt": 0.006003464494008215, "wrong": false}
+{"key": "d2bc487c72f7", "doubt": 0.0009031888075146134, "wrong": false}
+{"key": "c03b2ac715ae", "doubt": 0.5559875822258369, "wrong": true}
+{"key": "5832bd094f25", "doubt": 0.03433196275273956, "wrong": false}
+{"key": "be7c9d202735", "doubt": 0.010025389359106972, "wrong": false}
+{"key": "11f6911613b9", "doubt": 0.010502014647335895, "wrong": false}
+{"key": "ccd7c43a6a47", "doubt": 0.04392129882729177, "wrong": false}
+{"key": "26a4703fdf41", "doubt": 0.004779033928204013, "wrong": false}
+{"key": "e53a8d5f138a", "doubt": 0.02682779846245954, "wrong": false}
+{"key": "c6893d886cdf", "doubt": 0.040863887014109174, "wrong": false}
+{"key": "741be7f3d127", "doubt": 0.007822612590038802, "wrong": false}
+{"key": "f03be95637ce", "doubt": 0.12172364821685777, "wrong": false}
+{"key": "016f037a44b0", "doubt": 0.12903183199535487, "wrong": false}
+{"key": "db9639aa44fa", "doubt": 0.0003320991593765752, "wrong": false}
+{"key": "d5304c878704", "doubt": 0.13222197381614656, "wrong": false}
+{"key": "b3dff112c63d", "doubt": 0.7621183517902471, "wrong": true}
+{"key": "4ad805fc6a59", "doubt": 0.0061306772208484074, "wrong": false}
+{"key": "4d1b0a790fb9", "doubt": 0.0026127011267027167, "wrong": false}
+{"key": "7025768652c2", "doubt": 0.010670540834044617, "wrong": false}
+{"key": "25229a8dfd8c", "doubt": 0.283170850313684, "wrong": false}
+{"key": "9a68d2d40189", "doubt": 0.0021798171602204343, "wrong": false}
+{"key": "dc8ba3d3734f", "doubt": 0.3726128412147837, "wrong": true}
+{"key": "a4190457702d", "doubt": 0.009244420734151099, "wrong": false}
+{"key": "e0c9edd91efb", "doubt": 0.3138265606602634, "wrong": false}
+{"key": "41878fc9886d", "doubt": 0.09999085466478459, "wrong": false}
+{"key": "5b4ac48d4962", "doubt": 0.789488530014082, "wrong": true}
+{"key": "281f5e78e30e", "doubt": 0.00326347397139536, "wrong": false}
+{"key": "5ffc68a09f57", "doubt": 0.007727580532926024, "wrong": false}
+{"key": "72873dfa899b", "doubt": 0.01682464135780083, "wrong": false}
+{"key": "5c6ad467e861", "doubt": 0.0005698291478145001, "wrong": false}
+{"key": "41c7ec5e2d22", "doubt": 0.003418160309509345, "wrong": false}
+{"key": "fd48e83ce62c", "doubt": 0.12289706453075552, "wrong": false}
+{"key": "c559c9303eb8", "doubt": 0.05252973344163391, "wrong": false}
+{"key": "2fec968a7848", "doubt": 0.0049094473118942794, "wrong": false}
+{"key": "8e290251ce4c", "doubt": 0.0006912242727894344, "wrong": false}
+{"key": "2b93051962af", "doubt": 0.0014130092919493844, "wrong": false}
+{"key": "05752832be0a", "doubt": 0.041603885377703924, "wrong": false}
+{"key": "755329cd0edb", "doubt": 0.002853437318014724, "wrong": false}
+{"key": "4f1a92884414", "doubt": 0.00053595340696098, "wrong": false}
+{"key": "4be065382c15", "doubt": 0.6063377121204382, "wrong": true}
+{"key": "d782faa0bea7", "doubt": 0.003898477911561762, "wrong": false}
+{"key": "0ce94045b069", "doubt": 0.0005321803300150529, "wrong": false}
+{"key": "741290712dc8", "doubt": 0.0824051432384435, "wrong": false}
+{"key": "82ba29b62865", "doubt": 0.31338270194142076, "wrong": false}
+{"key": "6a0c86f42e7b", "doubt": 0.01390008817236779, "wrong": false}
+{"key": "f857416f2d09", "doubt": 0.03211343941953858, "wrong": false}
+{"key": "f3b17f7417bd", "doubt": 0.48312776660984863, "wrong": false}
+{"key": "4dd4bbbc1646", "doubt": 0.015059775178158577, "wrong": false}
+{"key": "848fe1548f34", "doubt": 0.52704426224524, "wrong": true}
+{"key": "099975f46d18", "doubt": 0.0034312151631223373, "wrong": false}
+{"key": "448b62ff8b01", "doubt": 0.019529695597042384, "wrong": false}
+{"key": "5d5e4a2dacfe", "doubt": 0.4151429968259923, "wrong": false}
+{"key": "3cbad94adaec", "doubt": 0.004693175813332041, "wrong": false}
+{"key": "7096c3bda50e", "doubt": 0.000743564885209083, "wrong": false}
+{"key": "52e9c0ddcf2f", "doubt": null, "wrong": true}
+{"key": "610031c9f14c", "doubt": 0.5505210602946449, "wrong": true}
+{"key": "dfb01e464628", "doubt": 0.0010136747902874698, "wrong": false}
+{"key": "a40562ffff82", "doubt": 0.00146934600641888, "wrong": false}
+{"key": "8c6786459722", "doubt": 0.6232456843912163, "wrong": true}
+{"key": "820b9e8a9200", "doubt": 0.034360704811661584, "wrong": true}
+{"key": "60108e2bdaf9", "doubt": 0.0027007913089022832, "wrong": false}
+{"key": "aa4353cdbf22", "doubt": 0.008973036595380745, "wrong": false}
+{"key": "66d3a79ffff7", "doubt": 0.16299111006330794, "wrong": false}
+{"key": "ee08f1fac610", "doubt": 0.16438962949247823, "wrong": false}
+{"key": "56611870ed74", "doubt": 0.02021124987883402, "wrong": false}
+{"key": "86bc47b33e75", "doubt": 0.03527377054637159, "wrong": false}
+{"key": "5b7dd90739c3", "doubt": 0.06206907595682194, "wrong": false}
+{"key": "9aef862bde8c", "doubt": 0.7355261165954247, "wrong": true}
+{"key": "80eba18653cc", "doubt": 0.0010987988657863968, "wrong": false}
+{"key": "f47c9eecacd8", "doubt": 0.43071123487018964, "wrong": false}
+{"key": "598531166ed1", "doubt": 0.022215845056691247, "wrong": false}
+{"key": "24cc922757ba", "doubt": 0.008431333513756124, "wrong": false}
+{"key": "659ba2f9f109", "doubt": 0.001390315234441341, "wrong": false}
+{"key": "686e77d19228", "doubt": 0.009170714662876393, "wrong": false}
+{"key": "fb84c4e68df2", "doubt": 0.005587725524124963, "wrong": false}
+{"key": "d1fda59bdd2d", "doubt": 0.010155709958349765, "wrong": false}
+{"key": "30be8c74bedc", "doubt": 0.05781386612258846, "wrong": false}
+{"key": "83626ddb8a94", "doubt": 0.04171058636599519, "wrong": false}
+{"key": "00f3ccae5282", "doubt": 0.004238850787819136, "wrong": false}
+{"key": "d7c643778432", "doubt": 0.14737041824864927, "wrong": false}
+{"key": "3d5c2926e794", "doubt": 0.01612054325829825, "wrong": false}
+{"key": "035d0a85586e", "doubt": 0.7917834964843306, "wrong": true}
+{"key": "9476dba417d9", "doubt": 0.026544124221899883, "wrong": false}
+{"key": "b0f0819f0fba", "doubt": 0.005437171034955321, "wrong": false}
+{"key": "eb8d2fb2d590", "doubt": 0.0020707486407212654, "wrong": false}
+{"key": "4b62119dff70", "doubt": 0.0006806511438399198, "wrong": false}
+{"key": "c54cdd0d5b1e", "doubt": 0.01172495753661101, "wrong": false}
+{"key": "dbbc1cd84399", "doubt": 0.002219163043648708, "wrong": false}
+{"key": "814300e4c7e6", "doubt": 0.0007315169462456336, "wrong": false}
+{"key": "7139a54c74ab", "doubt": 0.010596286230774693, "wrong": false}
+{"key": "6dcbb705711c", "doubt": 0.17673526897878988, "wrong": false}
+{"key": "bb4d5cc9cf61", "doubt": 0.012919837510736235, "wrong": false}
+{"key": "0b861e102b56", "doubt": 0.5684591095592058, "wrong": true}
+{"key": "51d3a74579fd", "doubt": 0.0016140425463718135, "wrong": false}
+{"key": "daa312f60624", "doubt": 0.0007736922454382492, "wrong": false}
+{"key": "480645d3f8a4", "doubt": 0.0005888146997383581, "wrong": false}
+{"key": "d796c631108e", "doubt": 0.021515203412516348, "wrong": false}
+{"key": "98c7b3b19d22", "doubt": 0.3540088127674545, "wrong": false}
+{"key": "eaada54aa9be", "doubt": 0.0376367586131075, "wrong": false}
+{"key": "80caa11a28a1", "doubt": 0.018276860473951405, "wrong": false}
+{"key": "367b7c487a86", "doubt": 0.014056536071911757, "wrong": false}
+{"key": "6183b9458c3c", "doubt": 0.01355604863262069, "wrong": false}
+{"key": "e4d234c0f225", "doubt": 0.011759274452377419, "wrong": false}
+{"key": "f3cf8117d206", "doubt": 0.0018085024938109108, "wrong": false}
+{"key": "15d18c47d6e5", "doubt": 0.00016773964166937592, "wrong": false}
+{"key": "25c7f0ed852d", "doubt": 0.0009771808600978885, "wrong": true}
+{"key": "6f52f8a20d43", "doubt": 0.0031977546343116355, "wrong": false}
+{"key": "40d47d59be1f", "doubt": 0.0017691605694261133, "wrong": false}
+{"key": "51da54390544", "doubt": 0.03532173381120112, "wrong": false}
+{"key": "2f2fea2ef2e6", "doubt": 0.20375189437700036, "wrong": true}
+{"key": "806e9cbf0c28", "doubt": 0.04270516001404587, "wrong": false}
+{"key": "abf6b536eafa", "doubt": 0.004051661540646429, "wrong": false}
+{"key": "d367caf2d928", "doubt": 0.013552717457572486, "wrong": false}
+{"key": "23b679b09b95", "doubt": 0.000586482951543453, "wrong": false}
+{"key": "ab648a782db1", "doubt": 0.05671981945025698, "wrong": false}
+{"key": "41ecc558de97", "doubt": 0.0016433170726318437, "wrong": false}
+{"key": "5204494d1175", "doubt": 0.0039313333918485375, "wrong": false}
+{"key": "e1062be5b27b", "doubt": 0.0852918427400542, "wrong": true}
+{"key": "42c746367f28", "doubt": 0.19766406162206757, "wrong": false}
+{"key": "7f025ea0dca5", "doubt": 0.06254834961762386, "wrong": false}
+{"key": "8f798acab485", "doubt": 0.0001892346537452013, "wrong": false}
+{"key": "82443f9b61d9", "doubt": 0.0005208476236787003, "wrong": false}
+{"key": "789fc74b3778", "doubt": 0.13602574025217448, "wrong": false}
+{"key": "1d0822b91622", "doubt": 0.02471876334743825, "wrong": false}
+{"key": "497412a563b9", "doubt": 0.18247194582511617, "wrong": false}
+{"key": "9d819a734786", "doubt": 0.008366028387023675, "wrong": false}
+{"key": "3da609455995", "doubt": 0.0030350357144051997, "wrong": false}
+{"key": "0ebe18b63e4d", "doubt": 0.4775198316741304, "wrong": false}
+{"key": "48b74d3eda7a", "doubt": 0.009838970358946927, "wrong": false}
+{"key": "0b69803d42b4", "doubt": 0.0004810627008811681, "wrong": false}
+{"key": "4ec617d299d3", "doubt": 0.0010982173170840698, "wrong": false}
+{"key": "3c4af7bd88b8", "doubt": 0.10311865031253173, "wrong": false}
+{"key": "2cc1152c2bb4", "doubt": 0.003123821010934578, "wrong": false}
+{"key": "c3bfab2a8d4a", "doubt": 0.0022889618485111493, "wrong": false}
+{"key": "788a546ed1fb", "doubt": 0.06677437416251936, "wrong": false}
+{"key": "1a9e06a95650", "doubt": 0.008443921812052496, "wrong": false}
+{"key": "edc198798770", "doubt": 0.09103309292393023, "wrong": false}
+{"key": "ed6cc8815399", "doubt": 0.015115966136370385, "wrong": false}
+{"key": "1e88fa62aed4", "doubt": 0.0008313889335442471, "wrong": false}
+{"key": "cf660df743dd", "doubt": 0.0045013382771434, "wrong": false}
+{"key": "11795f01e340", "doubt": 0.001786962546131346, "wrong": false}
+{"key": "5b49a7ad8367", "doubt": 0.00028196659185836725, "wrong": false}
+{"key": "9d079cda11a4", "doubt": 0.01355960492581417, "wrong": false}
+{"key": "d68924ee5d41", "doubt": 0.005202921074571802, "wrong": false}
+{"key": "2a1d1bdca690", "doubt": 0.0038171136724791813, "wrong": false}
+{"key": "59a0e75b32fe", "doubt": 0.0014032844452369839, "wrong": false}
+{"key": "e49b777948bd", "doubt": 0.00855131983051244, "wrong": false}
+{"key": "523ded067929", "doubt": 0.4792388733700461, "wrong": true}
+{"key": "3ac5bb57ea06", "doubt": 0.025816152465058147, "wrong": false}
+{"key": "ad09ab8deeb9", "doubt": 0.04715297526342533, "wrong": false}
+{"key": "69287cd4245d", "doubt": 0.0057125167916231324, "wrong": false}
+{"key": "889fa640e94d", "doubt": 0.16876785914740056, "wrong": true}
+{"key": "177890118d81", "doubt": 0.05020740667930066, "wrong": false}
+{"key": "cd855b20e0d6", "doubt": 0.011575946214380768, "wrong": false}
+{"key": "eeb18c79eb62", "doubt": 0.004867158595006262, "wrong": false}
+{"key": "f716c29976f3", "doubt": 0.0005848201549266211, "wrong": false}
+{"key": "4f7a9eb87e21", "doubt": 0.015423561856771639, "wrong": false}
+{"key": "bab33967e9bd", "doubt": 0.039063677902328404, "wrong": false}
+{"key": "ad7a7f882ecb", "doubt": 0.09393160622406543, "wrong": false}
+{"key": "97307b098ad6", "doubt": 0.00819528433824156, "wrong": false}
+{"key": "55a368c31abc", "doubt": 0.0051393946706272415, "wrong": false}
+{"key": "53c9853733d7", "doubt": 0.1374371047212529, "wrong": false}
+{"key": "0c61a6a17ade", "doubt": 0.0005413148610892291, "wrong": false}
+{"key": "60d804a01cda", "doubt": 0.000956717483775402, "wrong": false}
+{"key": "ec08f22761af", "doubt": 0.017172695189559332, "wrong": false}
+{"key": "67edf8f67edd", "doubt": 0.00842069775736224, "wrong": false}
+{"key": "b8ff2e9da056", "doubt": 0.0015476019938359055, "wrong": false}
+{"key": "cec1f4b4223b", "doubt": null, "wrong": true}
+{"key": "d5f17aa81dc5", "doubt": 0.0005561738604412123, "wrong": false}
+{"key": "fa93340430f6", "doubt": 0.003017472992305345, "wrong": false}
+{"key": "a9328378bf2c", "doubt": 0.010648520427769008, "wrong": false}
+{"key": "136ad6aaecb4", "doubt": 0.01670909560837804, "wrong": false}
+{"key": "f91d25ace039", "doubt": 0.025206649807212267, "wrong": false}
+{"key": "ac59b5d4423a", "doubt": 0.013658583186776032, "wrong": false}
+{"key": "8ae38d32e9b1", "doubt": 0.0015366152427381643, "wrong": false}
+{"key": "683e4e50efe9", "doubt": 0.0018376153207536852, "wrong": false}
+{"key": "a5f4de6f1807", "doubt": 0.003880339017664596, "wrong": false}
+{"key": "87b105f64b4a", "doubt": 0.06772081020420792, "wrong": false}
+{"key": "acff391376be", "doubt": 0.003791281566469593, "wrong": false}
+{"key": "b3443beae791", "doubt": 0.0019827768094222743, "wrong": false}
+{"key": "5e27d5fa5e3f", "doubt": 0.011965635521617179, "wrong": false}
+{"key": "23df48ceb555", "doubt": 0.08453508070839386, "wrong": true}
+{"key": "97d8989a6006", "doubt": 0.002474210079946795, "wrong": false}
+{"key": "4bf4deafb7f1", "doubt": 0.3702047951744744, "wrong": false}
+{"key": "299120943dbc", "doubt": 0.04120513404884457, "wrong": false}
+{"key": "11d7245d1e69", "doubt": 1.2316203210300751, "wrong": true}
+{"key": "6e30050f09e6", "doubt": 0.0026928559651904728, "wrong": false}
+{"key": "dd3f1f2a07f9", "doubt": 0.02330097387641952, "wrong": false}
+{"key": "8f9c551aad8c", "doubt": 1.0841600644157292, "wrong": true}
+{"key": "a3282983a31e", "doubt": 0.011806569615016088, "wrong": false}
+{"key": "733fc5c7328a", "doubt": 0.05234295793124831, "wrong": false}
+{"key": "0f4a8a6d2192", "doubt": 0.1581270136920686, "wrong": false}
+{"key": "67fff6f2fe4b", "doubt": 0.0005165535885110594, "wrong": false}
+{"key": "31a1311832c9", "doubt": 0.0009309389238268354, "wrong": false}
+{"key": "fcd43aaefa20", "doubt": 0.2845052886443653, "wrong": true}
+{"key": "e14eaff09f74", "doubt": 0.2603984578242657, "wrong": false}
+{"key": "697af136d91a", "doubt": 0.039563648976516826, "wrong": true}
+{"key": "516b7cf76296", "doubt": 0.0007363582534116361, "wrong": false}
+{"key": "9af614365700", "doubt": 0.001063400716353087, "wrong": false}
+{"key": "3852b3d34914", "doubt": 0.0074769182264043344, "wrong": false}
+{"key": "616ec79bf5ed", "doubt": 0.0444070895411511, "wrong": false}
+{"key": "7c611550adaf", "doubt": 0.0009242286877485596, "wrong": false}
+{"key": "6c151b38e12b", "doubt": 0.0023082229537074537, "wrong": false}
+{"key": "903517030322", "doubt": 0.7868224867634507, "wrong": false}
+{"key": "e653e7f1ae80", "doubt": 0.001222093291617871, "wrong": false}
+{"key": "825e6f07b199", "doubt": 0.0035628638929680653, "wrong": false}
+{"key": "f68e7446bb77", "doubt": 0.000521156373263698, "wrong": false}
+{"key": "7d2090263cd5", "doubt": 0.006112960193393347, "wrong": false}
+{"key": "c2845948136a", "doubt": 0.03714024773402721, "wrong": false}
+{"key": "480b2db755ed", "doubt": 0.01635967620599958, "wrong": false}
+{"key": "f79de8ccd251", "doubt": 0.004452956132933982, "wrong": false}
+{"key": "69618ba4edd9", "doubt": 0.007782724279469828, "wrong": false}
+{"key": "ddc753fd889d", "doubt": 0.12006362293664409, "wrong": true}
+{"key": "5f2af895377f", "doubt": 0.002764967607606586, "wrong": false}
+{"key": "252a2618df7e", "doubt": 0.21784286029384958, "wrong": true}
+{"key": "d9dd329c0385", "doubt": 0.006965320441741952, "wrong": false}
+{"key": "cb6195b4567c", "doubt": 0.03457108736559938, "wrong": false}
+{"key": "6ec9359f6f6d", "doubt": 0.0012236310768652565, "wrong": false}
+{"key": "7cec6d238818", "doubt": 0.0072310018270100454, "wrong": true}
+{"key": "f474f542a38d", "doubt": 0.0023038368099871343, "wrong": false}
+{"key": "09c1aacef10b", "doubt": 0.050151341538434493, "wrong": true}
+{"key": "76d3738f7f53", "doubt": 0.01191677598015857, "wrong": false}
+{"key": "525b206eda08", "doubt": 0.0010873760605050625, "wrong": false}
+{"key": "139147f21e0d", "doubt": 0.008488224422332071, "wrong": false}
+{"key": "ca954edb5769", "doubt": 0.12026297799868507, "wrong": false}
+{"key": "5c8fdaece967", "doubt": 0.005929479889943678, "wrong": false}
+{"key": "bd30fe7e1214", "doubt": 0.0019985602159155254, "wrong": false}
+{"key": "0db7ffda113f", "doubt": 0.000847340663192393, "wrong": false}
+{"key": "06eb9b467c02", "doubt": 0.10465346954591788, "wrong": true}
+{"key": "e855cfaddb77", "doubt": 0.23904328662751398, "wrong": false}
+{"key": "87eaaff443d2", "doubt": 0.02756186933421505, "wrong": false}
+{"key": "2150c399a265", "doubt": 0.000861136294446041, "wrong": false}
+{"key": "b80c4ddf7f56", "doubt": 0.012079541347050778, "wrong": false}
+{"key": "c7e0b6fef102", "doubt": 0.2845905794599037, "wrong": true}
+{"key": "e91f8b25619e", "doubt": 0.051538200188625205, "wrong": false}
+{"key": "5e48d083a35b", "doubt": 0.43797048244855546, "wrong": false}
+{"key": "ebc97092789e", "doubt": 0.005707410901518652, "wrong": false}
+{"key": "2072bf4b8361", "doubt": 0.0013978328766327517, "wrong": false}
+{"key": "80117a6c9a33", "doubt": 0.0019650994777300618, "wrong": false}
+{"key": "9f537e2be4e3", "doubt": 0.0030711111158088188, "wrong": false}
+{"key": "8e197e1db48c", "doubt": 0.004192317147411145, "wrong": false}
+{"key": "b0365dda35a9", "doubt": 0.48130185819669036, "wrong": false}
+{"key": "7a65f0174548", "doubt": 0.0012346231524508473, "wrong": false}
+{"key": "e25ac4e05b1e", "doubt": 0.0015231421249360944, "wrong": false}
+{"key": "6eac39a93d41", "doubt": 0.00935936387370196, "wrong": false}
+{"key": "11647c643350", "doubt": 0.03977188154742583, "wrong": true}
+{"key": "9258cfd46f72", "doubt": 0.000513939616079398, "wrong": false}
+{"key": "6db45d8536b4", "doubt": 0.0002837592038546047, "wrong": false}
+{"key": "de50cc593c3e", "doubt": 0.013091162359171479, "wrong": false}
+{"key": "6db0ba74e04e", "doubt": 0.4498931245287213, "wrong": false}
+{"key": "b43a1f7dccf9", "doubt": 0.004018968429249388, "wrong": false}
+{"key": "d96d0d8136ab", "doubt": 0.09862420505303364, "wrong": true}
+{"key": "c446da6fe648", "doubt": 0.004290129369297414, "wrong": false}
+{"key": "975aee4b3199", "doubt": 0.0023148313122998213, "wrong": false}
+{"key": "6288b75d3412", "doubt": 0.0038722964558963683, "wrong": false}
+{"key": "d596e52abc98", "doubt": 0.0003509227947238165, "wrong": false}
+{"key": "860b3c300f6b", "doubt": 0.04684244922276874, "wrong": false}
+{"key": "6d2bd1bc641c", "doubt": 0.0007425101154847917, "wrong": false}
+{"key": "e93db9e0ac95", "doubt": 0.0030984308603882963, "wrong": false}
+{"key": "48450b971767", "doubt": 0.4729016245611966, "wrong": false}
+{"key": "efdc5f164549", "doubt": 0.4646592408241156, "wrong": true}
+{"key": "bfa11eb7aea1", "doubt": 0.001188982122080887, "wrong": false}
+{"key": "2484167827a1", "doubt": 0.11117762543143986, "wrong": false}
+{"key": "66e1f8c06809", "doubt": 0.007319562535750177, "wrong": false}
+{"key": "82f9a2c63fad", "doubt": 0.0009790553841878809, "wrong": false}
+{"key": "c78a804d74ae", "doubt": 0.9866012468491226, "wrong": false}
+{"key": "2509ac161618", "doubt": 0.0006034265835494667, "wrong": false}
+{"key": "f7463b21d5b7", "doubt": 0.23894407808723267, "wrong": false}
+{"key": "9ee0663308eb", "doubt": 0.012122976276199059, "wrong": false}
+{"key": "f0847fc57496", "doubt": 0.14862024700297002, "wrong": false}
+{"key": "95b64ff08b95", "doubt": 0.01719534110344733, "wrong": false}
+{"key": "0d4fe1af60e6", "doubt": 0.11504257971638092, "wrong": false}
+{"key": "7656477b0b31", "doubt": 0.0009737699048033958, "wrong": false}
+{"key": "658056327c63", "doubt": 0.1123806278314343, "wrong": false}
+{"key": "766067be096a", "doubt": 0.003977325005992916, "wrong": false}
+{"key": "c5fd4dcd0552", "doubt": 1.0165352202701705, "wrong": true}
+{"key": "ba45b3e1b4a4", "doubt": 0.008900338258863435, "wrong": false}
+{"key": "8c17a8560212", "doubt": 0.40946495842052294, "wrong": false}
+{"key": "18f802e9ed0f", "doubt": 0.001724026323339324, "wrong": false}
+{"key": "904a18299caa", "doubt": 0.003497008566087081, "wrong": false}
+{"key": "df2c1388a682", "doubt": 0.0035093191269384466, "wrong": false}
+{"key": "91398d04cdfa", "doubt": 0.000988563004574498, "wrong": false}
+{"key": "89d32421479d", "doubt": 0.08681515349618987, "wrong": false}
+{"key": "be9fdd952efe", "doubt": 0.0016592251780895352, "wrong": false}
+{"key": "d6c234fb47b4", "doubt": 0.0004711865247615669, "wrong": false}
+{"key": "1984e9adde5f", "doubt": 0.003195121205527655, "wrong": false}
+{"key": "6d6f1bb8f1a5", "doubt": 0.0066429212597387596, "wrong": false}
+{"key": "afe43cb0f319", "doubt": 0.057780849758063954, "wrong": false}
+{"key": "546d7e92189e", "doubt": 0.017778709550385147, "wrong": false}
+{"key": "b0567008a6d3", "doubt": 0.0037064248983010844, "wrong": false}
+{"key": "124214d62087", "doubt": 1.2355013611784371, "wrong": true}
+{"key": "d13a460f9d58", "doubt": 0.0005282672212014778, "wrong": false}
+{"key": "75a7fbd09564", "doubt": 0.06171464153408004, "wrong": false}
+{"key": "0845996bc737", "doubt": 0.0015722256174702251, "wrong": false}
+{"key": "fc6d39ae9906", "doubt": 0.003996455451559584, "wrong": false}
+{"key": "769b0f37f903", "doubt": 0.098041903365943, "wrong": false}
+{"key": "a8bee210e4c3", "doubt": 0.013335358717553623, "wrong": false}
+{"key": "29304b205311", "doubt": 0.003468002356257024, "wrong": false}
+{"key": "e3453afeab8d", "doubt": 0.003694976675881998, "wrong": false}
+{"key": "16fa0ef5399a", "doubt": 1.2207824785999837, "wrong": true}
+{"key": "9416fb907db5", "doubt": 0.0005071479912317166, "wrong": false}
+{"key": "9491e510905c", "doubt": 0.04978357836844532, "wrong": true}
+{"key": "8874abd3a49f", "doubt": 0.0032046764580397954, "wrong": false}
+{"key": "5ac5d95f147a", "doubt": 0.001310763482406621, "wrong": false}
+{"key": "e5e8da229bf2", "doubt": 0.0016356503656316862, "wrong": false}
+{"key": "efa6852d409f", "doubt": 0.011636783640374819, "wrong": false}
+{"key": "1a00d9b76ae6", "doubt": 0.0024169979173458696, "wrong": false}
+{"key": "ba82c1767e47", "doubt": 0.0008554161513353633, "wrong": false}
+{"key": "97dae59c8e5e", "doubt": 0.048650612506349986, "wrong": false}
+{"key": "1e9c07e7bcee", "doubt": 0.4246203415386025, "wrong": false}
+{"key": "f05519d2ba05", "doubt": 0.01846315296294075, "wrong": false}
+{"key": "926e0e515ccd", "doubt": 0.005573622064566397, "wrong": true}
+{"key": "455375aea42b", "doubt": 0.002078911070561778, "wrong": false}
+{"key": "85a73cec6fbf", "doubt": 0.16766021266093797, "wrong": true}
+{"key": "79bd60072638", "doubt": 0.003964937327862999, "wrong": false}
+{"key": "73386dc9e535", "doubt": 0.056223545762082355, "wrong": false}
+{"key": "0c9f78dbb8db", "doubt": 0.4701670066692333, "wrong": false}
+{"key": "26ab3474c92d", "doubt": 0.0017688683445099516, "wrong": false}
+{"key": "4af16563e948", "doubt": 0.0004588044933565706, "wrong": false}
+{"key": "d64b32c7c870", "doubt": 0.2328395924445354, "wrong": false}
+{"key": "ca3a512486d5", "doubt": 0.019730485153662967, "wrong": false}
+{"key": "7cb420782d18", "doubt": 0.454651219697201, "wrong": false}
+{"key": "772aeac4abd7", "doubt": 0.2545864040702186, "wrong": true}
+{"key": "827b6e8ae5f8", "doubt": 0.09432830089043336, "wrong": false}
+{"key": "5a75a2a77b43", "doubt": 0.002307305544355032, "wrong": false}
+{"key": "a991f044e4e2", "doubt": 0.04276363659102487, "wrong": false}
+{"key": "359ea800d6e6", "doubt": 0.01990873326990727, "wrong": false}
+{"key": "040c95a0494e", "doubt": 0.0016290110257260108, "wrong": false}
+{"key": "451e02872dea", "doubt": 0.005711475708649065, "wrong": false}
+{"key": "a93ed1c22286", "doubt": 0.018632591389133465, "wrong": false}
+{"key": "6de988e775a1", "doubt": 0.010329496443873726, "wrong": false}
+{"key": "b4bc15c5ced0", "doubt": 0.7987633559453584, "wrong": false}
+{"key": "fa511ac0f51f", "doubt": 0.08805039888861566, "wrong": false}
+{"key": "202a29e998d8", "doubt": 0.018143028438653497, "wrong": false}
+{"key": "812058f1d93d", "doubt": 0.0016302578191953834, "wrong": false}
+{"key": "00c2af64b249", "doubt": 0.07816008182602603, "wrong": false}
+{"key": "70ef55fc0e69", "doubt": 0.01620742912511116, "wrong": false}
+{"key": "f72ff8979c5d", "doubt": 0.0004557000874201804, "wrong": false}
+{"key": "8b3b91dbd052", "doubt": 0.0045788458755294395, "wrong": false}
+{"key": "3b0f4c1a7fd3", "doubt": 0.005356373123822497, "wrong": false}
+{"key": "eb720832f1a9", "doubt": 0.06736988751776332, "wrong": false}
+{"key": "19595eac8c1e", "doubt": 0.006190403191547212, "wrong": false}
+{"key": "3ec57b13c148", "doubt": 0.006034773990608037, "wrong": false}
+{"key": "1a60a4bb329c", "doubt": 0.39628366112004815, "wrong": false}
+{"key": "6db95d78b815", "doubt": 0.006346184437832264, "wrong": false}
+{"key": "887f964fd676", "doubt": 0.0326537873053045, "wrong": false}
+{"key": "c31d20fc949a", "doubt": 0.4344983970390479, "wrong": false}
+{"key": "e9b72c28504a", "doubt": 0.0008365592034115156, "wrong": false}
+{"key": "2bcc2d917d3d", "doubt": 0.22310995461045405, "wrong": false}
+{"key": "deab5a80423a", "doubt": 0.023629582251647373, "wrong": false}
+{"key": "cf0531798bec", "doubt": 0.002873423992823205, "wrong": false}
+{"key": "6cfbd2f92904", "doubt": 0.06509056155426593, "wrong": false}
+{"key": "0e3a94a09353", "doubt": 0.0007085792259938238, "wrong": false}
+{"key": "234396a0695d", "doubt": 0.0057566339232607905, "wrong": false}
+{"key": "087f9cc225e3", "doubt": 0.4648759491494664, "wrong": true}
+{"key": "f2f58f7baa64", "doubt": 0.10263334505676273, "wrong": false}
+{"key": "78ebcd711ab4", "doubt": 0.00554243667706861, "wrong": false}
+{"key": "54301d7d5bb8", "doubt": 0.008353699360010161, "wrong": false}
+{"key": "a271115e0717", "doubt": 0.0018208450480853848, "wrong": false}
+{"key": "cf68a763b98e", "doubt": 0.004707183031217822, "wrong": false}
+{"key": "eeffcce6456c", "doubt": 0.3865988195258359, "wrong": true}
+{"key": "28bf7e832297", "doubt": 0.5670221417954815, "wrong": true}
+{"key": "4303b0603f66", "doubt": 0.006068788694515296, "wrong": false}
+{"key": "ca31a08043e5", "doubt": 0.8871952387331741, "wrong": false}
+{"key": "cdc944054a37", "doubt": 0.3993095257294998, "wrong": true}
+{"key": "8d86561f62fc", "doubt": 0.3263136384135843, "wrong": false}
+{"key": "77cd519450eb", "doubt": 0.0021695244598775314, "wrong": false}
+{"key": "2c483b6e7433", "doubt": 0.0009894075802684924, "wrong": false}
+{"key": "524aaab56006", "doubt": 0.06205936074239263, "wrong": false}
+{"key": "cd14b4469d57", "doubt": 0.0056705342070444646, "wrong": false}
+{"key": "7d7ce4448886", "doubt": 0.1282095663225277, "wrong": false}
+{"key": "6e2219f8adbe", "doubt": 0.744014260368466, "wrong": true}
+{"key": "a412bd22a1a9", "doubt": 0.0021231217312620908, "wrong": false}
+{"key": "a33e40d36941", "doubt": 0.004497960982014968, "wrong": false}
+{"key": "cde02b117928", "doubt": 0.29780657246008263, "wrong": false}
+{"key": "799d4f60926c", "doubt": 0.002255449729659758, "wrong": false}
+{"key": "481be1a0029c", "doubt": 0.19355214271056947, "wrong": false}
+{"key": "b0dd328bd489", "doubt": 0.0003313769335717922, "wrong": false}
+{"key": "2aa4d043a50f", "doubt": 0.010761900799802451, "wrong": true}
+{"key": "57c63c6bb2c6", "doubt": 0.019451477222869388, "wrong": false}
+{"key": "38f2f5b1a27b", "doubt": 0.003488842805291866, "wrong": false}
+{"key": "d2d1163ee740", "doubt": 0.06983107976183119, "wrong": false}
+{"key": "04399b5e1d9c", "doubt": 0.00024788554810427647, "wrong": false}
+{"key": "866cb75e03c9", "doubt": 0.029512566062299187, "wrong": false}
+{"key": "c1183eb888c1", "doubt": 0.0006760041870724072, "wrong": false}
+{"key": "3dafcb18538d", "doubt": 0.2015166582624546, "wrong": false}
+{"key": "00dc6df71ac7", "doubt": 0.03470810773649005, "wrong": false}
+{"key": "a8d4d632dca3", "doubt": 0.00017854655441159418, "wrong": false}
+{"key": "6e9669cb45c2", "doubt": 0.0042560360670164995, "wrong": false}
+{"key": "4f99bb86dbc8", "doubt": 0.8927215204506104, "wrong": true}
+{"key": "d7f8b1504f4d", "doubt": 0.07774854772413269, "wrong": false}
+{"key": "8a0cb63f5eba", "doubt": 0.02676601676849347, "wrong": false}
+{"key": "d23030fee5de", "doubt": 0.0013884749984029302, "wrong": false}
+{"key": "4d7e36e166dd", "doubt": 0.3631854725957798, "wrong": false}
+{"key": "b45aa3f19c6d", "doubt": 0.012331900514111564, "wrong": false}
+{"key": "2e844b250481", "doubt": 0.5396353261185655, "wrong": false}
+{"key": "f86d749d36f1", "doubt": 0.0005903597123181005, "wrong": false}
+{"key": "bbafbe7185ed", "doubt": 0.007568117397530351, "wrong": false}
+{"key": "7017a0f125ba", "doubt": 0.00010372119076296697, "wrong": false}
+{"key": "e85889eeb786", "doubt": 0.0036999423155018355, "wrong": false}
+{"key": "a19bbddeaa85", "doubt": 0.6209884076961436, "wrong": true}
+{"key": "5ff92702cf0e", "doubt": 0.13993194760453923, "wrong": false}
+{"key": "0ecf5c802cca", "doubt": 0.1010632456603055, "wrong": false}
+{"key": "c5941b38d8da", "doubt": 0.0014379383980833017, "wrong": false}
+{"key": "2fba5ed6016d", "doubt": 0.0006407403898973864, "wrong": false}
+{"key": "140adeba6cb2", "doubt": 0.002852262864359255, "wrong": false}
+{"key": "cffe9d4c6cd7", "doubt": 0.06789383079395658, "wrong": false}
+{"key": "c1f7b182a733", "doubt": 0.0002513617129584647, "wrong": false}
+{"key": "ec470e949f00", "doubt": 0.00021488167044646694, "wrong": false}
+{"key": "bcb6fcb33d90", "doubt": 0.005040447522417031, "wrong": false}
+{"key": "72fd8743f67c", "doubt": 0.003495813356296006, "wrong": false}
+{"key": "6e73424ad26b", "doubt": 0.0030235237640317933, "wrong": false}
+{"key": "5145b51ff38d", "doubt": 0.02719932014912582, "wrong": true}
+{"key": "31196ef206ca", "doubt": 0.0017029235960010242, "wrong": false}
+{"key": "493031687001", "doubt": null, "wrong": true}
+{"key": "eda430f55d46", "doubt": 0.2461976061263925, "wrong": true}
+{"key": "7fe0aa2823d2", "doubt": 0.7132152069679583, "wrong": false}
+{"key": "1fb4391842a0", "doubt": 0.00036585502686672087, "wrong": false}
+{"key": "c1c4c941e9de", "doubt": 0.000714415313541537, "wrong": false}
+{"key": "a8e746c41840", "doubt": 0.00409400702533156, "wrong": false}
+{"key": "97caf188b5e3", "doubt": 0.025664614540578435, "wrong": false}
+{"key": "999c6370947c", "doubt": 0.10122810621565596, "wrong": false}
+{"key": "4441cd74e480", "doubt": 0.003682965669462597, "wrong": false}
+{"key": "ca514e20682b", "doubt": 0.002415220757571104, "wrong": false}
+{"key": "f6c52d818895", "doubt": 0.014134630684026985, "wrong": false}
+{"key": "1eb596c7e127", "doubt": 0.05455407073365933, "wrong": true}
+{"key": "260842f1095e", "doubt": 0.0024142834597840547, "wrong": false}
+{"key": "dbc1d87818bc", "doubt": 0.00459638611874891, "wrong": false}
+{"key": "54e50f2ef6f3", "doubt": 0.00011442222357942479, "wrong": false}
+{"key": "da737a1170f7", "doubt": 0.0253718698543407, "wrong": false}
+{"key": "50a0b889d3ce", "doubt": 0.3172621996985202, "wrong": false}
+{"key": "0b5bec028210", "doubt": null, "wrong": true}
+{"key": "ce26e37ea1d0", "doubt": 0.8309824573829298, "wrong": false}
+{"key": "a17c491fb100", "doubt": 0.00039783077514447026, "wrong": false}
+{"key": "a400a5506c86", "doubt": 0.00048524104009039896, "wrong": false}
+{"key": "0508c683e328", "doubt": 0.041217283512551, "wrong": false}
+{"key": "317804238d8d", "doubt": 0.0006433643372073011, "wrong": false}
+{"key": "fa88c7213add", "doubt": 0.01589172262293221, "wrong": false}
+{"key": "7d1d19617e84", "doubt": 0.0031804843815515806, "wrong": false}
+{"key": "92313cd0432c", "doubt": 0.33710701519027714, "wrong": false}
+{"key": "914a22abe3b4", "doubt": 0.0020660191847752312, "wrong": false}
+{"key": "0b36284b3ecd", "doubt": 0.04500771708469117, "wrong": false}
+{"key": "4f130c828632", "doubt": 0.1550623430491699, "wrong": false}
+{"key": "0e8de887a32a", "doubt": 0.38124199202056636, "wrong": true}
+{"key": "9dd0e7c261c9", "doubt": 0.03378279537242395, "wrong": false}
+{"key": "48075bc6eb3f", "doubt": 0.0005940108481185128, "wrong": false}
+{"key": "0cc551651e76", "doubt": 0.010804227540986457, "wrong": false}
+{"key": "9afb27eaa06d", "doubt": 0.07158459685432576, "wrong": true}
+{"key": "c4146d6dbfc8", "doubt": 0.0027647231437573873, "wrong": false}
+{"key": "738f06aebe92", "doubt": 0.0013485685611303345, "wrong": false}
+{"key": "79122822af1e", "doubt": 0.053449596354901874, "wrong": false}
+{"key": "17facbed8643", "doubt": 0.00045108916423531627, "wrong": false}
+{"key": "4f75b18371c1", "doubt": 0.0009964384641808393, "wrong": false}
+{"key": "31ad29088d1d", "doubt": 0.00350513024118984, "wrong": false}
+{"key": "21ee8b68bfb0", "doubt": 0.07489787093927452, "wrong": false}
+{"key": "7a206fdfa26c", "doubt": 0.0003949646306852708, "wrong": false}
+{"key": "901bff07368b", "doubt": 0.020042866654339544, "wrong": false}
+{"key": "a46663821948", "doubt": 0.00208787792202669, "wrong": false}
+{"key": "9dd2ef63da88", "doubt": 0.0061826651776747486, "wrong": false}
+{"key": "a7007b83b7c7", "doubt": 0.38427016277095494, "wrong": false}
+{"key": "5ccc4efd79a8", "doubt": 0.017350730881280554, "wrong": true}
+{"key": "365151e708d2", "doubt": 0.003907380791519399, "wrong": false}
+{"key": "d49faaba0df9", "doubt": 0.007024464070435332, "wrong": false}
+{"key": "a057274f0882", "doubt": 0.36626186333092603, "wrong": true}
+{"key": "3074ec43b2da", "doubt": 0.14837890833567843, "wrong": false}
+{"key": "67773d1c90af", "doubt": 0.0023773092028962907, "wrong": false}
+{"key": "a7bc6fd57cb8", "doubt": 0.07026170880365384, "wrong": false}
+{"key": "6caf37d1d6b5", "doubt": 0.03287689260430645, "wrong": false}
+{"key": "725eb3a22ffd", "doubt": 0.5548795800862039, "wrong": true}
+{"key": "11dd773eb8b3", "doubt": 0.0039109587484973795, "wrong": false}
+{"key": "843e8328a61e", "doubt": 0.10802238914002144, "wrong": false}
+{"key": "57fa6a204195", "doubt": 0.44393281815740115, "wrong": true}
+{"key": "00c426ab2fce", "doubt": 1.3581414838680557, "wrong": true}
+{"key": "28b23c896e53", "doubt": 0.22787340640349374, "wrong": false}
+{"key": "44438fcfa76d", "doubt": 0.028765356508837676, "wrong": false}
+{"key": "1cd95cc0f163", "doubt": 0.013304360573874581, "wrong": true}
+{"key": "c70e09f68b8c", "doubt": 0.19669360818989404, "wrong": true}
+{"key": "3a82e75d646d", "doubt": 0.026809128284153144, "wrong": false}
+{"key": "64a7301d8246", "doubt": 0.3680068030367193, "wrong": true}
+{"key": "660ded15cbe1", "doubt": 0.003980016300099703, "wrong": false}
+{"key": "22a010688a8d", "doubt": 0.5825050960049339, "wrong": false}
+{"key": "0f12e3411e95", "doubt": 0.016227716973924496, "wrong": false}
+{"key": "38f5465455c0", "doubt": 0.5844298092205923, "wrong": true}
+{"key": "a6a9493aa4f1", "doubt": 0.010505079874630912, "wrong": false}
+{"key": "f56e15ed7ef7", "doubt": 0.1253673423507682, "wrong": false}
+{"key": "afc238d105f2", "doubt": 0.0011835962052236689, "wrong": false}
+{"key": "4a37ce77dd3e", "doubt": 0.0007231419005763872, "wrong": false}
+{"key": "36933a30563d", "doubt": 0.008521738789114306, "wrong": false}
+{"key": "be1168e531c2", "doubt": 0.04586341875771312, "wrong": false}
+{"key": "f4ede1fdbe2c", "doubt": 0.12692592466173364, "wrong": false}
+{"key": "c54bf7a60b7f", "doubt": 0.0004977456004257498, "wrong": false}
+{"key": "1a7514683334", "doubt": 0.03422295891186786, "wrong": false}
+{"key": "22d97a87a674", "doubt": 0.041042879294022935, "wrong": false}
+{}
+{"key": "507ec3dcb77b", "doubt": 0.05722421386125643, "wrong": false}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{"key": "1d525b467123", "doubt": 0.04835494131479184, "wrong": false}
+{}
+{}
+{}
+{}
+{"key": "b9be81d6735b", "doubt": 0.6297840221358868, "wrong": false}
+{"key": "c8f7ac668968", "doubt": 0.4211115319486599, "wrong": true}
+{"key": "0583b545f6f8", "doubt": 0.4010976554836172, "wrong": false}
+{"key": "6797ebd7f018", "doubt": 0.20505511871043694, "wrong": true}
+{}
+{"key": "ca031e4a6695", "doubt": 0.0997015878158514, "wrong": false}
+{"key": "447e6f50ca3a", "doubt": 0.10916580910523785, "wrong": false}
+{}
+{}
+{}
+{}
+{}
+{}
+{"key": "4ff255278e53", "doubt": 0.11260289297659498, "wrong": false}
+{}
+{}
+{"key": "7fa2a24a7e07", "doubt": 0.0011260571412755624, "wrong": false}
+{}
+{}
+{"key": "88a07aaafc63", "doubt": 0.06866409693974622, "wrong": false}
+{}
+{}
+{"key": "ee97eb84108c", "doubt": 0.08414210095887788, "wrong": false}
+{}
+{"key": "fba0c4808114", "doubt": 0.716846139771925, "wrong": false}
+{"key": "8f32b9049bb3", "doubt": 0.00019958864782645248, "wrong": false}
+{"key": "ae1f8fa05c7b", "doubt": 0.6436741603699414, "wrong": false}
+{}
+{}
+{}
+{"key": "6189a68dcdfe", "doubt": 0.1678723192968777, "wrong": true}
+{"key": "f18d02d72a21", "doubt": 0.005027589662416942, "wrong": false}
+{}
+{"key": "c6b7ccd0d884", "doubt": 0.004353073997734687, "wrong": false}
+{}
+{"key": "0da5aefaa77b", "doubt": 0.15710443028256865, "wrong": false}
+{"key": "861fbac88852", "doubt": 0.004033871393556166, "wrong": false}
+{}
+{"key": "358a4388b6f4", "doubt": 0.6706505212427404, "wrong": false}
+{}
+{"key": "37a765d16ad1", "doubt": 0.0006961359878958831, "wrong": false}
+{"key": "5c9ff9ec4b67", "doubt": 0.1009908188530576, "wrong": false}
+{}
+{"key": "b2803a732642", "doubt": 0.07890584467745305, "wrong": false}
+{}
+{}
+{}
+{}
+{"key": "9fc5f1bdd485", "doubt": 0.7186239862538807, "wrong": true}
+{"key": "05e0f3519b82", "doubt": 0.06370522767018191, "wrong": false}
+{"key": "a5a16617a9a9", "doubt": null, "wrong": true}
+{}
+{"key": "f4ca013df1e8", "doubt": 0.18875533870635716, "wrong": false}
+{"key": "05992eb88b4d", "doubt": 0.5323672389503112, "wrong": false}
+{}
+{"key": "801103597a37", "doubt": 0.2191642961545086, "wrong": false}
+{}
+{}
+{"key": "752085eba0fd", "doubt": 0.6795028845440892, "wrong": false}
+{}
+{"key": "c9a92db5e05e", "doubt": 0.8710117438158433, "wrong": true}
+{}
+{"key": "e42703ef3cb3", "doubt": 0.27765797774668033, "wrong": false}
+{}
+{"key": "e98a3a5f84f4", "doubt": 0.764605330076342, "wrong": false}
+{}
+{}
+{}
+{"key": "79a001a9f129", "doubt": 0.49196944978696144, "wrong": true}
+{}
+{"key": "3e15c2eec790", "doubt": 0.029463524293150252, "wrong": false}
+{"key": "def6768a337d", "doubt": 0.38001381902774656, "wrong": true}
+{}
+{}
+{"key": "e5e93f12506f", "doubt": 0.6301115344359318, "wrong": false}
+{}
+{}
+{}
+{}
+{"key": "a9214946a653", "doubt": 0.06795832230082344, "wrong": false}
+{}
+{"key": "8d48cf23560f", "doubt": 0.7591482752816257, "wrong": false}
+{}
+{}
+{"key": "25c5b2ae2fb0", "doubt": 0.10538953689333028, "wrong": true}
+{"key": "4da6939fddd9", "doubt": 0.33480527620566547, "wrong": false}
+{"key": "b70662a3f17b", "doubt": 0.8842546084914614, "wrong": true}
+{"key": "342a6519dfd9", "doubt": 0.000792728871911531, "wrong": false}
+{}
+{}
+{}
+{"key": "1d210aa61585", "doubt": 0.38036160941245206, "wrong": false}
+{"key": "42a52d7366fd", "doubt": 0.005303823686147737, "wrong": false}
+{}
+{"key": "50714d7ebf63", "doubt": 0.17355065666550648, "wrong": false}
+{}
+{"key": "b361524c7263", "doubt": 0.0506202110374292, "wrong": false}
+{"key": "b1ec957e8bb6", "doubt": 0.04476343058740562, "wrong": false}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{"key": "bf066aee0a01", "doubt": 0.2531311816359362, "wrong": false}
+{"key": "dae823a11946", "doubt": 0.004959483429009731, "wrong": false}
+{"key": "2019ac8450fb", "doubt": 0.43501107251338017, "wrong": false}
+{}
+{"key": "d7b719fc598c", "doubt": 0.7628355243321352, "wrong": false}
+{}
+{}
+{"key": "d3d1c4eb0c2d", "doubt": 0.3961018789468318, "wrong": true}
+{}
+{}
+{"key": "917c2e123ebc", "doubt": 0.12696001302530685, "wrong": false}
+{"key": "4a490162ba48", "doubt": 0.35780112464960334, "wrong": false}
+{"key": "1225b49e032f", "doubt": 0.38248243519083114, "wrong": true}
+{}
+{"key": "d3dcbf0e2b10", "doubt": 0.5656314841714717, "wrong": true}
+{"key": "675bac5d5187", "doubt": 0.1252083293658172, "wrong": false}
+{"key": "3d5921c1cbac", "doubt": null, "wrong": true}
+{}
+{"key": "47da8218f6e3", "doubt": 0.6634842643583647, "wrong": false}
+{}
+{"key": "0182767c1ba6", "doubt": 0.22961098245886835, "wrong": false}
+{"key": "64d63b19f098", "doubt": 0.000820851087077283, "wrong": false}
+{"key": "c753a34c8764", "doubt": 0.026321964505018332, "wrong": false}
+{}
+{}
+{"key": "bc2d62393489", "doubt": 0.04869181364675344, "wrong": false}
+{}
+{}
+{}
+{}
+{}
+{"key": "aa02ef2a86c7", "doubt": 0.06279527254463789, "wrong": false}
+{"key": "2aecd64a5888", "doubt": 0.2434159864240492, "wrong": true}
+{"key": "9722944e3485", "doubt": 0.00730161587000417, "wrong": false}
+{}
+{}
+{}
+{}
+{}
+{"key": "050c7dc3b622", "doubt": 0.07819315934910576, "wrong": false}
+{"key": "bdeb0f0a9038", "doubt": 0.06922795572844927, "wrong": false}
+{"key": "3d444853c5a6", "doubt": 0.06166352183727125, "wrong": false}
+{}
+{"key": "dae98f5793f4", "doubt": 0.6162568411251452, "wrong": true}
+{"key": "b53bc136ecca", "doubt": null, "wrong": true}
+{"key": "cf84cd528747", "doubt": 0.999353021421959, "wrong": true}
+{}
+{"key": "68944a67082a", "doubt": 0.3845716338525905, "wrong": false}
+{}
+{}
+{}
+{}
+{}
+{}
+{}
+{"key": "3cdaa001ae36", "doubt": null, "wrong": true}
+{"key": "59d6a521047e", "doubt": 0.0006874183399118562, "wrong": false}
+{}
+{}
+{}
+{"key": "3c13ee575018", "doubt": 0.6900898540897192, "wrong": false}
+{}
+{}
+{"key": "21aed60412e3", "doubt": 0.39037187301128623, "wrong": true}
+{}
+{}
+{"key": "1afe344d1946", "doubt": 0.0007814399969435279, "wrong": false}
+{}
+{}
+{"key": "19825f64e2aa", "doubt": 0.04917971912485716, "wrong": false}
+{"key": "c208f969b902", "doubt": 0.7745952255530932, "wrong": true}
+{}
+{"key": "434adbb1bbc8", "doubt": 0.04810237793664022, "wrong": false}
+{}
+{}
+{"key": "019e7d2871f6", "doubt": 0.09635049514041658, "wrong": false}
+{"key": "62cc51a3c960", "doubt": 0.14204299887268612, "wrong": true}
+{}
+{"key": "7e214d69c687", "doubt": 0.2373599376120754, "wrong": true}
+{}
+{}
+{}
+{"key": "8ba7ac2816b6", "doubt": 0.002128562860263241, "wrong": false}
+{}
+{}
+{"key": "fdebb332459b", "doubt": 0.04584690613907581, "wrong": false}
+{"key": "111e160ec4c7", "doubt": 0.0020015806034198056, "wrong": false}
+{"key": "e6ce820d62f3", "doubt": 0.0011141371201594727, "wrong": false}
+{"key": "7ee918734b71", "doubt": 0.06974936182545034, "wrong": false}
+{}
+{}
+{}
+{"key": "3ba3e9f23c1c", "doubt": 0.7245415438466426, "wrong": true}
+{}
+{}
+{}
+{"key": "04415b23c01a", "doubt": 0.00044304567402142026, "wrong": false}
+{}
+{"key": "c6df5abf567b", "doubt": 0.46665859603077675, "wrong": false}
+{}
+{"key": "19fd2ede73df", "doubt": 0.07709191520969197, "wrong": true}
+{"key": "d1043b15d6c4", "doubt": 0.15845265999411545, "wrong": false}
+{"key": "fb6e7725f407", "doubt": 0.7945985029799253, "wrong": true}
+{"key": "69edbfa4fb84", "doubt": 0.1641680377710834, "wrong": true}
+{"key": "22254d246551", "doubt": 0.6939777977889339, "wrong": false}
+{"key": "6c595adb0d51", "doubt": 0.21162050754071057, "wrong": false}
+{"key": "006432e864b6", "doubt": 0.5271295447265316, "wrong": false}
+{"key": "f02460523752", "doubt": 0.09710031390874173, "wrong": false}
+{}
+{"key": "32e1e3f8562d", "doubt": 0.12973168465255722, "wrong": false}
+{}
+{}
+{"key": "602b443bd3ec", "doubt": 0.43506796784314217, "wrong": true}
+{}
+{}
+{"key": "1492a221114a", "doubt": 0.10949202962739366, "wrong": false}
+{}
+{}
+{}
+{}
+{"key": "a696df1b646b", "doubt": 0.0004456244374029049, "wrong": false}
+{"key": "03edea0e8f1b", "doubt": 0.027672643422030577, "wrong": false}
+{"key": "494300ae66f0", "doubt": 0.011867292991525316, "wrong": false}
+{"key": "a062a319c950", "doubt": 0.07423897250262887, "wrong": false}
+{}
+{}
+{}
+{}
+{"key": "40c0f0f7f279", "doubt": null, "wrong": true}
+{"key": "e10c3127e3b8", "doubt": 0.11799736250220111, "wrong": false}
+{"key": "f681c910ba91", "doubt": 0.19906562455238122, "wrong": false}
+{"key": "e70c4dc1982c", "doubt": 0.0549352522018298, "wrong": false}
+{"key": "355aa2718434", "doubt": 0.03529588843042729, "wrong": false}
+{"key": "1388eaefb9bf", "doubt": 0.2729788451222347, "wrong": true}
+{"key": "f0ed63c69cec", "doubt": 0.29342859389348985, "wrong": false}
+{}
+{}
+{}
+{}
+{"key": "e0ae97dba704", "doubt": 0.10230138088069105, "wrong": false}
+{}
+{"key": "2ab3a47520b4", "doubt": 0.12974129734592016, "wrong": false}
+{"key": "99a9584a23e6", "doubt": 0.001628128935792988, "wrong": false}

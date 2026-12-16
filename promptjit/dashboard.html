@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>promptjit</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --card: #ffffff; --ink: #191919; --soft: #666666; --grid: #e7e7e7; --axis: #c2c2c2; --edge: rgba(11,11,11,.10);
+  --share: #257de0; --error: #f47230; --bound: #6a4ce2; --live: rgba(37,125,224,.09); --note: #fff3d6; --note-edge: #f2a600;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b; --card: #191919; --ink: #efefef; --soft: #9c9c9c; --grid: #303030; --axis: #474747; --edge: rgba(255,255,255,.10);
+    --share: #338ced; --error: #e76624; --bound: #9887ef; --live: rgba(51,140,237,.14); --note: #2e2611; --note-edge: #d28e05;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1000px; margin: 0 auto; padding: 20px 16px 48px; }
+header { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; margin-bottom: 14px; }
+h1 { font-size: 20px; margin: 0; }
+h2 { font-size: 16px; margin: 0; }
+p { margin: 0; }
+.soft { color: var(--soft); font-size: 13px; }
+.card { background: var(--card); border: 1px solid var(--edge); border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; }
+#replay { background: var(--note); border-color: var(--note-edge); }
+#controls { display: flex; gap: 12px; align-items: center; margin-top: 10px; }
+#controls input { flex: 1; min-width: 0; accent-color: var(--share); }
+button, select { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--axis); border-radius: 6px; padding: 4px 12px; }
+button { min-width: 76px; }
+#tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 14px; }
+#tiles .card { margin: 0; }
+.value { font-size: 28px; font-weight: 600; line-height: 1.25; margin: 2px 0; }
+.value.words { font-size: 20px; line-height: 1.4; padding: 3px 0 4px; }
+@media (max-width: 680px) { #tiles { grid-template-columns: 1fr; gap: 10px; } }
+.legend { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-top: 4px; }
+.legend span::before { content: ""; display: inline-block; width: 14px; height: 0; border-top: 2px solid var(--key); vertical-align: middle; margin-right: 6px; }
+.legend .dashed::before { border-top-style: dashed; }
+.chart { position: relative; margin-top: 8px; outline-offset: 2px; }
+svg { display: block; width: 100%; }
+svg text { fill: var(--soft); font-size: 12px; font-variant-numeric: tabular-nums; }
+.tip { position: absolute; top: 18px; pointer-events: none; background: var(--card); border: 1px solid var(--axis); border-radius: 6px; padding: 6px 9px; font-size: 13px; white-space: nowrap; }
+.tip b { font-variant-numeric: tabular-nums; }
+table { border-collapse: collapse; width: 100%; margin-top: 8px; }
+th { text-align: left; font-weight: 400; color: var(--soft); font-size: 13px; }
+th, td { padding: 6px 12px 6px 0; border-bottom: 1px solid var(--grid); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+.number { font-variant-numeric: tabular-nums; white-space: nowrap; }
+details { margin-top: 8px; }
+summary { cursor: pointer; color: var(--soft); font-size: 13px; }
+.scroll { max-height: 300px; overflow: auto; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>promptjit</h1>
+    <span class="soft" id="name"></span>
+    <select id="groups" aria-label="Prompt" hidden></select>
+  </header>
+  <p class="card" id="trouble" hidden></p>
+  <section class="card" id="replay" aria-label="Replay" hidden>
+    <h2>Replay, not live</h2>
+    <p id="about"></p>
+    <div id="controls">
+      <button id="play" type="button">Pause</button>
+      <input id="slider" type="range" aria-label="Call number">
+      <span class="number" id="at"></span>
+    </div>
+  </section>
+  <div id="content" hidden>
+    <div id="tiles">
+      <div class="card"><div class="soft">Who answers now</div><div class="value words" id="phase"></div><div class="soft" id="phase-more"></div></div>
+      <div class="card"><div class="soft" id="share-title"></div><div class="value" id="share"></div><div class="soft" id="share-more"></div></div>
+      <div class="card"><div class="soft">Checked error</div><div class="value" id="error"></div><div class="soft" id="error-more"></div></div>
+    </div>
+    <section class="card">
+      <h2>Share of calls that the small model answers</h2>
+      <p class="soft" id="share-note"></p>
+      <div class="chart" id="share-chart" tabindex="0" role="img" aria-label="Share of calls that the small model answers, by call number. The table below has the numbers."></div>
+    </section>
+    <section class="card">
+      <h2>Checked error against your budget</h2>
+      <div class="legend soft">
+        <span style="--key: var(--error)" id="wrong"></span>
+        <span style="--key: var(--bound)">upper limit of that error (95%)</span>
+        <span class="dashed" style="--key: var(--soft)">your budget</span>
+      </div>
+      <div class="chart" id="error-chart" tabindex="0" role="img" aria-label="Checked error and its upper limit against the budget, by call number. The table below has the numbers."></div>
+      <p class="soft">The small model takes over when the upper limit is under the budget. Then the count starts again, so the upper limit is high until enough answers are checked.
+        <span id="over"></span>
+        The calls move back when too many are unsure, when 5 of the last 20 checks are wrong or when the checked error is over the budget.</p>
+    </section>
+    <section class="card">
+      <h2>When the calls moved</h2>
+      <table><thead><tr><th></th><th>Call</th><th>What happened</th><th>Time</th></tr></thead><tbody id="moves"></tbody></table>
+      <details><summary>All numbers as a table</summary>
+        <div class="scroll"><table><thead><tr><th>Call</th><th>Small model answers</th><th>Compared</th><th>Differ</th><th>Error</th><th>Upper limit</th></tr></thead><tbody id="numbers"></tbody></table></div>
+      </details>
+    </section>
+  </div>
+</main>
+<script>
+"use strict";
+const WINDOW = 100;  // calls in the share of the small model
+const $ = id => document.getElementById(id);
+const count = n => n.toLocaleString("en-US");
+const when = t => new Date(1000 * t).toLocaleString("en-GB", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
+const percent = (x, digits = 1) => x == null ? "none yet" : (100 * x).toFixed(digits) + "%";
+let data = null, chosen = null, shown = null, playing = false, hover = null, timer = null;
+
+function make(tag, attributes, parent, text) {
+  const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const k in attributes) e.setAttribute(k, attributes[k]);
+  if (text !== undefined) e.textContent = text;
+  parent.append(e);
+  return e;
+}
+
+function row(cells, parent) {
+  const tr = document.createElement("tr");
+  for (const cell of cells) {
+    const td = document.createElement("td");
+    if (cell instanceof Node) td.append(cell); else td.textContent = cell;
+    if (!(cell instanceof Node)) td.className = "number";
+    tr.append(td);
+  }
+  parent.append(tr);
+}
+
+function words(move, before) {
+  if (move.note) return move.note;
+  if (move.phase === "live") return "Moved to the small model";
+  if (move.phase === "shadow") return "Trial of a small model starts";
+  return before && before.phase === "live" ? "Moved back to the big model" : "The big model answers all calls";
+}
+
+/* The group as it was after `call` calls. Each point gets its share of the last calls. */
+function view(group, call) {
+  const points = group.points.filter(p => p.call <= call);
+  const moves = group.moves.filter(m => m.call <= call);
+  const events = [...moves, ...(group.notes || []).filter(n => n.call <= call)].sort((a, b) => a.call - b.call);
+  let back = 0;
+  points.forEach((p, i) => {
+    while (back + 1 < i && points[back + 1].call <= p.call - WINDOW) back++;
+    const from = p.call > WINDOW ? points[back] : {call: 0, local: 0};
+    p.share = p.call > from.call ? (p.local - from.local) / (p.call - from.call) : 0;
+  });
+  return {points, moves, events, now: points[points.length - 1]};
+}
+
+function scale(group) {
+  const trial = group.moves.find(m => m.phase === "shadow" || m.phase === "live");
+  const last = group.calls;
+  const first = trial ? Math.max(0, trial.call - Math.ceil((last - trial.call) / 25)) : 0;
+  return {first, last: Math.max(last, first + 1)};
+}
+
+function draw(id, group, seen, range, top, series, ticks) {
+  const box = $(id), width = box.clientWidth, height = width < 500 ? 190 : 220;
+  const left = 40, right = width - 12, up = 20, low = height - 38;
+  const x = c => left + (right - left) * (c - range.first) / (range.last - range.first);
+  const y = v => low - (low - up) * Math.min(v, top) / top;
+  box.querySelectorAll("svg, .tip").forEach(e => e.remove());
+  const svg = make("svg", {viewBox: `0 0 ${width} ${height}`, height}, box);
+
+  seen.moves.forEach((m, i) => {
+    if (m.phase !== "live") return;
+    const end = seen.moves[i + 1] ? seen.moves[i + 1].call : seen.now.call, from = x(m.call);
+    make("rect", {x: from, y: up, width: Math.max(0, x(end) - from), height: low - up, fill: "var(--live)"}, svg);
+  });
+  for (const t of ticks) {
+    make("line", {x1: left, x2: right, y1: y(t), y2: y(t), stroke: t ? "var(--grid)" : "var(--axis)"}, svg);
+    make("text", {x: left - 6, y: y(t) + 4, "text-anchor": "end"}, svg, Math.round(100 * t) + "%");
+  }
+  const rough = (range.last - range.first) / (width < 500 ? 3 : 6), power = 10 ** Math.floor(Math.log10(rough));
+  const step = Math.max(1, [1, 2, 5, 10].map(f => f * power).find(s => s >= rough));
+  for (let c = Math.ceil(range.first / step) * step; c <= range.last; c += step)
+    make("text", {x: Math.min(x(c), right - 14), y: low + 16, "text-anchor": "middle"}, svg, count(c));
+  make("text", {x: (left + right) / 2, y: low + 33, "text-anchor": "middle"}, svg, "call number");
+
+  let lastNumber = -99;
+  seen.events.forEach((m, i) => {
+    if (m.call < range.first) return;
+    const at = x(m.call);
+    make("line", {x1: at, x2: at, y1: up, y2: low, stroke: "var(--axis)"}, svg);
+    const place = Math.max(at, lastNumber + 14);
+    make("text", {x: place, y: 13, "text-anchor": "middle", style: "fill: var(--ink); font-weight: 600"}, svg, i + 1);
+    lastNumber = place;
+  });
+  if (id === "error-chart") {
+    make("line", {x1: left, x2: right, y1: y(group.limit), y2: y(group.limit), stroke: "var(--soft)", "stroke-width": 1.5, "stroke-dasharray": "6 4"}, svg);
+  }
+  for (const s of series) {
+    let path = "", pen = false, was = null;
+    for (const p of seen.points) {
+      const v = p.call < range.first ? null : s.value(p);
+      // The point of a takeover has the error from the trial, so the line breaks after it.
+      const takeover = p.phase === "live" && was === "shadow";
+      if (v == null || (s.breaks && was !== p.phase && !takeover)) pen = false;
+      if (v != null) {
+        path += `${pen ? "L" : "M"}${x(p.call).toFixed(1)} ${y(v).toFixed(1)}`;
+        pen = true;
+      }
+      if (s.breaks && takeover) pen = false;
+      was = p.phase;
+    }
+    make("path", {d: path, fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round"}, svg);
+  }
+
+  const near = hover != null && seen.points.reduce((a, b) => Math.abs(b.call - hover) < Math.abs(a.call - hover) ? b : a);
+  if (near && near.call >= range.first) {
+    const at = x(near.call);
+    make("line", {x1: at, x2: at, y1: up, y2: low, stroke: "var(--soft)"}, svg);
+    const tip = document.createElement("div");
+    tip.className = "tip";
+    tip.append(`Call ${count(near.call)}`);
+    for (const s of series) {
+      const line = document.createElement("div"), strong = document.createElement("b"), v = s.value(near);
+      strong.textContent = percent(v);
+      line.append(strong, " " + s.name);
+      tip.append(line);
+      if (v != null) make("circle", {cx: at, cy: y(v), r: 4, fill: s.color, stroke: "var(--card)", "stroke-width": 2}, svg);
+    }
+    if (id === "error-chart") {
+      const line = document.createElement("div");
+      line.textContent = near.phase === "waiting" || near.phase === "cold" ? "nothing is checked now" : `${count(near.wrong)} of ${count(near.compared)} compared, budget ${percent(group.limit, 0)}`;
+      tip.append(line);
+    }
+    box.append(tip);
+    tip.style.left = Math.max(0, Math.min(at + 10, width - tip.offsetWidth)) + "px";
+    if (at + 10 + tip.offsetWidth > width) tip.style.left = Math.max(0, at - 10 - tip.offsetWidth) + "px";
+  }
+  box.onpointermove = e => { hover = range.first + (e.clientX - box.getBoundingClientRect().left - left) / (right - left) * (range.last - range.first); show(); };
+  box.onpointerleave = box.onblur = () => { hover = null; show(); };
+  box.onkeydown = e => {
+    const move = {ArrowLeft: -1, ArrowRight: 1}[e.key];
+    if (!move) return;
+    e.preventDefault();
+    const now = hover == null ? seen.now.call : hover;
+    hover = Math.max(range.first, Math.min(seen.now.call, now + move * Math.max(10, Math.round((range.last - range.first) / 100))));
+    show();
+  };
+}
+
+const checked = p => p.phase === "shadow" || p.phase === "live";
+
+function show() {
+  const group = data.groups.find(g => g.id === chosen) || data.groups[0];
+  $("content").hidden = !group;
+  if (!group) return;
+  const range = scale(group), call = data.replay ? shown : group.calls, seen = view(group, call), now = seen.now;
+  $("name").textContent = data.groups.length > 1 ? "" : group.name;
+
+  const names = {cold: "The big model", waiting: "The big model", shadow: "The big model", live: "The small model when it is sure"};
+  const more = {cold: "This prompt has few calls so far.", waiting: "No small model may try now.",
+                shadow: "A small model is on trial next to it.", live: "The big model gets the unsure calls and checks some of the rest."};
+  $("phase").textContent = names[now.phase];
+  $("phase-more").textContent = more[now.phase];
+  const job = data.replay ? null : group.training;
+  if (job && ["queued", "preparing", "training", "testing"].includes(job.state))
+    $("phase-more").textContent = job.state === "training" && job.step ? `A new small model is training: step ${job.step} of ${job.steps}, about ${Math.ceil(job.seconds_left / 60)} minutes left.`
+                                                         : `A new small model is in the making: ${job.state}.`;
+  $("share-title").textContent = `Small model answers, last ${Math.min(WINDOW, now.call)} calls`;
+  $("share").textContent = percent(now.share, 0);
+  $("share-more").textContent = `${count(now.local)} of all ${count(now.call)} calls`;
+  const has = checked(now) && now.compared;
+  $("error").textContent = has ? percent(now.rate) : "Nothing checked";
+  $("error").classList.toggle("words", !has);
+  $("error-more").textContent = has ? `${count(now.wrong)} of ${count(now.compared)} differ. Upper limit ${percent(now.bound)}, budget ${percent(group.limit, 0)}`
+                                    : `The budget is ${percent(group.limit, 0)}`;
+
+  $("share-note").textContent = `Share of the last ${WINDOW} calls. In the blue parts the small model serves. The numbers on top are the rows of the table below.` +
+    (range.first ? ` Before call ${count(range.first)} the big model answered everything.` : "");
+  draw("share-chart", group, seen, range, 1, [{name: "answered by the small model", color: "var(--share)", value: p => p.share}], [0, .25, .5, .75, 1]);
+  const top = 3 * group.limit;
+  draw("error-chart", group, seen, range, top, [
+    {name: "upper limit", color: "var(--bound)", breaks: true, value: p => checked(p) && p.compared ? p.bound : null},
+    {name: "differ", color: "var(--error)", breaks: true, value: p => checked(p) && p.compared ? p.rate : null},
+  ], [0, group.limit, 2 * group.limit, top]);
+
+  $("wrong").textContent = group.wrong_means.startsWith("different") ? "answers that differ from the big model" : "answers that your same() function calls wrong";
+  $("over").textContent = `Values over ${percent(top, 0)} are drawn at the top edge.`;
+
+  $("moves").replaceChildren();
+  seen.events.forEach((m, i) => {
+    const what = document.createElement("div"), why = document.createElement("div");
+    what.textContent = words(m, seen.moves[seen.moves.indexOf(m) - 1]);
+    why.className = "soft";
+    why.textContent = m.reason.replace("the limit", "the budget").replace("upper bound", "upper limit");
+    const cell = document.createElement("div");
+    cell.append(what, why);
+    row([String(i + 1), count(m.call), cell, m.time ? when(m.time) : ""], $("moves"));
+  });
+  if ($("numbers").closest("details").open) {
+    $("numbers").replaceChildren();
+    seen.points.filter((p, i) => i % 10 === 0 || p === now || (seen.points[i - 1] || p).phase !== p.phase).reverse().forEach(p =>
+      row([count(p.call), percent(p.share, 0), ...(checked(p) && p.compared ? [count(p.compared), count(p.wrong), percent(p.rate), percent(p.bound)] : ["", "", "", ""])], $("numbers")));
+  }
+  if (data.replay) {
+    $("slider").min = range.first; $("slider").max = range.last; $("slider").value = call;
+    $("at").textContent = `call ${count(call)}`;
+    $("play").textContent = playing ? "Pause" : "Play";
+  }
+}
+
+function play(on) {
+  const range = scale(data.groups[0]);
+  playing = on;
+  clearInterval(timer);
+  if (on) {
+    if (shown >= range.last) shown = range.first;
+    timer = setInterval(() => {
+      shown = Math.min(range.last, shown + Math.ceil((range.last - range.first) / 400));
+      if (shown >= range.last) play(false); else show();
+    }, 100);
+  }
+  show();
+}
+
+async function load() {
+  try {
+    const reply = await fetch("history");
+    if (!reply.ok) throw new Error();
+    data = await reply.json();
+    $("trouble").hidden = data.groups.length > 0;
+    $("trouble").textContent = "No calls yet. Point your app at this address with /v1 at the end.";
+  } catch (e) {
+    $("trouble").hidden = false;
+    $("trouble").textContent = "promptjit does not answer. " + (data ? "These are the last numbers." : "Is it running?");
+  }
+  if (!data) return setTimeout(load, 3000);
+  if (data.replay) {
+    $("replay").hidden = false;
+    $("about").textContent = data.replay;
+    document.title = "promptjit (replay)";
+    const range = scale(data.groups[0]), start = Number(location.hash.slice(1));  // #7700 stops the replay at call 7,700
+    shown = start ? Math.max(range.first, Math.min(range.last, start)) : range.first;
+    $("slider").oninput = () => { shown = Number($("slider").value); play(false); };
+    $("play").onclick = () => play(!playing);
+    $("content").hidden = false;  // the charts need their width
+    if (!start && matchMedia("(prefers-reduced-motion: reduce)").matches) shown = range.last;
+    return play(!start && shown < range.last);
+  }
+  const list = $("groups");
+  if (data.groups.length > 1 && list.options.length !== data.groups.length) {
+    chosen = chosen || data.groups[0].id;
+    list.replaceChildren(...data.groups.map(g => new Option(`${g.name} (${count(g.calls)} calls)`, g.id, false, g.id === chosen)));
+  }
+  list.hidden = data.groups.length < 2;
+  show();
+  setTimeout(load, 3000);
+}
+
+$("groups").onchange = () => { chosen = $("groups").value; show(); };
+document.querySelector("details").ontoggle = () => show();
+addEventListener("resize", () => data && show());
+load();
+</script>
+</body>
+</html>

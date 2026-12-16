@@ -10,6 +10,8 @@ CREATE TABLE IF NOT EXISTS calls (id INTEGER PRIMARY KEY, time REAL, grp TEXT, k
                                   status INTEGER, request TEXT, answer TEXT, note TEXT);
 CREATE TABLE IF NOT EXISTS checks (call INTEGER, time REAL, small TEXT, big TEXT, doubt REAL, wrong INTEGER);
 CREATE TABLE IF NOT EXISTS groups (id TEXT PRIMARY KEY, state TEXT);
+CREATE TABLE IF NOT EXISTS points (grp TEXT, phase TEXT, point TEXT);
+CREATE INDEX IF NOT EXISTS points_of ON points (grp);
 """
 
 
@@ -44,6 +46,17 @@ class Store:
                                "UNION ALL SELECT key, request, big, id FROM calls JOIN checks ON checks.call = calls.id "
                                "WHERE grp = ? AND served = 'local' ORDER BY id", (group, group))
         return (row[:3] for row in rows)
+
+    def point(self, group, point):
+        self.db.execute("INSERT INTO points VALUES (?, ?, ?)", (group, point["phase"], json.dumps(point)))
+
+    def points(self, group, most):
+        """About `most` of the group's points, the oldest first. Those next to a change of phase stay."""
+        step = self.db.execute("SELECT count(*) / ? + 1 FROM points WHERE grp = ?", (most, group)).fetchone()[0]
+        rows = self.db.execute("SELECT point FROM (SELECT rowid AS id, point, phase, row_number() OVER w AS i, lag(phase) OVER w AS before, "
+                               "lead(phase) OVER w AS after FROM points WHERE grp = ? WINDOW w AS (ORDER BY rowid)) "
+                               "WHERE i % ? = 0 OR phase IS NOT before OR phase IS NOT after ORDER BY id", (group, step))
+        return [json.loads(point) for point, in rows]
 
     def save(self, group, state):
         self.db.execute("INSERT OR REPLACE INTO groups VALUES (?, ?)", (group, json.dumps(state)))

@@ -24,6 +24,8 @@ from .train import TrainError, split
 
 MAX_SHADOW_JOBS = 64  # more shadow calls than this may not wait for the small model. The rest is not compared
 MAX_SHAPES = 20
+MAX_POINTS = 1000  # about the most that one chart of the dashboard gets
+PAGE = os.path.join(os.path.dirname(__file__), "dashboard.html")
 CHAT = "/v1/chat/completions"
 START_TIMEOUT = 600  # seconds for a new model's server to start
 BUSY = ("queued", "preparing", "training", "testing")  # the states of a training that has not ended
@@ -86,6 +88,7 @@ class Entry:
         self.group.hot_after, self.group.limit = hot_after, settings.limit
         if self.group.model != settings.model_id(self.local):
             self.group.new_model(settings.model_id(self.local))
+        self.marked = self.group.mark()
 
     def state(self):
         for move in self.group.moves:
@@ -134,6 +137,12 @@ class Proxy:
             self.locals[folder] = self.new_local(folder)
             self.locals[folder].start()
         return self.locals[folder]
+
+    def _save(self, name, entry):
+        if entry.group.mark() != entry.marked:
+            entry.marked = entry.group.mark()
+            self.store.point(name, entry.group.point())
+        self.store.save(name, entry.state())
 
     def close(self):
         self.closing.set()
@@ -184,7 +193,7 @@ class Proxy:
                     where = group.live(epoch, doubt, self.rng)
                     if where != "big":
                         call = self.store.call(name, key, "local", local.model, 200, body.decode("utf-8", "replace"), small)
-                    self.store.save(name, entry.state())
+                    self._save(name, entry)
                 if where == "check":
                     _run(self.checks, self._check, name, entry, epoch, key, call, request, headers, small, doubt)
                 if where != "big":
@@ -203,7 +212,7 @@ class Proxy:
                 if small is not None:  # both answers are known, so log them for training and replays
                     self.store.check(call, small, answer, doubt, wrong)
                 self._answered(name, entry, key)
-            self.store.save(name, entry.state())
+            self._save(name, entry)
             shadow = phase == "shadow" and answer is not None and self.shadow_jobs < MAX_SHADOW_JOBS
             self.shadow_jobs += shadow
         if shadow:
@@ -226,7 +235,7 @@ class Proxy:
         with self.lock:
             entry.group.shadow(epoch, key, doubt, wrong)
             self.store.check(call, small, answer, doubt, wrong)
-            self.store.save(name, entry.state())
+            self._save(name, entry)
 
     def _check(self, name, entry, epoch, key, call, request, headers, small, doubt):
         answer, _ = self.big.ask(request, headers)
@@ -238,7 +247,7 @@ class Proxy:
                 entry.group.check(epoch, key, wrong)
                 self.store.check(call, small, answer, doubt, wrong)
                 self._answered(name, entry, key)
-            self.store.save(name, entry.state())
+            self._save(name, entry)
 
     # Training
 
@@ -269,14 +278,14 @@ class Proxy:
             if entry.training["state"] in BUSY:
                 raise TrainError("a training of this group runs already")
             self._queue(found[0], entry)
-            self.store.save(found[0], entry.state())
+            self._save(found[0], entry)
             return found[0]
 
     def _train(self, name, entry):
         def report(**now):
             with self.lock:
                 entry.training.update(now)
-                self.store.save(name, entry.state())
+                self._save(name, entry)
         try:
             report(**self._compile(name, entry, report), ended=time.time())
         except TrainError as e:
@@ -360,6 +369,15 @@ class Proxy:
             return dict(time=time.time(), hot_after=self.hot_after, ungrouped_calls=self.ungrouped, local_servers=servers, groups=groups)
 
 
+    def history(self):
+        """The status and the points of the dashboard's charts."""
+        status = self.status()
+        with self.lock:
+            for group in status["groups"]:
+                group["points"] = self.store.points(group["id"], MAX_POINTS) + [self.entries[group["id"]].group.point()]
+        return dict(status, replay=None)
+
+
 class Handler(BaseHTTPRequestHandler):
     """One HTTP request. The server sets `proxy` on a subclass."""
     proxy = None
@@ -389,8 +407,12 @@ class Handler(BaseHTTPRequestHandler):
         body = self.rfile.read(int(length)) or None
         path = urlsplit(self.path).path
         try:
-            if (method, path) == ("GET", "/status"):
+            if (method, path) == ("GET", "/"):
+                self.page()
+            elif (method, path) == ("GET", "/status"):
                 self.reply(200, self.proxy.status())
+            elif (method, path) == ("GET", "/history"):
+                self.reply(200, self.proxy.history())
             elif (method, path) == ("POST", CHAT):
                 self.proxy.chat(body or b"", dict(self.headers), self)
             elif (method, path) == ("POST", "/train"):
@@ -409,10 +431,16 @@ class Handler(BaseHTTPRequestHandler):
         except (TrainError, ValueError, AttributeError) as e:
             self.error(409, str(e))
 
+    def page(self):
+        with open(PAGE, "rb") as f:
+            self.send(200, "text/html; charset=utf-8", f.read())
+
     def reply(self, status, value):
-        data = json.dumps(value).encode()
+        self.send(status, "application/json", json.dumps(value).encode())
+
+    def send(self, status, kind, data):
         self.send_response(status)
-        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
