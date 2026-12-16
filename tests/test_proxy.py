@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from promptjit.__main__ import build
 from promptjit.guard import Guard
-from promptjit.proxy import Proxy, Settings
+from promptjit.proxy import Entry, Proxy, Settings
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KEY = "secret-key-123"
@@ -111,7 +111,7 @@ class ProxyTest(unittest.TestCase):
             self.wait(self.small_runs)
 
     def small_runs(self):
-        return self.status()["local_servers"][self.model]["running"]
+        return all(s["running"] for s in self.status()["local_servers"].values())
 
     def stop(self, how=signal.SIGTERM):
         self.process.send_signal(how)
@@ -152,8 +152,11 @@ class ProxyTest(unittest.TestCase):
         return self.status()["groups"][0]
 
     def word(self, i):
-        """A separate message for each number. Digits do not count, so it uses letters."""
-        return "".join(chr(97 + int(c)) for c in str(i)) + " please"
+        """A separate message for each number. Digits do not count, so it uses the letters k to t.
+
+        No word that fake_frugl.py or BigHandler looks for can be spelled with them.
+        """
+        return "".join(chr(107 + int(c)) for c in str(i)) + " please"
 
     def take_over(self):
         """Sends calls until the small model takes over. Returns the number of calls."""
@@ -257,7 +260,8 @@ class Compiling(ProxyTest):
         status = self.status()
         group = status["groups"][0]
         self.assertEqual(set(group), {"id", "name", "phase", "limit", "calls", "local", "big", "unsure_share", "checked_error", "takeover_proof",
-                                      "shadow_progress", "wrong_means", "model", "moves"})
+                                      "shadow_progress", "wrong_means", "model", "training", "moves"})
+        self.assertIsNone(group["training"])
         self.assertEqual((group["name"], group["phase"], group["limit"]), ("sorting", "live", 0.05))
         self.assertEqual((group["local"], group["big"]), (1, group["calls"] - 1))
         self.assertEqual(group["unsure_share"], 0.5)
@@ -306,7 +310,7 @@ class Compiling(ProxyTest):
         before = self.group()
         self.stop(signal.SIGKILL)  # leaves the local server running
         with open(os.path.join(self.folder.name, "state", next(f for f in os.listdir(os.path.join(self.folder.name, "state")) if f.endswith(".pid")))) as f:
-            leftover = int(f.read())
+            leftover = int(f.readline())
         self.start()
         self.wait(lambda: not alive(leftover))
         after = self.group()
@@ -330,10 +334,197 @@ class Compiling(ProxyTest):
                 self.assertNotIn(KEY.encode(), f.read(), name)
 
 
+class Training(ProxyTest):
+    def start(self, model=None, after=300, **more):
+        base = os.path.join(self.folder.name, "base")
+        os.makedirs(base, exist_ok=True)
+        for name in ("config.json", "tokenizer.json", "model.safetensors"):
+            with open(os.path.join(base, name), "w") as f:
+                f.write("{}")
+        group = dict(name="sorting", match="Sort the", small_system="Short.", **(dict(model=model) if model else {}))
+        super().start(groups=[group], train=dict(base="base", after=after, again_after=50, args=[]), **more)
+
+    def send(self, start, stop, more=""):
+        for i in range(start, stop):
+            self.assertEqual(self.answer(self.word(i) + more)[0], self.word(i).split()[0])
+
+    def shadowed(self, start, stop):
+        """Sends calls and waits until each one was compared."""
+        for i in range(start, stop):
+            before = self.group()["shadow_progress"]["calls"]
+            self.send(i, i + 1)
+            self.wait(lambda: self.group()["phase"] == "live" or self.group()["shadow_progress"]["calls"] > before)
+
+    def ends(self, state):
+        self.wait(lambda: self.group()["training"]["state"] in ("swapped in", "refused", "failed", "stopped"), 30)
+        training = self.group()["training"]
+        self.assertEqual(training["state"], state, training)
+        return training
+
+    def command(self, *args):
+        config = os.path.join(self.folder.name, "config.json")
+        with open(config) as f:
+            saved = json.load(f)
+        with open(config, "w") as f:
+            json.dump(dict(saved, port=self.port), f)
+        return subprocess.run([sys.executable, "-m", "promptjit", config, "train", *args], cwd=os.path.dirname(HERE), capture_output=True, text=True)
+
+    def trained_on(self, model):
+        with open(os.path.join(model, "model.safetensors")) as f:
+            return [json.loads(line)["messages"] for line in f]
+
+    def test_a_hot_group_trains_by_itself_and_only_has_to_confirm(self):
+        self.start()
+        self.send(0, 299)
+        self.assertEqual(self.group()["training"]["state"], "collecting")
+        self.assertEqual((self.group()["training"]["answers"], self.group()["training"]["need"]), (299, 300))
+        self.send(299, 300)
+        training = self.ends("swapped in")
+        self.assertEqual((training["examples"], training["held_out"], training["loss"]), (150, dict(calls=150, wrong=0), 0.5))
+        self.assertEqual((training["step"], training["steps"]), (10, 14))
+        group = self.group()
+        self.assertEqual((group["phase"], group["shadow_progress"]["step"], group["shadow_progress"]["need"]), ("shadow", "confirm", 150))
+
+        chats = self.trained_on(group["model"])
+        self.assertEqual(chats[0], [dict(role="system", content="Short."), dict(role="user", content="l please"), dict(role="assistant", content="l")])
+        with open(os.path.join(group["model"], "seen.txt")) as f:
+            seen = f.read()
+        self.assertNotIn(KEY, seen)
+        asked = [json.loads(line[line.index("{"):])["messages"] for line in seen.split("\n") if '"messages"' in line]
+        self.assertEqual(asked[0][0], dict(role="system", content="Short."))
+        self.assertEqual({m[1]["content"] for m in asked} & {c[1]["content"] for c in chats}, set())
+
+        self.shadowed(0, 300)  # known from the training or the held-out calls, so they prove nothing
+        self.assertEqual((self.group()["phase"], self.group()["shadow_progress"]["separate"]), ("shadow", 0))
+        self.shadowed(300, 449)
+        self.assertEqual((self.group()["phase"], self.group()["shadow_progress"]["separate"]), ("shadow", 149))
+        self.shadowed(449, 450)
+        self.assertEqual((self.group()["phase"], self.group()["takeover_proof"]["separate"]), ("live", 150))
+
+    def test_a_restart_keeps_the_trained_model(self):
+        self.start()
+        self.send(0, 300)
+        self.ends("swapped in")
+        before = self.group()
+        self.stop()
+        self.start()
+        after = self.group()
+        self.assertEqual((after["model"], after["phase"], after["shadow_progress"]), (before["model"], "shadow", before["shadow_progress"]))
+        self.assertEqual(after["training"]["answers"], 300)
+
+    def test_a_swap_under_load_loses_no_call(self):
+        self.start(model="model")
+        self.take_over()
+        self.send(2000, 2400)
+        self.wait(lambda: self.group()["training"]["answers"] >= 300)
+        self.assertEqual(list(self.status()["local_servers"]), [self.model])
+        self.assertEqual(self.command("sorting").returncode, 0)
+        with ThreadPoolExecutor(8) as pool:
+            i = 3000
+            while self.group()["training"]["state"] not in ("swapped in", "failed", "refused"):
+                words = [self.word(j) for j in range(i, i + 40)]
+                self.assertEqual([a for a, _ in pool.map(self.answer, words)], [w.split()[0] for w in words])
+                i += 40
+        self.ends("swapped in")
+        group = self.group()
+        self.assertNotEqual(group["model"], self.model)
+        self.wait(lambda: list(self.status()["local_servers"]) == [group["model"]])
+
+    def test_a_moved_back_group_trains_again_in_a_new_folder(self):
+        self.start()
+        self.send(0, 300)
+        self.ends("swapped in")
+        first = self.group()["model"]
+        self.shadowed(300, 450)
+        self.assertEqual(self.group()["phase"], "live")
+        i = 5000
+        while self.group()["phase"] == "live":
+            self.answer(self.word(i) + " unsure")
+            i += 1
+        training = self.group()["training"]
+        self.assertEqual(training["state"], "swapped in")
+        self.assertIn(training["need"] - training["answers"], range(40, 50))  # 50 new messages since the move back
+        self.send(i, i + 60)
+        self.wait(lambda: self.group()["model"] != first, 30)
+        self.assertTrue(os.path.isdir(first))
+
+    def test_a_model_that_fails_the_held_out_calls_is_not_swapped_in(self):
+        self.start(model="model", after=10000)
+        self.take_over()
+        self.send(2000, 2300)
+        self.wait(lambda: self.group()["training"]["answers"] >= 200)
+        for i in range(6000, 6400):  # unsure, so the big model answers. Then the new model says something else to the same calls
+            if self.group()["phase"] != "live":
+                break
+            self.answer(self.word(i) + " differs")
+        self.send(7000, 7300, " differs")
+        self.assertIn("queued", self.command().stdout)
+        training = self.ends("refused")
+        self.assertGreater(training["held_out"]["wrong"], 100)
+        self.assertEqual(self.group()["model"], self.model)
+        self.assertEqual(list(self.status()["local_servers"]), [self.model])
+
+    def test_a_held_out_call_that_kills_the_server_does_not_waste_the_training(self):
+        self.start()
+        self.send(0, 298)
+        self.answer("x die")  # every other one of the 300 is held out, this one too
+        self.answer("y")
+        self.assertEqual(self.ends("swapped in")["held_out"], dict(calls=150, wrong=1))
+
+    def test_a_failed_training_says_why_and_waits_for_the_user(self):
+        self.start(after=10000)
+        self.send(0, 20)
+        self.assertIn("2 groups", self.command_error_with_two_groups())
+        self.assertIn("is queued", self.command("sorting").stdout)
+        self.assertIn("too few", self.ends("failed")["error"])
+        self.send(20, 320, " breaks")
+        self.command("sorting")
+        training = self.ends("failed")
+        self.assertIn("out of memory", training["error"])
+        self.assertIsNone(training["need"])
+
+    def command_error_with_two_groups(self):
+        request = dict(model="auto", messages=[dict(role="system", content="Classify it."), dict(role="user", content="a b")])
+        self.http("POST", "/v1/chat/completions", json.dumps(request))
+        return self.command().stderr
+
+    def test_stopping_promptjit_stops_the_training(self):
+        self.start()
+        self.send(0, 300, " pause")
+        self.wait(lambda: self.group()["training"]["step"] == 1)
+        self.assertIn("runs already", self.command().stderr)
+        with open(os.path.join(self.folder.name, "state", "frugl-training.pid")) as f:
+            pid = int(f.readline())
+        self.assertTrue(alive(pid))
+        self.stop()
+        self.assertFalse(alive(pid))
+        self.start(after=10000)
+        self.assertEqual(self.group()["training"]["state"], "stopped")
+
+
 class Config(unittest.TestCase):
     def test_the_big_model_must_be_set(self):
         with self.assertRaisesRegex(ValueError, "big_model in the config needs model, key_env"):
             build(dict(big_model=dict(base_url="http://127.0.0.1:1/v1")), "")
+
+    def test_an_api_without_a_key(self):
+        with tempfile.TemporaryDirectory() as folder:
+            proxy = build(dict(state_dir="state", big_model=dict(base_url="http://127.0.0.1:1/v1", model="m", key_env=None)), folder)
+            proxy.close()
+
+
+class WhenToTrain(unittest.TestCase):
+    def test_the_next_training_waits_for_new_messages(self):
+        entry = Entry(Settings("all", "", 0.05, Guard(), None, None), SYSTEM, 0, None)
+        self.assertEqual(entry.train_at(2000, 500), 2000)
+        entry.training, entry.before_wait = dict(state="swapped in", messages=2100), 2700
+        self.assertEqual(entry.train_at(2000, 500), 4200)  # its model was refused in the shadow phase
+        entry.group.proof = dict(calls=150)
+        self.assertEqual(entry.train_at(2000, 500), 3200)  # its model served and was moved back
+        entry.training["state"] = "refused"
+        self.assertEqual(entry.train_at(2000, 500), 4200)
+        entry.training["state"] = "failed"
+        self.assertIsNone(entry.train_at(2000, 500))
 
 
 class FullDisk(unittest.TestCase):
@@ -347,6 +538,7 @@ class FullDisk(unittest.TestCase):
             model = "m"
             version = staticmethod(lambda: "1")
             ask = staticmethod(lambda request: ("a", 0.0, None))
+            start = staticmethod(lambda: None)
 
         class App:
             answered = 0
@@ -356,7 +548,8 @@ class FullDisk(unittest.TestCase):
                 cls.answered += 1
                 return 200, None, None
 
-        proxy = Proxy(None, Store(), [], Settings("all", "", 0.05, Guard({"allowed": ["a"]}), Small(), None), hot_after=0)
+        proxy = Proxy(None, Store(), [], Settings("all", "", 0.05, Guard({"allowed": ["a"]}), "m", None),
+                      lambda folder: Small(), hot_after=0)
         body = json.dumps(dict(messages=[dict(role="system", content=SYSTEM), dict(role="user", content="a")])).encode()
         for phase in ("shadow", "live"):
             with self.assertRaises(sqlite3.Error):  # raised after the app got its answer

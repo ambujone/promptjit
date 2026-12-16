@@ -25,6 +25,28 @@ def doubt_of(tokens):
     return total
 
 
+def write_pid(path, pid, command):
+    with open(path, "w") as f:
+        f.write(f"{pid}\n{' '.join(command)}")
+
+
+def stop_leftovers(state_dir):
+    """A crash of promptjit can leave its frugl processes running. Stop them, if the pids are still theirs."""
+    for name in os.listdir(state_dir):
+        if not re.fullmatch(r"frugl-.*\.pid", name):
+            continue
+        path = os.path.join(state_dir, name)
+        with open(path) as f:
+            pid, _, command = f.read().partition("\n")
+        running = subprocess.run(["ps", "-ww", "-o", "command=", "-p", pid], capture_output=True, text=True).stdout
+        if command and running.strip().endswith(command):
+            try:
+                os.kill(int(pid), signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+        os.unlink(path)
+
+
 class Local:
     def __init__(self, frugl, model, args, state_dir, timeout, hide_env):
         self.model, self.timeout = os.path.realpath(os.path.expanduser(model)), timeout
@@ -44,25 +66,16 @@ class Local:
         return [self.model] + [[f, s.st_size, s.st_mtime_ns] for f, s in zip(files, stats)]
 
     def start(self):
-        self._stop_leftover()
         self.thread.start()
 
-    def stop(self):
+    def stop(self, finish=False):
+        """With `finish` the calls that it is answering get their answers first. New ones are turned away."""
+        for _ in range(WAITING if finish else 0):
+            self.slots.acquire(timeout=self.timeout)
         self.stopping.set()
         if self.process:
             self.process.terminate()
         self.thread.join(10)
-
-    def _stop_leftover(self):
-        """A crash of promptjit can leave its server running. Stop it only if the pid is still that server."""
-        try:
-            with open(self.pid_file) as f:
-                pid = int(f.read())
-            running = subprocess.run(["ps", "-ww", "-o", "command=", "-p", str(pid)], capture_output=True, text=True).stdout
-            if f"serve {self.model} " in running:
-                os.kill(pid, signal.SIGTERM)
-        except (OSError, ValueError):
-            pass
 
     def _supervise(self):
         wait = 1
@@ -76,8 +89,7 @@ class Local:
                 continue
             if self.stopping.is_set():  # stop() ran while the process started
                 self.process.terminate()
-            with open(self.pid_file, "w") as f:
-                f.write(str(self.process.pid))
+            write_pid(self.pid_file, self.process.pid, self.command)
             for line in self.process.stdout:
                 self.last_line = line.strip() or self.last_line
                 ready = re.search(r"^serving .* at http://127\.0\.0\.1:(\d+)/v1", line)

@@ -17,6 +17,11 @@ def _text(message):
     return None
 
 
+def plain(messages):
+    """The messages with their text as plain strings and "developer" as "system". split() accepted them before."""
+    return [dict(role="system" if m["role"] == "developer" else m["role"], content=_text(m)) for m in messages]
+
+
 def split(request):
     """Returns (fixed, message), or None for a request that only the big model can answer.
 

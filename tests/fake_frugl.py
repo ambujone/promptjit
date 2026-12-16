@@ -1,15 +1,69 @@
 #!/usr/bin/env python3
-"""Stands in for `frugl serve MODEL --port 0`. Words in the message choose what goes wrong.
+"""Stands in for frugl. Words in the messages choose what goes wrong.
 
-It appends everything it gets to MODEL/seen.txt, so that a test can look for the API key there.
+serve appends everything it gets to MODEL/seen.txt, so that a test can look for the API key there.
+The weights of a model that train and export made are the conversations it was trained on.
 """
+import array
 import http.server
 import json
 import os
+import shutil
 import sys
 import time
 
-MODEL = sys.argv[2]
+COMMAND, MODEL = (sys.argv + ["", ""])[1:3]
+NEW = """const B = {}; const T = {};
+optimizer AdamW(lr: f32, b1: f32 = 0.9, b2: f32 = 0.95, eps: f32 = 1e-8, wd: f32 = 0.0) {{
+  step(p, g, t) {{
+    p = p - lr * (mh / (sqrt(vh) + eps) + wd * p);
+  }}
+}}
+train finetune {{
+  data      train = tokens("train.jsonl", B, T),
+            val   = tokens("val.jsonl", B, T);
+  optimizer AdamW(lr = 1e-3);
+  steps     200;
+  eval      every 50 on val batches 10;
+}}
+"""
+
+
+def option(name):
+    return sys.argv[sys.argv.index(name) + 1]
+
+
+def encode():
+    with open(MODEL) as f:
+        parts = f.read().split("<|endoftext|>")[:-1]
+    tokens = array.array("I", [0])
+    for part in parts:
+        tokens.extend([1] * len(part.split()) + [0])
+    with open(option("-o"), "wb") as f:
+        f.write(b"magc\x07\0\0\0".ljust(1024, b"\0") + tokens.tobytes())
+
+
+def new():
+    with open(option("-o"), "w") as f:
+        f.write(NEW.format(option("--batch"), option("--context")))
+
+
+def train():
+    with open("train.jsonl") as f:
+        data = f.read()
+    print("step  loss", flush=True)
+    print("   1  4.5000", flush=True)
+    if "pause" in data:
+        time.sleep(30)
+    if "breaks" in data:
+        sys.exit("error: out of memory")
+    print("  10  0.5000", flush=True)
+    shutil.copy("train.jsonl", option("--save"))
+
+
+def export():
+    shutil.copy(option("--load"), option("-o"))
+
 
 
 def note(text):
@@ -41,8 +95,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(data)
 
 
-note(json.dumps(dict(os.environ)))
-server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-print("memory plan: none", flush=True)
-print(f"serving fake at http://127.0.0.1:{server.server_port}/v1, Ctrl-C stops it", file=sys.stderr, flush=True)
-server.serve_forever()
+def serve():
+    note(json.dumps(dict(os.environ)))
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    print("memory plan: none", flush=True)
+    print(f"serving fake at http://127.0.0.1:{server.server_port}/v1, Ctrl-C stops it", file=sys.stderr, flush=True)
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    dict(encode=encode, new=new, train=train, export=export, serve=serve)[COMMAND]()

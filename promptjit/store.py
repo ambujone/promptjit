@@ -38,6 +38,13 @@ class Store:
         doubt = None if doubt == float("inf") else doubt
         self.db.execute("INSERT INTO checks VALUES (?, ?, ?, ?, ?, ?)", (call, time.time(), small, big, doubt, wrong))
 
+    def answers(self, group):
+        """(key, request, answer) of each call that the big model answered, the oldest first. Checked local calls count too."""
+        rows = self.db.execute("SELECT key, request, answer, id FROM calls WHERE grp = ? AND served = 'big' AND answer IS NOT NULL "
+                               "UNION ALL SELECT key, request, big, id FROM calls JOIN checks ON checks.call = calls.id "
+                               "WHERE grp = ? AND served = 'local' ORDER BY id", (group, group))
+        return (row[:3] for row in rows)
+
     def save(self, group, state):
         self.db.execute("INSERT OR REPLACE INTO groups VALUES (?, ?)", (group, json.dumps(state)))
         self.db.commit()

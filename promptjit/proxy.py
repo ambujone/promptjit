@@ -3,7 +3,9 @@ import hashlib
 import http.client
 import json
 import math
+import os
 import random
+import re
 import socket
 import sqlite3
 import threading
@@ -18,10 +20,14 @@ from .big import NOT_PASSED, answer_of
 from .engine import Group
 from .guard import shape
 from .local import LocalError
+from .train import TrainError, split
 
 MAX_SHADOW_JOBS = 64  # more shadow calls than this may not wait for the small model. The rest is not compared
 MAX_SHAPES = 20
 CHAT = "/v1/chat/completions"
+START_TIMEOUT = 600  # seconds for a new model's server to start
+BUSY = ("queued", "preparing", "training", "testing")  # the states of a training that has not ended
+TRAINING = dict.fromkeys(("state", "started", "ended", "examples", "context", "step", "steps", "loss", "seconds_left", "held_out", "error"))
 
 
 def _run(pool, function, *args):
@@ -35,16 +41,25 @@ def _run(pool, function, *args):
 class Settings:
     """What the user set for the groups whose fixed part contains `match`."""
 
-    def __init__(self, name, match, limit, guard, local, check):
-        self.name, self.match, self.limit, self.guard, self.local = name, match, limit, guard, local
+    def __init__(self, name, match, limit, guard, model, check, small_system=None):
+        self.name, self.match, self.limit, self.guard, self.model = name, match, limit, guard, model
         self.check = check  # the check as written in the config
-        self.model_id = self._model_id()
+        self.small_system = small_system
 
-    def _model_id(self):
+    def small(self, request):
+        """The request as the small model gets it, in training and later. Its text is plain strings."""
+        messages = prompts.plain(request["messages"])
+        if self.small_system is not None:
+            messages = [m for m in messages if m["role"] != "system"]
+            if self.small_system:
+                messages.insert(0, dict(role="system", content=self.small_system))
+        return dict(request, messages=messages)
+
+    def model_id(self, local):
         """Names the model together with all that its proof depends on. A new id has to prove itself again."""
-        if self.local is None:
+        if local is None:
             return None
-        parts = [self.local.version(), self.check, self.limit]
+        parts = [local.version(), self.check, self.limit] + ([self.small_system] if self.small_system is not None else [])
         if self.check and "python" in self.check:
             with open(self.check["python"]) as f:
                 parts.append(f.read())
@@ -52,40 +67,81 @@ class Settings:
 
 
 class Entry:
-    """One prompt group: the engine's state, the shapes of the big model's answers and the user's settings."""
+    """One prompt group: the engine's state, the shapes of the big model's answers, its training and the user's settings."""
 
-    def __init__(self, settings, fixed, hot_after, state=None):
+    def __init__(self, settings, fixed, hot_after, new_local, state=None, answered=()):
         self.settings, self.fixed = settings, fixed
         self.group = Group.load(state["group"]) if state else Group(settings.limit, hot_after)
         self.shapes = state["shapes"] if state else []
+        self.answered = set(answered)  # keys of the messages that the big model answered
+        self.before_wait = (state or {}).get("before_wait", 0)  # answered messages when a model was last allowed to try
+        self.training = (state or {}).get("training") or dict(state="collecting")
+        if self.training["state"] in BUSY:
+            self.training["state"] = "stopped"
+        self.trained = (state or {}).get("trained")  # the folder of the model that promptjit trained
+        if self.trained and not os.path.isdir(self.trained):
+            self.trained = None
+        model = self.trained or settings.model
+        self.local = new_local(model) if model else None
         self.group.hot_after, self.group.limit = hot_after, settings.limit
-        if self.group.model != settings.model_id:
-            self.group.new_model(settings.model_id)
+        if self.group.model != settings.model_id(self.local):
+            self.group.new_model(settings.model_id(self.local))
 
     def state(self):
         for move in self.group.moves:
             if len(move) == 3:  # the engine has no clock
                 move.append(time.time())
-        return dict(fixed=self.fixed, shapes=self.shapes, group=vars(self.group))
+        return dict(fixed=self.fixed, shapes=self.shapes, group=vars(self.group), trained=self.trained, training=self.training,
+                    before_wait=self.before_wait)
+
+    def train_at(self, after, again_after):
+        """How many separate messages start the next training by themselves, or None if only the user can."""
+        if self.training["state"] == "failed":
+            return None
+        before = self.training.get("messages")  # at the start of the last training that ended
+        if before is None:
+            return after
+        # A model that served and was moved back needs messages from after that. A refused one needs far more of all kinds.
+        return self.before_wait + again_after if self.group.proof and self.training["state"] != "refused" else 2 * before
 
 
 class Proxy:
-    def __init__(self, big, store, settings, default, hot_after=50, model=None, seed=None):
-        """settings: a list of Settings. default: the Settings of all other groups."""
+    def __init__(self, big, store, settings, default, new_local, hot_after=50, model=None, trainer=None, train_after=(2000, 500), seed=None):
+        """settings: a list of Settings. default: the Settings of all other groups. new_local: folder -> Local."""
         self.big, self.store, self.settings, self.default = big, store, settings, default
         self.hot_after, self.model, self.rng = hot_after, model, random.Random(seed)
         self.lock = threading.Lock()  # guards the entries, the store and the counters below
         self.ungrouped = self.shadow_jobs = 0
-        self.shadows, self.checks = ThreadPoolExecutor(1), ThreadPoolExecutor(4)
+        self.shadows, self.checks, self.trainings = ThreadPoolExecutor(1), ThreadPoolExecutor(4), ThreadPoolExecutor(1)
+        self.new_local, self.locals = new_local, {}  # the running local servers by model folder
+        self.trainer, self.train_after = trainer, train_after
+        self.closing = threading.Event()
         self.entries = {}
         for name, state in store.groups().items():
-            self.entries[name] = Entry(self._settings(state["fixed"]), state["fixed"], hot_after, state)
+            answered = {key for key, _, _ in store.answers(name)} if trainer else ()
+            self.entries[name] = Entry(self._settings(state["fixed"]), state["fixed"], hot_after, self._local, state, answered)
             store.save(name, self.entries[name].state())
+        for s in settings:
+            if s.model and self._unused(s):
+                self._local(s.model)
 
     def _settings(self, fixed):
         return next((s for s in self.settings if s.match in fixed), self.default)
 
+    def _local(self, folder):
+        """The running server of a model folder."""
+        if folder not in self.locals:
+            self.locals[folder] = self.new_local(folder)
+            self.locals[folder].start()
+        return self.locals[folder]
+
     def close(self):
+        self.closing.set()
+        if self.trainer:
+            self.trainer.stop()
+        self.trainings.shutdown(wait=True, cancel_futures=True)
+        for local in self.locals.values():
+            local.stop()
         for pool in (self.shadows, self.checks):
             pool.shutdown(wait=True, cancel_futures=True)
         with self.lock:
@@ -113,13 +169,12 @@ class Proxy:
         with self.lock:
             entry = self.entries.get(name)
             if entry is None:
-                entry = self.entries[name] = Entry(self._settings(fixed), fixed, self.hot_after)
-            group, guard, local = entry.group, entry.settings.guard, entry.settings.local
+                entry = self.entries[name] = Entry(self._settings(fixed), fixed, self.hot_after, self._local)
+            group, guard, local = entry.group, entry.settings.guard, entry.local
             phase, epoch, shapes = group.arrive(), group.epoch, list(entry.shapes)
 
         def ask_small():
-            small, doubt, usage = local.ask(request)
-            return small, doubt if guard.ok(request["messages"], small, shapes) else math.inf, usage
+            return self._ask_small(entry.settings, local, request, shapes)
 
         small = note = None
         if phase == "live":
@@ -147,11 +202,17 @@ class Proxy:
                     entry.shapes.append(shape(answer))
                 if small is not None:  # both answers are known, so log them for training and replays
                     self.store.check(call, small, answer, doubt, wrong)
+                self._answered(name, entry, key)
             self.store.save(name, entry.state())
             shadow = phase == "shadow" and answer is not None and self.shadow_jobs < MAX_SHADOW_JOBS
             self.shadow_jobs += shadow
         if shadow:
             _run(self.shadows, self._shadow, name, entry, epoch, key, call, request, answer, ask_small)
+
+    @staticmethod
+    def _ask_small(settings, local, request, shapes):
+        small, doubt, usage = local.ask(settings.small(request))
+        return small, doubt if settings.guard.ok(request["messages"], small, shapes) else math.inf, usage
 
     def _shadow(self, name, entry, epoch, key, call, request, answer, ask_small):
         try:
@@ -176,20 +237,126 @@ class Proxy:
             else:
                 entry.group.check(epoch, key, wrong)
                 self.store.check(call, small, answer, doubt, wrong)
+                self._answered(name, entry, key)
             self.store.save(name, entry.state())
+
+    # Training
+
+    def _answered(self, name, entry, key):
+        """Notes one more answer of the big model. Enough of them start a training if no model may try."""
+        if self.trainer is None:
+            return
+        entry.answered.add(key)
+        if entry.group.phase != "waiting":
+            entry.before_wait = len(entry.answered)
+        need = entry.train_at(*self.train_after)
+        if entry.group.phase == "waiting" and entry.training["state"] not in BUSY and need is not None and len(entry.answered) >= need:
+            self._queue(name, entry)
+
+    def _queue(self, name, entry):
+        entry.training = dict(state="queued", messages=entry.training.get("messages"), started=time.time())
+        _run(self.trainings, self._train, name, entry)
+
+    def train(self, wanted):
+        """Starts a training now. wanted: the name or id of a group, or None if there is just one. Returns its id."""
+        with self.lock:
+            if self.trainer is None:
+                raise TrainError("the config has no train part")
+            found = [n for n, e in self.entries.items() if wanted in (None, n, e.settings.name)]
+            if len(found) != 1:
+                raise TrainError(f"{len(found)} groups fit, give one id of: {', '.join(found or self.entries)}")
+            entry = self.entries[found[0]]
+            if entry.training["state"] in BUSY:
+                raise TrainError("a training of this group runs already")
+            self._queue(found[0], entry)
+            self.store.save(found[0], entry.state())
+            return found[0]
+
+    def _train(self, name, entry):
+        def report(**now):
+            with self.lock:
+                entry.training.update(now)
+                self.store.save(name, entry.state())
+        try:
+            report(**self._compile(name, entry, report), ended=time.time())
+        except TrainError as e:
+            report(state="stopped" if self.closing.is_set() else "failed", error=str(e), ended=time.time())
+        except Exception as e:
+            report(state="failed", error=f"{type(e).__name__}: {e}", ended=time.time())
+            raise
+
+    def _compile(self, name, entry, report):
+        """Trains a new model, tries it on the held-out calls and swaps it in. Returns how it ended."""
+        settings = entry.settings
+        with self.lock:
+            rows, shapes, messages = list(self.store.answers(name)), list(entry.shapes), len(entry.answered)
+        report(state="preparing")
+        rows = [(key, json.loads(request), answer) for key, request, answer in rows]
+        rows = [(key, r, a) for key, r, a in rows if settings.guard.ok(r["messages"], a, shapes)]
+        rows, held_out = split(rows)
+        chats = [settings.small(r)["messages"] + [dict(role="assistant", content=a)] for _, r, a in rows]
+        folder = self.trainer.train(chats, re.sub(r"\W+", "-", settings.name or name), report)
+
+        report(state="testing", seconds_left=None)
+        with self.lock:
+            local = self._local(folder)
+        try:
+            results = [(key, *self._try(settings, local, request, shapes, answer)) for key, request, answer in held_out]
+        except TrainError:
+            self._drop_unused()
+            raise
+        with self.lock:
+            good = entry.group.pick(results) is not None
+            if good:
+                entry.local, entry.trained = local, folder
+                entry.group.new_model(settings.model_id(local), results, {key for key, _, _ in rows})
+        self._drop_unused()
+        return dict(state="swapped in" if good else "refused", messages=messages,
+                    held_out=dict(calls=len(results), wrong=sum(w for _, _, w in results)))
+
+    def _try(self, settings, local, request, shapes, answer):
+        """(doubt, wrong) of the new model on one held-out call. The server may need time to start or fail once."""
+        for _ in range(2):
+            end = time.time() + START_TIMEOUT
+            while local.port is None:
+                if time.time() > end or self.closing.wait(0.1):
+                    raise TrainError(f"the new model does not start: {local.last_line}")
+            try:
+                small, doubt, _ = self._ask_small(settings, local, request, shapes)
+                return doubt, not settings.guard.same(request["messages"], small, answer)
+            except LocalError:
+                self.closing.wait(0.5)  # until a server that died is noticed
+        return math.inf, True  # such a call goes to the big model in the live phase too
+
+    def _unused(self, settings):
+        """True for a model from the config that no group has asked for yet."""
+        return not any(e.settings is settings for e in self.entries.values())
+
+    def _drop_unused(self):
+        """Stops the servers that no group uses, after the calls that they are answering."""
+        with self.lock:
+            keep = {s.model for s in self.settings if self._unused(s)}
+            used = [e.local for e in self.entries.values()]
+            dropped = [self.locals.pop(f) for f, local in list(self.locals.items()) if local not in used and f not in keep]
+        for local in dropped:
+            local.stop(finish=True)
 
     def status(self):
         with self.lock:
             groups = []
             for name, entry in self.entries.items():
-                local = entry.settings.local
+                local, training = entry.local, None
+                if self.trainer:
+                    need = None if entry.training["state"] in BUSY else entry.train_at(*self.train_after)
+                    training = dict(TRAINING, **{k: v for k, v in entry.training.items() if k in TRAINING}, answers=len(entry.answered), need=need)
                 groups.append(dict(
                     id=name, name=entry.settings.name or entry.fixed[:80], **entry.group.report(),
                     wrong_means=entry.settings.guard.wrong_means,
                     model=local and local.model,
+                    training=training,
                     moves=[dict(call=c, phase=p, reason=r, time=t) for c, p, r, t in entry.state()["group"]["moves"]]))
             groups.sort(key=lambda g: -g["calls"])
-            servers = {s.local.model: dict(running=s.local.port is not None, last_line=s.local.last_line) for s in self.settings if s.local}
+            servers = {l.model: dict(running=l.port is not None, last_line=l.last_line) for l in self.locals.values()}
             return dict(time=time.time(), hot_after=self.hot_after, ungrouped_calls=self.ungrouped, local_servers=servers, groups=groups)
 
 
@@ -226,12 +393,21 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, self.proxy.status())
             elif (method, path) == ("POST", CHAT):
                 self.proxy.chat(body or b"", dict(self.headers), self)
+            elif (method, path) == ("POST", "/train"):
+                self.train(body)
             elif self.path.startswith("/v1/"):
                 self.forward(method, self.path[3:], body)
             else:
                 self.error(404, f"no such path {path}")
         except (BrokenPipeError, ConnectionResetError):
             self.close_connection = True  # the app went away
+
+    def train(self, body):
+        try:
+            wanted = json.loads(body or b"{}").get("group")
+            self.reply(202, dict(group=self.proxy.train(wanted)))
+        except (TrainError, ValueError, AttributeError) as e:
+            self.error(409, str(e))
 
     def reply(self, status, value):
         data = json.dumps(value).encode()

@@ -1,0 +1,46 @@
+import unittest
+
+from promptjit.train import TrainError, recipe, split
+
+from .fake_frugl import NEW
+
+PROGRAM = NEW.format(4, 96)
+
+
+def row(key, text, answer="a"):
+    return key, dict(messages=[dict(role="user", content=text)]), answer
+
+
+class Split(unittest.TestCase):
+    def test_near_copies_are_on_one_side_and_the_latest_new_messages_are_held_out(self):
+        rows = [row(f"k{i}", f"message {i}") for i in range(1000)] + [row(f"k{i}", f"message {i} again") for i in range(0, 1000, 7)]
+        train, held_out = split(rows)
+        self.assertEqual(len(train) + len(held_out), len(rows))
+        sides = [{k for k, _, _ in side} for side in (train, held_out)]
+        self.assertEqual(sides[0] & sides[1], set())
+        self.assertEqual(sides[1], {f"k{i}" for i in range(700, 1000, 2)})
+
+    def test_the_latest_answer_to_the_same_text_counts(self):
+        rows = [row("k0", "same", "old")] + [row(f"k{i}", f"m{i}") for i in range(1, 400)] + [row("k0", "same", "new")]
+        train, _ = split(rows)
+        self.assertEqual([a for k, _, a in train if k == "k0"], ["new"])
+
+    def test_too_few_messages(self):
+        with self.assertRaisesRegex(TrainError, "299 separate"):
+            split([row(f"k{i}", f"m{i}") for i in range(299)] * 5)
+
+
+class Recipe(unittest.TestCase):
+    def test_the_settings_are_in_the_program(self):
+        text = recipe(PROGRAM, 561)
+        for part in ("lr = 2e-4", "b2: f32 = 0.999", "steps     561;", "accumulate 8;", "clip_grad_norm 1.0;", "t < 17", "p = p - rate *"):
+            self.assertIn(part, text)
+        self.assertNotIn("val", text)
+
+    def test_another_kind_of_program_is_refused(self):
+        with self.assertRaisesRegex(TrainError, "another kind"):
+            recipe(PROGRAM.replace("lr = 1e-3", "lr = 5e-4"), 100)
+
+
+if __name__ == "__main__":
+    unittest.main()
