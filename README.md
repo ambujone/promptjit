@@ -24,7 +24,7 @@ One run on 2026-12-16 on a rented NVIDIA L4 GPU. The task was to sort messages f
 
 | step | calls | result |
 |---|---|---|
-| Collect | 1 to 6,124 | The big model answers everything. Then training takes 18 minutes. |
+| Collect | 1 to 6,124 | The big model answers everything. Then training takes 18 minutes. The test started this one by hand. The rest ran by itself. |
 | Trial | 1,200 | The small model is sure on 1,043 and 34 of those differ (3.3%, upper limit 4.7%). It takes over. |
 | Serve | 300 | It answers 259 (86%) and 11 of those differ (4.2%). |
 | New topic | 29 | Half the messages are now about a topic that was not in the training. After 29 calls all calls are back at the big model. |
