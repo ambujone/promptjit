@@ -1,0 +1,60 @@
+"""Splits a chat request into its fixed part, which names its group, and its changing message."""
+import hashlib
+import json
+import re
+
+# With any of these the request needs more than one plain text answer, so only the big model gets it.
+BIG_ONLY = ("tools", "functions", "logprobs", "top_logprobs", "audio", "modalities")
+
+
+def _text(message):
+    """The text of a message, or None when it holds anything but text."""
+    content = message.get("content")
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list) and all(isinstance(p, dict) and isinstance(p.get("text"), str) for p in content):
+        return "".join(p["text"] for p in content)
+    return None
+
+
+def split(request):
+    """Returns (fixed, message), or None for a request that only the big model can answer.
+
+    The fixed part is the system prompt. A template in the user message counts too: its first line
+    when that line ends with a colon, or any first line of a longer message without a system prompt.
+    """
+    messages = request.get("messages")
+    if not isinstance(messages, list) or not messages or not all(isinstance(m, dict) for m in messages):
+        return None
+    if request.get("n") not in (None, 1) or any(request.get(k) for k in BIG_ONLY):
+        return None
+    texts = [_text(m) for m in messages]
+    if None in texts or any(m.get("role") not in ("system", "developer", "user", "assistant") for m in messages):
+        return None
+    system = [t for m, t in zip(messages, texts) if m["role"] in ("system", "developer")]
+    rest = [t for m, t in zip(messages, texts) if m["role"] not in ("system", "developer")]
+    first, line, more = rest[0].partition("\n") if rest else ("", "", "")
+    if line and more.strip() and (first.rstrip().endswith(":") or not system):
+        system.append(first)
+        rest[0] = more
+    fixed = "\n".join(system).strip()
+    return (fixed, "\n".join(rest)) if fixed else None
+
+
+def group_id(request, fixed):
+    """Calls with the same fixed part, model and answer format are one group. Numbers such as dates may differ."""
+    parts = [re.sub(r"\d+", "0", fixed), request.get("model"), request.get("response_format")]
+    return _hash(json.dumps(parts, sort_keys=True))
+
+
+def message_key(message):
+    """The same key for messages that match without case, numbers, names and punctuation.
+
+    A name is guessed: a capitalized word that does not start a sentence.
+    """
+    text = re.sub(r"(?<=\s)(?<!\n)(?<![.!?:]\s)[A-Z][a-z]+\b", " ", message.strip())
+    return _hash(" ".join(re.findall(r"[^\W\d_]+", text.lower())) or message)
+
+
+def _hash(text):
+    return hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()[:12]

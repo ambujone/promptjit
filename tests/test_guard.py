@@ -1,0 +1,89 @@
+import os
+import tempfile
+import unittest
+
+from promptjit.guard import Guard, same, shape
+from promptjit.prompts import group_id, message_key, split
+
+
+def ask(*messages, **more):
+    return dict(messages=[dict(role=r, content=c) for r, c in messages], **more)
+
+
+class Checks(unittest.TestCase):
+    def test_allowed(self):
+        guard = Guard({"allowed": ["card_lost", "refund"]})
+        self.assertTrue(guard.ok([], " Card_lost. ", []))
+        self.assertFalse(guard.ok([], "card_lost refund", []))
+
+    def test_schema(self):
+        guard = Guard({"schema": {"type": "object", "required": ["kind"], "additionalProperties": False, "properties": {
+            "kind": {"enum": ["a", "b"]}, "n": {"type": ["integer", "null"]}, "tags": {"type": "array", "items": {"type": "string"}}}}})
+        for answer, fits in (('{"kind": "a", "n": 2, "tags": ["x"]}', True), ('{"kind": "a", "n": null}', True), ('{"kind": "c"}', False),
+                             ('{"n": 1}', False), ('{"kind": "a", "n": true}', False), ('{"kind": "a", "n": 1.5}', False),
+                             ('{"kind": "a", "x": 1}', False), ('{"kind": "a", "tags": [1]}', False), ("[]", False), ("not json", False)):
+            self.assertEqual(guard.ok([], answer, []), fits, answer)
+
+    def test_a_schema_word_it_does_not_check_stops_the_start(self):
+        with self.assertRaisesRegex(ValueError, "pattern"):
+            Guard({"schema": {"type": "object", "properties": {"a": {"type": "string", "pattern": "x"}}}})
+
+    def test_python(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "checks.py")
+            with open(path, "w") as f:
+                f.write("def check(messages, answer):\n    return int(answer) > 0\ndef same(messages, a, b):\n    return a[0] == b[0]\n")
+            guard = Guard({"python": path})
+        self.assertTrue(guard.ok([], "5", []))
+        self.assertFalse(guard.ok([], "0", []))
+        self.assertTrue(guard.same([], "12", "19"))
+        stderr, os.sys.stderr = os.sys.stderr, open(os.devnull, "w")
+        try:
+            self.assertFalse(guard.ok([], "a check that raises is a no", []))
+        finally:
+            os.sys.stderr.close()
+            os.sys.stderr = stderr
+
+    def test_default_wants_a_shape_the_big_model_used(self):
+        shapes = [shape('{"a": 1, "b": "x"}')]
+        self.assertTrue(Guard().ok([], '{"b": "y", "a": 2.5}', shapes))
+        self.assertFalse(Guard().ok([], '{"a": 1}', shapes))
+        self.assertFalse(Guard().ok([], "some text", shapes))
+        self.assertFalse(Guard().ok([], "  ", [shape("")]))
+
+    def test_same(self):
+        self.assertTrue(same('{"a": 1, "b": 2}', '{"b":2,"a":1}'))
+        self.assertTrue(same("Card_Lost\n", "card_lost?"))
+        self.assertFalse(same("card_lost", "card_stolen"))
+
+
+class Prompts(unittest.TestCase):
+    def test_groups_by_system_prompt(self):
+        a = ask(("system", "Sort this. Today is 2026-12-16."), ("user", "one"), model="m")
+        b = ask(("system", "Sort this. Today is 2026-12-17."), ("user", "two\nlines"), model="m")
+        self.assertEqual(split(b), ("Sort this. Today is 2026-12-17.", "two\nlines"))
+        self.assertEqual(group_id(a, split(a)[0]), group_id(b, split(b)[0]))
+        b["model"] = "other"
+        self.assertNotEqual(group_id(a, split(a)[0]), group_id(b, split(b)[0]))
+
+    def test_a_template_line_in_the_user_message(self):
+        self.assertEqual(split(ask(("user", "Sort this message:\nhello"))), ("Sort this message:", "hello"))
+        self.assertIsNone(split(ask(("user", "hello"))))
+
+    def test_calls_only_the_big_model_can_answer(self):
+        system = ("system", "s")
+        self.assertIsNone(split(ask(system, ("user", "x"), tools=[{}])))
+        self.assertIsNone(split(ask(system, ("user", "x"), n=2)))
+        self.assertIsNone(split(ask(system, ("user", [{"type": "image_url", "image_url": {}}]))))
+        self.assertIsNone(split({"messages": "x"}))
+        self.assertEqual(split(ask(system, ("user", [{"type": "text", "text": "x"}]))), ("s", "x"))
+
+    def test_near_identical_messages(self):
+        key = message_key("Hi, I am Anna Smith. Where is card 1234?")
+        self.assertEqual(key, message_key("hi I am Bob Jones. Where is card 77!!"))
+        self.assertNotEqual(key, message_key("Hi, I am Anna Smith. Where is my refund?"))
+        self.assertNotEqual(message_key("123"), message_key("456"))
+
+
+if __name__ == "__main__":
+    unittest.main()
