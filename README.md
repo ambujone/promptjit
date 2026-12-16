@@ -1,42 +1,94 @@
 # promptjit
 
-A JIT compiler for LLM calls that runs on your own computer.
+promptjit is a local proxy that moves your repeated AI calls from a big model to a small model trained on your own data while the checked error stays under a limit that you set. When the small model gets unsure or wrong too often the calls move back to the big model by themselves.
 
-Most apps with an AI feature send the same few prompts thousands of times. promptjit is a local proxy that watches for them. Your app changes its base URL and nothing else. Every call starts at the big model. When a prompt repeats, a small model of your own is tried next to it. The small model takes over while its checked error stays inside a limit that you set. When your inputs change the calls move back to the big model by themselves.
+![The dashboard with a replay of the test below](docs/dashboard.png)
 
-It works like a JIT in Java or JavaScript. The big model is the interpreter. The small model is the compiled code. A guard checks each local answer and a failed guard sends the call back to the big model.
+It works like a JIT in Java or JavaScript. The big model is the interpreter and the small model is the compiled code. Most apps with an AI feature send the same few prompts thousands of times and those are the hot code.
 
-It uses the Python standard library and [frugl](https://github.com/ambujone/frugl). There is nothing to install with pip.
+promptjit uses the Python standard library and [frugl](https://github.com/ambujone/frugl), which trains and runs the small model. There is nothing to install with pip.
 
-**State of the project:** the proxy, the error limit and the move back work. promptjit can also train the small model and swap it in while it runs. The tests cover this with a stand-in for frugl. No whole training with the real frugl has been run yet, so expect rough edges there. You can still give it a model folder of your own.
+## See it in a minute
 
-## Run it
+You need Python 3.9 or newer. No GPU, no API key and no model. In this folder run:
 
-You need Python 3.9 or newer, a Mac and a `frugl` built from its main branch. The token probabilities that promptjit needs came after frugl 0.5.7. Linux is not tested yet.
+```
+python3 -m promptjit.demo
+```
 
-1. Copy `examples/bank.json` and fill in your own values. `big_model` is the API that your app uses now. `match` is some text from your system prompt. `model` is the folder of your small model.
-2. Set your key and start it:
+Open http://127.0.0.1:8401. It replays the recorded test below through the real decision code and stops with Ctrl-C.
+
+## Result of a real run
+
+One run on 2026-12-16 on a rented NVIDIA L4 GPU. The task was to sort messages from bank customers into 77 categories with a limit of 5%. The big model was Qwen3.6-35B. Its answers were made before the test and played back. The small model was Qwen3-0.6B, trained with frugl during the run. "Wrong" means different from the big model.
+
+| step | calls | result |
+|---|---|---|
+| Collect | 1 to 6,124 | The big model answers everything. Then training takes 18 minutes. |
+| Trial | 1,200 | The small model is sure on 1,043 and 34 of those differ (3.3%, upper limit 4.7%). It takes over. |
+| Serve | 300 | It answers 259 (86%) and 11 of those differ (4.2%). |
+| New topic | 29 | Half the messages are now about a topic that was not in the training. After 29 calls all calls are back at the big model. |
+| Train again | 499 | The big model answers while new messages collect. Then training takes 22 minutes. |
+| Trial | 1,200 | Sure on 799 and 21 of those differ (2.6%, upper limit 4.2%). It takes over again. |
+| Serve | 272 | Old and new topic mixed. It answers 177 (65%) and 6 of those differ (3.4%). |
+
+What this does not show:
+
+- It is one run. The numbers for serving are small. With 11 of 259 the real error could be up to 6.9% and with 6 of 177 up to 6.6% (95%).
+- No calls came in while a model trained. The test waited.
+- The big model is not always right. The two models together served 453 answers. 45 of them differ from the category that a person chose and for the big model it is 39 on the same messages.
+- Most calls of this test were there to collect training data. It says nothing about money saved.
+
+## Use it with your app
+
+You need a Mac with Apple silicon or Linux with an NVIDIA GPU. The test above ran on Linux. Training on a Mac was not tested with a whole run yet.
+
+1. Build frugl from its main branch. This needs [Rust](https://rustup.rs). Version 0.5.7 is too old because it does not give token probabilities.
+
+```
+git clone https://github.com/ambujone/frugl
+cargo build --release -p frugl-cli --manifest-path frugl/Cargo.toml
+```
+
+2. Download the base model (1.5 GB). promptjit can train Qwen3 models and was tested with this one.
+
+```
+mkdir -p ~/models/Qwen3-0.6B
+for f in config.json generation_config.json tokenizer_config.json tokenizer.json model.safetensors; do
+  curl -fL -o ~/models/Qwen3-0.6B/$f https://huggingface.co/Qwen/Qwen3-0.6B/resolve/main/$f
+done
+```
+
+3. Copy the example and fill in your own values. `frugl` is the path of the program that you built, here `frugl/target/release/frugl`. `match` is some text from your system prompt.
+
+```
+cp examples/train.json my-config.json
+```
+
+4. Set your key and start it.
 
 ```
 export BIG_MODEL_API_KEY=...
 python3 -m promptjit my-config.json
 ```
 
-3. Point your app at `http://127.0.0.1:8400/v1`.
+5. Point your app at `http://127.0.0.1:8400/v1` and open the dashboard at http://127.0.0.1:8400.
 
 Any API in OpenAI's chat format can be the big model, in the cloud or on your own server. It needs three settings:
 
 | setting | meaning |
 |---|---|
-| `base_url` | the address before `/chat/completions`, for example `https://api.openai.com/v1` or `https://api.fireworks.ai/inference/v1` |
+| `base_url` | the address before `/chat/completions`, for example `https://api.openai.com/v1` |
 | `model` | the model for calls that name none |
 | `key_env` | the environment variable with your key. With null the key that your app sends is passed on |
 
-Without a `groups` entry promptjit passes calls on, logs them and shows which prompts repeat.
+Check the terms of your big model before you train on its answers. Some do not allow it.
 
-## Train the small model
+On Linux set `"frugl_args": ["--backend", "cuda", "--context", "1024"]` and add `"args": ["--backend", "cuda"]` to `train`.
 
-Start from `examples/train.json`. It has a `train` part and no `model`. Download the files of [Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B) to a folder and set `base` to it. Only Qwen3 is supported as the base.
+If you have a small model already start from `examples/bank.json`. Its `model` is the folder of your model and nothing is trained. Without a `groups` entry promptjit passes calls on, logs them and shows which prompts repeat.
+
+## How it trains
 
 The training starts by itself when a group is hot, no model may try and the big model has answered `after` separate messages (2,000). You can also start it with 300 or more:
 
@@ -77,7 +129,7 @@ The Python file may define `check(messages, answer)` and `same(messages, small, 
 **Shadow phase.** The app still gets the big model's answers and the small model answers next to it.
 
 - The tokens' probabilities say how sure the small model is. 150 messages pick a threshold for that. Calls below it stay with the big model. A model that promptjit trained has its threshold from the held-out messages and skips this step.
-- New messages then test the threshold after 150, 300, 600 and 1,200 of them. The small model takes over when the upper bound of its error is under the limit. The 5% risk of a wrong takeover is split over the four tests.
+- New messages then test the threshold after 150, 300, 600 and 1,200 of them. The small model takes over when the upper bound of its error is under the limit. The 5% risk of a wrong takeover is split over the four tests. Each new model gets its own 5%.
 - Near-identical messages count once. They match after removing case, numbers, names and punctuation. Messages from the training or the held-out ones are no proof when they come again.
 
 **Live phase.** The small model answers the calls it is sure about. A random 10% of them also go to the big model to compare. All calls move back when one of these happens:
@@ -92,7 +144,7 @@ The limit holds on average over checked calls and not for each answer.
 
 ## Status
 
-`GET /status` returns JSON. Read it as often as you like.
+The dashboard is at http://127.0.0.1:8400. `GET /status` returns the same state as JSON. Read it as often as you like. `GET /history` adds the points of the charts.
 
 | field | meaning |
 |---|---|
@@ -105,16 +157,16 @@ Each group has:
 
 | field | meaning |
 |---|---|
-| `id`, `name`, `model` | the name from the config, or the start of the prompt, and the model folder or null |
+| `id`, `name`, `model` | the name from the config or the start of the prompt. The model folder or null |
 | `phase` | `cold` (few calls), `waiting` (hot but no model may try), `shadow` or `live` |
 | `limit` | the error limit, such as 0.05 |
 | `calls`, `local`, `big` | all calls, those the small model answered and the rest |
-| `unsure_share` | share of calls the small model was not sure about, or null |
+| `unsure_share` | share of calls the small model was not sure about. Null if there are none |
 | `checked_error` | null, or `calls` compared, `separate` messages among them, `wrong`, the error `rate` and its upper 95% `bound` |
 | `takeover_proof` | the same numbers at the moment it took over. Its bound is stricter than 95% |
 | `shadow_progress` | in the shadow phase: the `step` (`pick` or `confirm`), `separate` messages so far, how many it `need`s and all `calls` |
 | `wrong_means` | what counts as wrong for this group |
-| `training` | null without a `train` part, or the table below |
+| `training` | null without a `train` part. Else see the table below |
 | `moves` | each change of phase with `time`, `call` number, `phase` and `reason` |
 
 `training` has these fields. Those that do not apply yet are null:
@@ -150,7 +202,7 @@ python3 -m unittest                                 # the tests, about two minut
 - With half of the calls in Spanish it noticed within 100 calls in 81.6% of runs.
 - With nothing changed it moved back by mistake within 300 calls in 4.2% of runs and within 2,000 calls in 24.4%.
 
-The alarm levels were picked on these same messages with another model, so expect other numbers on your data.
+The alarm levels were picked on these same messages with another model. Expect other numbers on your data.
 
 ## Limits
 
@@ -158,7 +210,9 @@ The alarm levels were picked on these same messages with another model, so expec
 - An error that grows slowly is noticed late. A model that goes from 3% to 10% wrong while sure of itself needs about 170 calls (median) and often more.
 - The alarm levels were measured with a limit of 5%. The config takes 1% to 20%.
 - The small model always answers with temperature 0.
-- Each trained group runs its own `frugl serve`, so many groups need much memory.
+- An answer of the big model that was cut off by `max_tokens` is not used for training or checks.
+- During a training the calls go on. frugl then needs memory for training and for serving at the same time.
+- Each trained group runs its own `frugl serve`. Many groups need much memory.
 - If nearly all messages repeat those from the training the shadow phase takes long or does not end, because it waits for new ones.
 - When the right answers change promptjit still trains on the old ones too. Only an identical call gets its latest answer.
 - The log in `~/.promptjit/calls.db` holds your prompts and answers. Only your user can read the file. Your API key is never written there and never sent to the small model.
@@ -168,7 +222,7 @@ The alarm levels were picked on these same messages with another model, so expec
 
 frugl is a small language and compiler for training and running models, by the same author. promptjit uses it to train and run the small model. The trained model behind the recorded answers and the alarm levels come from a test made on 2026-12-15, before this repository.
 
-Other projects cover parts of the same idea:
+Sending sure calls to a small model is not new. Other projects cover parts of the same idea:
 
 - [Mikan](https://github.com/mikan-research/mikan) trains from API logs, sends unsure calls to the API and watches for drift. It is the closest one.
 - [taskdistill](https://github.com/B0yko/taskdistill) trains on your machine and keeps the sure calls local.
@@ -177,7 +231,9 @@ Other projects cover parts of the same idea:
 - GuardedCascade routes calls inside an error limit.
 - OpenPipe, Program-as-Weights (arXiv 2607.02512), llm-distiller and agentjit cover other parts.
 
-The recorded results come from [Banking77](https://github.com/PolyAI-LDN/task-specific-datasets) (CC BY 4.0), the Qwen3-30B answers published by [Mikan](https://huggingface.co/datasets/mikan-research/banking77-distill) (CC BY 4.0) and [CLINC150](https://github.com/clinc/oos-eval) (CC BY 3.0). The messages are left out and 120 were translated to Spanish.
+The replay on the dashboard comes from [Banking77](https://github.com/PolyAI-LDN/task-specific-datasets) (CC BY 4.0). The messages and answers are left out of `promptjit/demo.jsonl`.
+
+The older recorded results come from [Banking77](https://github.com/PolyAI-LDN/task-specific-datasets) (CC BY 4.0), the Qwen3-30B answers published by [Mikan](https://huggingface.co/datasets/mikan-research/banking77-distill) (CC BY 4.0) and [CLINC150](https://github.com/clinc/oos-eval) (CC BY 3.0). The messages are left out and 120 were translated to Spanish.
 
 ## License
 
