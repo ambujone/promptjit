@@ -1,0 +1,82 @@
+"""Talks to the big model's OpenAI-compatible API and passes its replies on unchanged."""
+import http.client
+import json
+import os
+from urllib.parse import urlsplit
+
+# Headers that belong to one connection, or that promptjit sets itself.
+NOT_PASSED = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding",
+              "upgrade", "host", "content-length", "accept-encoding", "expect"}
+
+
+def read_key(env, path):
+    """The key from the environment, or from a file that holds it alone or as NAME=key."""
+    if os.environ.get(env):
+        return os.environ[env].strip()
+    if not path:
+        return None
+    with open(os.path.expanduser(path)) as f:
+        lines = [line.strip() for line in f if line.strip() and not line.startswith("#")]
+    for line in lines:
+        name, equals, value = line.partition("=")
+        if equals and name.replace("export ", "").strip() == env:
+            return value.strip().strip("'\"")
+    if len(lines) == 1 and "=" not in lines[0]:
+        return lines[0]
+    raise ValueError(f"the key file has no line {env}=...")
+
+
+class Big:
+    def __init__(self, base_url, key, timeout):
+        self.url, self.timeout, self._key = urlsplit(base_url.rstrip("/")), timeout, key
+        if self.url.scheme not in ("http", "https") or not self.url.hostname:
+            raise ValueError("base_url must start with http:// or https://")
+
+    def open(self, method, path, body, headers):
+        """Returns the open reply. `path` follows the base URL. Without a key of its own it sends the app's."""
+        kind = http.client.HTTPSConnection if self.url.scheme == "https" else http.client.HTTPConnection
+        connection = kind(self.url.hostname, self.url.port, timeout=self.timeout)
+        sent = {k: v for k, v in headers.items() if k.lower() not in NOT_PASSED | ({"authorization"} if self._key else set())}
+        if self._key:
+            sent["Authorization"] = f"Bearer {self._key}"
+        try:
+            connection.request(method, self.url.path + path, body, sent)
+            reply = connection.getresponse()
+        except BaseException:
+            connection.close()
+            raise
+        reply.connection = connection  # closed by the caller
+        return reply
+
+    def ask(self, request, headers):
+        """One whole reply as (answer, model). The answer is None if there is no usable one."""
+        body = {k: v for k, v in request.items() if k not in ("stream", "stream_options")}
+        try:
+            reply = self.open("POST", "/chat/completions", json.dumps(body).encode(), headers)
+            try:
+                return answer_of(reply.read(), False) if reply.status == 200 else (None, None)
+            finally:
+                reply.connection.close()
+        except (OSError, http.client.HTTPException):
+            return None, None
+
+
+def answer_of(data, stream):
+    """(answer, model) of a reply body. The answer is None if it did not finish or is not plain text."""
+    try:
+        if not stream:
+            reply = json.loads(data)
+            choice = reply["choices"][0]
+            return choice["message"].get("content") if choice.get("finish_reason") else None, reply.get("model")
+        text, model, finished = [], None, False
+        for line in data.decode("utf-8", "replace").split("\n"):
+            if not line.startswith("data:") or line[5:].strip() == "[DONE]":
+                continue
+            chunk = json.loads(line[5:])
+            model = chunk.get("model") or model
+            for choice in chunk.get("choices") or []:
+                text.append((choice.get("delta") or {}).get("content") or "")
+                finished = finished or bool(choice.get("finish_reason"))
+        return "".join(text) if finished and any(text) else None, model
+    except (ValueError, KeyError, TypeError, IndexError, AttributeError):
+        return None, None
