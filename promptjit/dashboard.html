@@ -92,7 +92,7 @@ summary { cursor: pointer; color: var(--soft); font-size: 13px; }
         <span class="dashed" style="--key: var(--soft)">your budget</span>
       </div>
       <div class="chart" id="error-chart" tabindex="0" role="img" aria-label="Checked error and its upper limit against the budget, by call number. The table below has the numbers."></div>
-      <p class="soft">The small model takes over when the upper limit is under the budget. Then the count starts again, so the upper limit is high until enough answers are checked.
+      <p class="soft">The small model takes over when the upper limit is under the budget. That last test is stricter (98.75%). Then the count starts again, so the upper limit is high until enough answers are checked.
         <span id="over"></span>
         The calls move back when too many are unsure, when 5 of the last 20 checks are wrong or when the checked error is over the budget.</p>
     </section>
@@ -266,6 +266,8 @@ function show() {
   if (job && ["queued", "preparing", "training", "testing"].includes(job.state))
     $("phase-more").textContent = job.state === "training" && job.step ? `A new small model is training: step ${job.step} of ${job.steps}, about ${Math.ceil(job.seconds_left / 60)} minutes left.`
                                                          : `A new small model is in the making: ${job.state}.`;
+  else if (job && job.need && now.phase === "waiting")
+    $("phase-more").textContent = `${count(job.answers)} of the ${count(job.need)} messages for the next training are there.`;
   $("share-title").textContent = `Small model answers, last ${Math.min(WINDOW, now.call)} calls`;
   $("share").textContent = percent(now.share, 0);
   $("share-more").textContent = `${count(now.local)} of all ${count(now.call)} calls`;
