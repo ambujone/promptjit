@@ -57,13 +57,16 @@ class Page(Handler):
     """The dashboard and the recorded run, and nothing else."""
 
     def _handle(self, method):
-        if (method, self.path) == ("GET", "/"):
-            self.page()
-        elif (method, self.path) == ("GET", "/history"):
-            self.reply(200, self.history)
-        else:
-            self.close_connection = True
-            self.error(404, "this is a replay, it answers no calls")
+        try:
+            if (method, self.path) == ("GET", "/"):
+                self.page()
+            elif (method, self.path) == ("GET", "/history"):
+                self.reply(200, self.history)
+            else:
+                self.close_connection = True
+                self.error(404, "this is a replay, it answers no calls")
+        except (BrokenPipeError, ConnectionResetError):
+            self.close_connection = True  # the browser went away
 
 
 def serve(port):

@@ -190,7 +190,7 @@ Each group has:
 
 ```
 python3 -m promptjit.replay ~/.promptjit/calls.db   # your own logged calls
-python3 -m tests.measure                            # bad models on purpose and recorded answers of a real one
+python3 -m tests.measure                            # bad models on purpose and recorded answers of a real one, about ten minutes
 python3 -m unittest                                 # the tests, about two minutes
 ```
 
