@@ -90,7 +90,7 @@ class Group:
 
     def _start_shadow(self):
         self.samples = []      # [key, doubt, wrong] of the shadow calls in the current step
-        self.old = []          # keys of the messages that picked the threshold
+        self.old = []          # keys of the messages that picked the threshold or trained the model
         self.threshold = None  # picked first, then tested on new calls
         self.tests = 0         # tests done so far
         self.proof = None      # the numbers that let it take over
@@ -99,10 +99,17 @@ class Group:
         self.phase, self.epoch = phase, self.epoch + 1
         self.moves.append([self.calls, phase, reason])
 
-    def new_model(self, model):
-        """A new or retrained model may try, with its own risk budget. None takes the model away."""
+    def new_model(self, model, held_out=(), trained_on=()):
+        """A new or retrained model may try, with its own risk budget. None takes the model away.
+
+        held_out: [key, doubt, wrong] of logged calls that the model was not trained on. They pick the
+        threshold at once, so the shadow calls only have to test it. trained_on: keys of the messages in its
+        training. Neither these nor the held-out ones count as proof when they come again.
+        """
         self.model = model
         self._start_shadow()
+        if held_out and not self._start_tests(held_out, trained_on):
+            return
         if self.phase != "cold":
             self._move(*("shadow", "a new model may try") if model else ("waiting", "there is no model"))
 
@@ -123,26 +130,34 @@ class Group:
         self.samples = (self.samples + [[key, doubt, wrong]])[-KEEP:]
         need = PICK if self.threshold is None else CONFIRM[self.tests]
         if len(self.samples) >= need and self._sure(math.inf).separate >= need:
-            self._pick() if self.threshold is None else self._confirm()
+            if self.threshold is not None:
+                return self._confirm()
+            self._start_tests(self.samples)
 
     def _sure(self, threshold):
         return Tally([(k, w) for k, d, w in self.samples if d <= threshold], set(self.old))
 
-    def _pick(self):
-        """Pick the threshold on these calls only. The same calls must not prove it too.
+    def pick(self, samples):
+        """The threshold that fits these calls, or None. The same calls must not prove it too.
 
         The threshold with the luckiest calls looks better than it is, so a bound on the calls that
         picked it is too low. New calls have no such luck and one plain bound on them is right.
         It aims at half the limit because a model right at the limit could never prove itself.
         """
-        doubts = sorted(d for _, d, _ in self.samples)
+        doubts = sorted(d for _, d, _ in samples)
         fits = [d for d in doubts[math.ceil(MIN_SHARE * len(doubts)) - 1:]
-                if d < math.inf and self._sure(d).rate <= self.limit / 2]
-        if not fits:
-            return self._move("waiting", "refused: wrong too often even when it is sure")
-        self.threshold = fits[-1]
-        self.old = sorted({k for k, _, _ in self.samples})
+                if d < math.inf and Tally([(k, w) for k, e, w in samples if e <= d]).rate <= self.limit / 2]
+        return fits[-1] if fits else None
+
+    def _start_tests(self, samples, trained_on=()):
+        """Pick the threshold on these calls, if one fits, and test it on new ones from now on."""
+        self.threshold = self.pick(samples)
+        if self.threshold is None:
+            self._move("waiting", "refused: wrong too often even when it is sure")
+            return False
+        self.old = sorted({k for k, _, _ in samples}.union(trained_on))
         self.samples = []
+        return True
 
     def _confirm(self):
         """Test the threshold on new calls at fixed points. Each point gets an equal part of the risk."""

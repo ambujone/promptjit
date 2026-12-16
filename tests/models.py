@@ -7,7 +7,7 @@ import math
 import os
 import random
 
-from promptjit.engine import Group
+from promptjit.engine import PICK, Group
 from promptjit.replay import play
 
 LABELS = list(range(20))
@@ -51,16 +51,22 @@ def traffic(model, rng, repeats=0.2):
         yield row
 
 
-def ready(limit=0.05):
-    group = Group(limit, hot_after=0)
-    group.new_model("made up")
+def ready(rows=None):
+    """A group with a model. With `rows` the next 150 separate messages are its held-out calls."""
+    group, held_out = Group(0.05, hot_after=0), []
+    while rows and len({key for key, _, _ in held_out}) < PICK:
+        held_out.append(next(rows))
+    group.new_model("made up", held_out)
     return group
 
 
-def takes_over(model, seed):
+def takes_over(model, seed, held_out=False):
     """The group after its shadow phase."""
-    rng, group = random.Random(seed), ready()
-    play(group, traffic(model, rng), rng, stop=("live", "waiting"))
+    rng = random.Random(seed)
+    rows = traffic(model, rng)
+    group = ready(rows if held_out else None)
+    if group.phase == "cold":
+        play(group, rows, rng, stop=("live", "waiting"))
     return group
 
 
@@ -106,13 +112,14 @@ def recorded():
     return {"home": pick(home), "new": pick(("new",)), "spanish": pick(("spanish",)), "relabelled": pick(home, "wrong_relabelled")}
 
 
-def recorded_start(home, seed):
-    """Shadow calls drawn without putting back. Returns the group, the number of calls used and the unused rows."""
+def recorded_start(home, seed, held_out=False):
+    """Calls drawn without putting back. Returns the group, the number of shadow calls used and the unused rows."""
     rng = random.Random(seed)
-    rows = rng.sample(home, len(home))
-    group = ready()
-    used, _ = play(group, rows, rng, stop=("live", "waiting"))
-    return group, used, rows[used:]
+    rows = iter(rng.sample(home, len(home)))
+    group, used = ready(rows if held_out else None), 0
+    if group.phase == "cold":
+        used, _ = play(group, rows, rng, stop=("live", "waiting"))
+    return group, used, list(rows)
 
 
 def recorded_change(group, rest, changed, mix, seed, before=300, limit=2000):

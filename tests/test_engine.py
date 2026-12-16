@@ -67,6 +67,26 @@ class Shadow(unittest.TestCase):
             group.shadow(group.epoch, f"b{i}", 0.1, False)
         self.assertEqual((group.phase, group.proof["separate"]), ("live", 150))
 
+    def test_held_out_calls_pick_the_threshold_and_are_no_proof(self):
+        held_out = [(f"a{i}", 0.1 if i < 140 else 0.9, i >= 140) for i in range(150)]
+        group = serving()
+        group.new_model("trained", held_out, ["t1", "t2"])
+        self.assertEqual((group.phase, group.threshold, group.report()["shadow_progress"]["step"]), ("shadow", 0.1, "confirm"))
+        for i in range(149):
+            group.shadow(group.epoch, f"b{i}", 0.1, False)
+        for key in [key for key, _, _ in held_out] + ["t1", "t2"]:
+            group.shadow(group.epoch, key, 0.1, False)
+        self.assertEqual(group.phase, "shadow")
+        group.shadow(group.epoch, "b149", 0.1, False)
+        self.assertEqual((group.phase, group.proof["separate"]), ("live", 150))
+
+    def test_a_model_that_fails_on_held_out_calls_is_refused(self):
+        group = shadowing()
+        self.assertIsNone(group.pick([(f"a{i}", 0.1, i % 10 == 0) for i in range(150)]))
+        group.new_model("trained", [(f"a{i}", 0.1, i % 10 == 0) for i in range(150)])
+        self.assertEqual(group.phase, "waiting")
+        self.assertIn("refused", group.moves[-1][2])
+
     def test_copies_do_not_bring_the_test_closer(self):
         group = shadowing()
         for _ in range(5000):

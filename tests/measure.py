@@ -8,6 +8,10 @@ from promptjit.engine import Tally
 from . import models as m
 
 
+# A model folder from the user has no held-out calls. A model that promptjit trained has them.
+WAYS = ("150 shadow calls pick the threshold", False), ("held-out calls pick it", True)
+
+
 def percent(part, whole):
     return f"{part} of {whole} ({100 * part / max(1, whole):.1f}%)"
 
@@ -17,9 +21,10 @@ def middle(values):
 
 
 def takeover(name, model, seeds):
-    groups = [m.takes_over(model, s) for s in range(seeds)]
-    live = [g for g in groups if g.phase == "live"]
-    print(f"  {name}: takes over in {percent(len(live), seeds)}, after {middle([g.calls for g in live])} calls (median)")
+    for title, held_out in WAYS:
+        groups = [m.takes_over(model, s, held_out) for s in range(seeds)]
+        live = [g for g in groups if g.phase == "live"]
+        print(f"  {name}, {title}: takes over in {percent(len(live), seeds)}, after {middle([g.calls for g in live])} calls (median)")
 
 
 def noticed(name, results):
@@ -52,11 +57,18 @@ def made_up(seeds):
         mistakes(calls, [m.unchanged(m.good, s, calls) for s in range(seeds)])
 
 
-def recorded(splits, orders=4):
+def recorded(splits):
     data = m.recorded()
-    starts = [m.recorded_start(data["home"], s) for s in range(splits)]
+    for title, held_out in WAYS:
+        recorded_way(title, data, splits, held_out)
+    changes("the first test's way to start, threshold and proof on the same 300 calls",
+            [x for x in (first_way(data["home"], s) for s in range(splits)) if x], data)
+
+
+def recorded_way(title, data, splits, held_out):
+    starts = [m.recorded_start(data["home"], s, held_out) for s in range(splits)]
     live = [(s, *start) for s, start in enumerate(starts) if start[0].phase == "live"]
-    print(f"Recorded answers of the frugl-trained model, {splits} random orders")
+    print(f"Recorded answers of the frugl-trained model, {title}, {splits} random orders")
     print(f"  takes over in {percent(len(live), splits)}, after {middle([used for _, _, used, _ in live])} shadow calls (median)")
     print(f"  takeovers by shadow calls used: {dict(sorted(Counter(used for _, _, used, _ in live).items()))}")
     shares, errors = [], []
@@ -66,9 +78,7 @@ def recorded(splits, orders=4):
         errors.append(sum(kept) / len(kept))
     print(f"  on the unused calls: {middle(shares):.1%} stay local (median), {middle(errors):.1%} of those differ (median), "
           f"over 5% in {percent(sum(e > 0.05 for e in errors), len(live))}")
-    changes("the rules of promptjit", [(s, g, rest) for s, g, _, rest in live], data, orders)
-    changes("the first test's way to start, threshold and proof on the same 300 calls",
-            [x for x in (first_way(data["home"], s) for s in range(splits)) if x], data, orders)
+    changes("the rules of promptjit", [(s, g, rest) for s, g, _, rest in live], data)
 
 
 def first_way(home, seed):
@@ -84,7 +94,7 @@ def first_way(home, seed):
     return seed, group, rest
 
 
-def changes(title, groups, data, orders):
+def changes(title, groups, data, orders=4):
     print(f"  Changes, {title}")
     shares = [sum(d <= g.threshold for _, d, _ in rest) / len(rest) for _, g, rest in groups]
     print(f"    stay local: {middle(shares):.1%} (median of {len(groups)} starts)")
