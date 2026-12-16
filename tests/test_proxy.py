@@ -4,6 +4,7 @@ import http.server
 import json
 import os
 import signal
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -11,6 +12,9 @@ import threading
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+
+from promptjit.guard import Guard
+from promptjit.proxy import Proxy, Settings
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KEY = "secret-key-123"
@@ -323,6 +327,35 @@ class Compiling(ProxyTest):
         for name in names + [os.path.join(self.model, "seen.txt")]:
             with open(name, "rb") as f:
                 self.assertNotIn(KEY.encode(), f.read(), name)
+
+
+class FullDisk(unittest.TestCase):
+    def test_the_app_gets_the_big_answer_when_the_log_fails(self):
+        class Store:
+            groups = dict
+            def call(self, *args):
+                raise sqlite3.OperationalError("disk is full")
+
+        class Small:
+            model = "m"
+            version = staticmethod(lambda: "1")
+            ask = staticmethod(lambda request: ("a", 0.0, None))
+
+        class App:
+            answered = 0
+
+            @classmethod
+            def forward(cls, *args):
+                cls.answered += 1
+                return 200, None, None
+
+        proxy = Proxy(None, Store(), [], Settings("all", "", 0.05, Guard({"allowed": ["a"]}), Small(), None), hot_after=0)
+        body = json.dumps(dict(messages=[dict(role="system", content=SYSTEM), dict(role="user", content="a")])).encode()
+        for phase in ("shadow", "live"):
+            with self.assertRaises(sqlite3.Error):  # raised after the app got its answer
+                proxy.chat(body, {}, App)
+            next(iter(proxy.entries.values())).group.go_live(0.5, 0.1)
+        self.assertEqual(App.answered, 2)
 
 
 def alive(pid):

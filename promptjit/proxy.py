@@ -5,6 +5,7 @@ import json
 import math
 import random
 import socket
+import sqlite3
 import threading
 import time
 import traceback
@@ -37,8 +38,9 @@ class Settings:
     def __init__(self, name, match, limit, guard, local, check):
         self.name, self.match, self.limit, self.guard, self.local = name, match, limit, guard, local
         self.check = check  # the check as written in the config
+        self.model_id = self._model_id()
 
-    def model_id(self):
+    def _model_id(self):
         """Names the model together with all that its proof depends on. A new id has to prove itself again."""
         if self.local is None:
             return None
@@ -57,8 +59,8 @@ class Entry:
         self.group = Group.load(state["group"]) if state else Group(settings.limit, hot_after)
         self.shapes = state["shapes"] if state else []
         self.group.hot_after, self.group.limit = hot_after, settings.limit
-        if self.group.model != settings.model_id():
-            self.group.new_model(settings.model_id())
+        if self.group.model != settings.model_id:
+            self.group.new_model(settings.model_id)
 
     def state(self):
         for move in self.group.moves:
@@ -90,7 +92,7 @@ class Proxy:
             self.store.close()
 
     def chat(self, body, headers, app):
-        """Answers one chat call. `app` has reply(), stream() and forward()."""
+        """Answers one chat call. `app` has answer() and forward()."""
         try:
             request = json.loads(body)
         except ValueError:
@@ -126,20 +128,20 @@ class Proxy:
                 with self.lock:
                     where = group.live(epoch, doubt, self.rng)
                     if where != "big":
-                        call = self.store.call(name, key, "local", local.model, 200, body.decode(), small)
+                        call = self.store.call(name, key, "local", local.model, 200, body.decode("utf-8", "replace"), small)
                     self.store.save(name, entry.state())
                 if where == "check":
                     _run(self.checks, self._check, name, entry, epoch, key, call, request, headers, small, doubt)
                 if where != "big":
                     return app.answer(request, call, small, usage)
                 note = "unsure or failed the check"
-            except LocalError as e:
+            except (LocalError, sqlite3.Error) as e:
                 note = str(e)
 
         status, answer, model = app.forward("POST", "/chat/completions", body)
         wrong = None not in (small, answer) and not guard.same(request["messages"], small, answer)
         with self.lock:
-            call = self.store.call(name, key, "big", model, status, body.decode(), answer, note)
+            call = self.store.call(name, key, "big", model, status, body.decode("utf-8", "replace"), answer, note)
             if answer is not None:
                 if shape(answer) not in entry.shapes and len(entry.shapes) < MAX_SHAPES:
                     entry.shapes.append(shape(answer))
