@@ -1,5 +1,7 @@
 # promptjit
 
+**An add-on for [frugl](https://github.com/ambujone/frugl).** [See it work in your browser](https://ambujone.github.io/promptjit/) with nothing to install.
+
 promptjit is a local proxy that moves your repeated AI calls from a big model to a small model trained on your own data while the checked error stays under a limit that you set. When the small model gets unsure or wrong too often the calls move back to the big model by themselves.
 
 In a test on 1,000 new messages a model with 0.6B parameters answered 859 in place of a model with 35B. 27 of its answers (3.1%) differed from the big model's. When a new topic came up all calls were back at the big model within 100 calls. [The test](#test-on-messages-that-nobody-had-used-before)
@@ -213,6 +215,7 @@ Each group has:
 python3 -m promptjit.replay ~/.promptjit/calls.db   # your own logged calls
 python3 -m tests.measure                            # bad models on purpose and recorded answers of a real one, about ten minutes
 python3 -m unittest                                 # the tests, about two minutes
+python3 -m tests.make_site                          # the recorded results of the web page in docs/, after a change of the rules
 ```
 
 `tests/data/bank_recorded.jsonl` holds the results of a Qwen3-0.6B that was trained with frugl to sort bank messages. In 200 random orders of them:
