@@ -46,7 +46,7 @@ def build(config, folder):
     if os.sep in frugl:
         frugl = path(frugl)
     if not shutil.which(frugl) and (config.get("train") or any(g.get("model") for g in config.get("groups", []))):
-        raise ValueError(f"there is no program {frugl}. Set \"frugl\" in the config to the path of the frugl that you built")
+        raise ValueError(f"there is no program {frugl}. Set \"frugl\" in the config to the full path of frugl")
     store = Store(state_dir)
     stop_leftovers(state_dir)
     metal = ["--backend", "metal"] if sys.platform == "darwin" else []
