@@ -12,9 +12,11 @@ promptjit uses the Python standard library and [frugl](https://github.com/ambujo
 
 ## See it in a minute
 
-You need Python 3.9 or newer. No GPU, no API key and no model. In this folder run:
+You need Python 3.9 or newer. No GPU, no API key and no model.
 
 ```
+git clone https://github.com/ambujone/promptjit
+cd promptjit
 python3 -m promptjit.demo
 ```
 
