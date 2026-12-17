@@ -78,11 +78,10 @@ The 500 orders draw from the same 1,300 messages. They are bank messages from 20
 
 You need a Mac with Apple silicon or Linux with an NVIDIA GPU. The test above ran on Linux. Training on a Mac was not tested with a whole run yet.
 
-1. Build frugl from its main branch. This needs [Rust](https://rustup.rs). Version 0.5.7 is too old because it does not give token probabilities.
+1. Install frugl 0.5.8 or newer. Older versions do not give token probabilities. Without [Homebrew](https://brew.sh) you can [download it](https://ambujone.github.io/frugl/#install). It needs a C compiler. On a Mac run `xcode-select --install` if you have none.
 
 ```
-git clone https://github.com/ambujone/frugl
-cargo build --release -p frugl-cli --manifest-path frugl/Cargo.toml
+brew install ambujone/tap/frugl
 ```
 
 2. Download the base model (1.5 GB). promptjit can train Qwen3 models and was tested with this one.
@@ -94,7 +93,7 @@ for f in config.json generation_config.json tokenizer_config.json tokenizer.json
 done
 ```
 
-3. Copy the example and fill in your own values. `frugl` is the path of the program that you built, here `frugl/target/release/frugl`. `match` is some text from your system prompt.
+3. Copy the example and fill in your own values. `frugl` is the program from step 1. Give its full path if you downloaded it. `match` is some text from your system prompt.
 
 ```
 cp examples/train.json my-config.json

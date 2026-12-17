@@ -315,19 +315,18 @@
 <section id="use" aria-labelledby="use-title">
 <h2 id="use-title">Use it with your app</h2>
 <p class="sub">This part is for a developer. You need a Mac with Apple silicon or Linux with an NVIDIA GPU, Python 3.9 or newer
-  and <a href="https://rustup.rs">Rust</a>.</p>
+  and <a href="https://brew.sh">Homebrew</a>. Without Homebrew you can <a href="https://ambujone.github.io/frugl/#install">download frugl</a>.</p>
 <div class="use">
 <ol class="do">
-  <li>Get promptjit and build frugl.
-<pre tabindex="0" role="region" aria-label="Commands to get promptjit and build frugl"><code>git clone https://github.com/ambujone/promptjit
-git clone https://github.com/ambujone/frugl
-cargo build --release -p frugl-cli --manifest-path frugl/Cargo.toml</code></pre></li>
+  <li>Get promptjit and frugl.
+<pre tabindex="0" role="region" aria-label="Commands to get promptjit and frugl"><code>git clone https://github.com/ambujone/promptjit
+brew install ambujone/tap/frugl</code></pre></li>
   <li>Download the tiny AI (1.5 GB).
 <pre tabindex="0" role="region" aria-label="Commands to download the tiny AI"><code>mkdir -p ~/models/Qwen3-0.6B
 for f in config.json generation_config.json tokenizer_config.json tokenizer.json model.safetensors; do
   curl -fL -o ~/models/Qwen3-0.6B/$f https://huggingface.co/Qwen/Qwen3-0.6B/resolve/main/$f
 done</code></pre></li>
-  <li>Copy the example. Fill in your big AI, the path of the frugl that you built and some text from your system prompt.
+  <li>Copy the example. Fill in your big AI and some text from your system prompt.
     On Linux also set the two values for CUDA that the guide names.
 <pre tabindex="0" role="region" aria-label="Commands to copy the example"><code>cd promptjit
 cp examples/train.json my-config.json</code></pre></li>
