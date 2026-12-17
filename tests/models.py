@@ -51,9 +51,9 @@ def traffic(model, rng, repeats=0.2):
         yield row
 
 
-def ready(rows=None):
+def ready(rows=None, limit=0.05):
     """A group with a model. With `rows` the next 150 separate messages are its held-out calls."""
-    group, held_out = Group(0.05, hot_after=0), []
+    group, held_out = Group(limit, hot_after=0), []
     while rows and len({key for key, _, _ in held_out}) < PICK:
         held_out.append(next(rows))
     group.new_model("made up", held_out)
@@ -112,11 +112,11 @@ def recorded():
     return {"home": pick(home), "new": pick(("new",)), "spanish": pick(("spanish",)), "relabelled": pick(home, "wrong_relabelled")}
 
 
-def recorded_start(home, seed, held_out=False):
+def recorded_start(home, seed, held_out=False, limit=0.05):
     """Calls drawn without putting back. Returns the group, the number of shadow calls used and the unused rows."""
     rng = random.Random(seed)
     rows = iter(rng.sample(home, len(home)))
-    group, used = ready(rows if held_out else None), 0
+    group, used = ready(rows if held_out else None, limit), 0
     if group.phase == "cold":
         used, _ = play(group, rows, rng, stop=("live", "waiting"))
     return group, used, list(rows)

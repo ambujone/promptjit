@@ -25,8 +25,11 @@ class Recorded:
         return 0.0 if self.checked else 1.0
 
 
-def play(path=FILE):
-    """Returns the history of the run, in the form that Proxy.history() gives."""
+def play(path=FILE, watch=lambda phase, call, group: None):
+    """Returns the history of the run, in the form that Proxy.history() gives.
+
+    watch is called after each call with the phase that decided it, the recorded call and the group.
+    """
     with open(path) as f:
         run = json.loads(next(f))
         calls = [{}] * run["calls_before"] + [json.loads(line) for line in f]
@@ -42,6 +45,7 @@ def play(path=FILE):
             rng.checked = key is not None
             if group.live(epoch, doubt, rng) == "check":
                 group.check(epoch, key, wrong)
+        watch(phase, call, group)
         if number in models:  # its held-out calls gave this threshold
             group.new_model("recorded", [["held out", models[number], False]])
         if group.mark() != marked:
