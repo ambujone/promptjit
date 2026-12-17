@@ -2,6 +2,8 @@
 
 promptjit is a local proxy that moves your repeated AI calls from a big model to a small model trained on your own data while the checked error stays under a limit that you set. When the small model gets unsure or wrong too often the calls move back to the big model by themselves.
 
+In a test on 1,000 new messages a model with 0.6B parameters answered 859 in place of a model with 35B. 27 of its answers (3.1%) differed from the big model's. When a new topic came up all calls were back at the big model within 100 calls. [The test](#test-on-messages-that-nobody-had-used-before)
+
 ![The dashboard with a replay of the test below](docs/dashboard.png)
 
 It works like a JIT in Java or JavaScript. The big model is the interpreter and the small model is the compiled code. Most apps with an AI feature send the same few prompts thousands of times and those are the hot code.
