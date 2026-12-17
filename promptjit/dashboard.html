@@ -4,106 +4,153 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>promptjit</title>
-<link rel="icon" href="data:,">
+<meta name="theme-color" content="#0f0f11">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='4' width='20' height='24' rx='4' fill='%233f8fe8'/%3E%3Crect x='24' y='20' width='7' height='8' rx='2' fill='%23f47230'/%3E%3C/svg%3E">
 <style>
+/* The colors are those of the frugl pages. Blue is the big model and orange is the small one, here and on the web page. */
 :root {
-  color-scheme: light;
-  --page: #f9f9f9; --card: #ffffff; --ink: #191919; --soft: #666666; --grid: #e7e7e7; --axis: #c2c2c2; --edge: rgba(11,11,11,.10);
-  --share: #257de0; --error: #f47230; --bound: #6a4ce2; --live: rgba(37,125,224,.09); --note: #fff3d6; --note-edge: #f2a600;
+  color-scheme: light dark;
+  --fg: #191919; --muted: #666666; --bg: #ffffff; --panel: #f5f5f5; --line: #e7e7e7; --axis: #c2c2c2; --card: #ffffff; --link: #1b64be;
+  --big: #3f8fe8; --small: #f47230; --error: #6a4ce2; --live: rgb(244 114 48 / 10%); --band: rgb(106 76 226 / 14%);
+  --shadow: 0 1px 2px rgb(0 0 0 / 5%), 0 12px 40px rgb(0 0 0 / 7%);
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    color-scheme: dark;
-    --page: #0b0b0b; --card: #191919; --ink: #efefef; --soft: #9c9c9c; --grid: #303030; --axis: #474747; --edge: rgba(255,255,255,.10);
-    --share: #338ced; --error: #e76624; --bound: #9887ef; --live: rgba(51,140,237,.14); --note: #2e2611; --note-edge: #d28e05;
+    --fg: #efefef; --muted: #a3a3a8; --bg: #141416; --panel: #26262a; --line: #303035; --axis: #55555c; --card: #1b1b1f; --link: #6aabf1;
+    --big: #338ced; --small: #e76624; --error: #9887ef; --live: rgb(231 102 36 / 14%); --band: rgb(152 135 239 / 18%);
+    --shadow: none;
   }
 }
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
-main { max-width: 1000px; margin: 0 auto; padding: 20px 16px 48px; }
-header { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; margin-bottom: 14px; }
-h1 { font-size: 20px; margin: 0; }
-h2 { font-size: 16px; margin: 0; }
+*, ::before, ::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+.wrap { max-width: 1112px; margin: 0 auto; padding: 0 16px; }
+a { color: var(--link); text-underline-offset: 2px; }
+h2 { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; margin: 0; }
 p { margin: 0; }
-.soft { color: var(--soft); font-size: 13px; }
-.card { background: var(--card); border: 1px solid var(--edge); border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; }
-#replay { background: var(--note); border-color: var(--note-edge); }
-#controls { display: flex; gap: 12px; align-items: center; margin-top: 10px; }
-#controls input { flex: 1; min-width: 0; accent-color: var(--share); }
-button, select { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--axis); border-radius: 6px; padding: 4px 12px; }
-button { min-width: 76px; }
-#tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 14px; }
-#tiles .card { margin: 0; }
-.value { font-size: 28px; font-weight: 600; line-height: 1.25; margin: 2px 0; }
-.value.words { font-size: 20px; line-height: 1.4; padding: 3px 0 4px; }
-@media (max-width: 680px) { #tiles { grid-template-columns: 1fr; gap: 10px; } }
-.legend { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-top: 4px; }
-.legend span::before { content: ""; display: inline-block; width: 14px; height: 0; border-top: 2px solid var(--key); vertical-align: middle; margin-right: 6px; }
+:focus-visible { outline: 3px solid var(--big); outline-offset: 2px; }
+.soft { color: var(--muted); font-size: 14px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); padding: 22px 24px; margin: 24px 0 0; }
+
+/* The top is dark in both themes, as on the frugl pages. */
+.hero { --fg: #ffffff; --muted: #b4b4ba; --link: #8fc1f7; --card: #1b1b1f; --line: #303035; --axis: #55555c; --big: #3f8fe8; --small: #f47230;
+  background: #0f0f11; color: var(--fg); color-scheme: dark; padding: 0 0 32px; }
+header { display: flex; flex-wrap: wrap; gap: 0 14px; align-items: center; padding: 12px 0; min-height: 68px; }
+h1 { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; margin: 0; }
+h1 a { color: var(--fg); text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; }
+.family { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; color: var(--muted); font-size: 15px; text-decoration: none; }
+.family b { color: var(--fg); font-weight: 800; }
+.family svg { width: 24px; height: 24px; }
+.family:hover b, h1 a:hover { text-decoration: underline; }
+#name { margin-left: auto; }
+button, select { font: inherit; font-weight: 600; color: var(--fg); background: var(--card); border: 1px solid var(--axis); border-radius: 10px; min-height: 44px; padding: 8px 18px; max-width: 100%; cursor: pointer; }
+button:hover, select:hover { border-color: var(--fg); }
+select { margin-left: auto; }
+#replay { border-left: 4px solid var(--small); padding: 2px 0 2px 16px; margin: 4px 0 20px; font-size: 15px; }
+#replay p { color: #dcdce0; max-width: 100ch; }
+#controls { display: flex; gap: 14px; align-items: center; margin-top: 10px; }
+#controls input { flex: 1; min-width: 0; min-height: 44px; accent-color: var(--small); }
+button { min-width: 88px; }
+#trouble { margin: 8px 0 0; font-size: 18px; }
+
+/* The three answers */
+#answers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 0; }
+#answers > div { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px 22px; }
+#answers dt { font-weight: 600; font-size: 16px; }
+#answers dd { margin: 0; }
+.value { font-size: clamp(30px, 3.6vw, 42px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; margin: 10px 0 !important; }
+.value.small { color: var(--small); }
+.value.big { color: #8fc1f7; }
+#answers .soft { font-size: 15px; line-height: 1.4; }
+.meter { height: 10px; border-radius: 5px; background: #303035; margin: 0 0 12px; position: relative; overflow: hidden; }
+.meter i { position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: var(--small); }
+#error-bar i { background: #9887ef; }
+#error-bar u { position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; background: #ffffff; }
+#share-bar { background: var(--big); }
+
+.legend { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-top: 6px; }
+.legend span::before { content: ""; display: inline-block; width: 16px; height: 0; border-top: 2px solid var(--key); vertical-align: middle; margin-right: 6px; }
+.legend .band::before { height: 12px; border-top-width: 1px; background: var(--band); }
 .legend .dashed::before { border-top-style: dashed; }
-.chart { position: relative; margin-top: 8px; outline-offset: 2px; }
+.chart { position: relative; margin: 12px 0; }
 svg { display: block; width: 100%; }
-svg text { fill: var(--soft); font-size: 12px; font-variant-numeric: tabular-nums; }
-.tip { position: absolute; top: 18px; pointer-events: none; background: var(--card); border: 1px solid var(--axis); border-radius: 6px; padding: 6px 9px; font-size: 13px; white-space: nowrap; }
+svg text { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.tip { position: absolute; top: 18px; pointer-events: none; background: var(--card); border: 1px solid var(--axis); border-radius: 10px; padding: 8px 12px; font-size: 14px; white-space: nowrap; }
 .tip b { font-variant-numeric: tabular-nums; }
-table { border-collapse: collapse; width: 100%; margin-top: 8px; }
-th { text-align: left; font-weight: 400; color: var(--soft); font-size: 13px; }
-th, td { padding: 6px 12px 6px 0; border-bottom: 1px solid var(--grid); vertical-align: top; }
+table { border-collapse: collapse; width: 100%; margin-top: 10px; }
+th { text-align: left; font-weight: 400; color: var(--muted); font-size: 14px; }
+th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
 tr:last-child td { border-bottom: 0; }
 .number { font-variant-numeric: tabular-nums; white-space: nowrap; }
-details { margin-top: 8px; }
-summary { cursor: pointer; color: var(--soft); font-size: 13px; }
+summary { cursor: pointer; font-weight: 600; min-height: 44px; padding: 10px 0; }
 .scroll { max-height: 300px; overflow: auto; }
+footer { color: var(--muted); font-size: 15px; padding: 28px 0 40px; }
+footer a { color: inherit; }
 [hidden] { display: none !important; }
+@media (max-width: 760px) {
+  .hero { padding-bottom: 20px; }
+  #answers { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  #answers > div { padding: 14px 16px; }
+  .value { margin: 4px 0 8px !important; }
+  .card { padding: 18px 14px; margin-top: 16px; border-radius: 14px; }
+  #name { margin: 0; width: 100%; }
+  select { margin: 4px 0; width: 100%; }
+}
+@media (max-width: 480px) { #moves td:last-child, .when { display: none; } }
 </style>
 </head>
 <body>
-<main>
+<div class="hero"><div class="wrap">
   <header>
-    <h1>promptjit</h1>
+    <h1><a href="https://ambujone.github.io/promptjit/">promptjit</a></h1>
+    <a class="family" href="https://ambujone.github.io/frugl/">an add-on for
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2.5" y="9" width="7.5" height="14" rx="1.6" fill="#3f8fe8"/><rect x="11" y="9" width="9" height="14" rx="1.6" fill="#f47230"/><rect x="21" y="9" width="4.5" height="14" rx="1.6" fill="#00b894"/><rect x="27.3" y="5" width="2.2" height="22" rx="1.1" fill="#ffffff"/></svg><b>frugl</b></a>
     <span class="soft" id="name"></span>
     <select id="groups" aria-label="Prompt" hidden></select>
   </header>
-  <p class="card" id="trouble" hidden></p>
-  <section class="card" id="replay" aria-label="Replay" hidden>
-    <h2>Replay, not live</h2>
-    <p id="about"></p>
+  <p id="trouble" role="status" hidden></p>
+  <section id="replay" aria-label="Replay" hidden>
+    <p><b>Replay, not live.</b> <span id="about"></span></p>
     <div id="controls">
       <button id="play" type="button">Pause</button>
       <input id="slider" type="range" aria-label="Call number">
       <span class="number" id="at"></span>
     </div>
   </section>
+  <dl id="answers" hidden>
+    <div><dt>Who answers now?</dt><dd class="value" id="phase"></dd><dd class="soft" id="phase-more"></dd></div>
+    <div><dt>How much does the small one do?</dt><dd class="value" id="share"></dd><dd><div class="meter" id="share-bar"><i></i></div></dd><dd class="soft" id="share-more"></dd></div>
+    <div><dt>Is the error under my limit?</dt><dd class="value" id="error"></dd><dd><div class="meter" id="error-bar"><i></i><u></u></div></dd><dd class="soft" id="error-more"></dd></div>
+  </dl>
+</div></div>
+<main class="wrap">
   <div id="content" hidden>
-    <div id="tiles">
-      <div class="card"><div class="soft">Who answers now</div><div class="value words" id="phase"></div><div class="soft" id="phase-more"></div></div>
-      <div class="card"><div class="soft" id="share-title"></div><div class="value" id="share"></div><div class="soft" id="share-more"></div></div>
-      <div class="card"><div class="soft">Checked error</div><div class="value" id="error"></div><div class="soft" id="error-more"></div></div>
-    </div>
     <section class="card">
-      <h2>Share of calls that the small model answers</h2>
+      <h2>How much the small model does</h2>
       <p class="soft" id="share-note"></p>
       <div class="chart" id="share-chart" tabindex="0" role="img" aria-label="Share of calls that the small model answers, by call number. The table below has the numbers."></div>
     </section>
     <section class="card">
-      <h2>Checked error against your budget</h2>
+      <h2>The error against your limit</h2>
       <div class="legend soft">
         <span style="--key: var(--error)" id="wrong"></span>
-        <span style="--key: var(--bound)">upper limit of that error (95%)</span>
-        <span class="dashed" style="--key: var(--soft)">your budget</span>
+        <span class="band" style="--key: var(--error)">how high the error could really be (95% sure)</span>
+        <span class="dashed" style="--key: var(--fg)">your limit</span>
       </div>
-      <div class="chart" id="error-chart" tabindex="0" role="img" aria-label="Checked error and its upper limit against the budget, by call number. The table below has the numbers."></div>
-      <p class="soft">The small model takes over when the upper limit is under the budget. That last test is stricter (98.75%). Then the count starts again, so the upper limit is high until enough answers are checked.
+      <div class="chart" id="error-chart" tabindex="0" role="img" aria-label="Checked error and how high it could be against your limit, by call number. The table below has the numbers."></div>
+      <p class="soft">The small model takes over when the whole band is under your limit. That last test is stricter (98.75%). Then the count starts again, so the band is wide until enough answers are checked.
         <span id="over"></span>
-        The calls move back when too many are unsure, when 5 of the last 20 checks are wrong or when the checked error is over the budget.</p>
+        The calls move back when too many are unsure, when 5 of the last 20 checks are wrong or when the checked error is over the limit.</p>
     </section>
     <section class="card">
       <h2>When the calls moved</h2>
-      <table><thead><tr><th></th><th>Call</th><th>What happened</th><th>Time</th></tr></thead><tbody id="moves"></tbody></table>
+      <table><thead><tr><th></th><th>Call</th><th>What happened</th><th class="when">Time</th></tr></thead><tbody id="moves"></tbody></table>
       <details><summary>All numbers as a table</summary>
-        <div class="scroll"><table><thead><tr><th>Call</th><th>Small model answers</th><th>Compared</th><th>Differ</th><th>Error</th><th>Upper limit</th></tr></thead><tbody id="numbers"></tbody></table></div>
+        <div class="scroll" tabindex="0" role="region" aria-label="All numbers"><table><thead><tr><th>Call</th><th>Small model answers</th><th>Compared</th><th>Differ</th><th>Error</th><th>Could be up to</th></tr></thead><tbody id="numbers"></tbody></table></div>
       </details>
     </section>
   </div>
+  <footer>promptjit is an add-on for <a href="https://ambujone.github.io/frugl/">frugl</a>, which trains and runs the small model. <a href="https://github.com/ambujone/promptjit">promptjit on GitHub</a></footer>
 </main>
 <script>
 "use strict";
@@ -169,13 +216,13 @@ function draw(id, group, seen, range, top, series, ticks) {
   box.querySelectorAll("svg, .tip").forEach(e => e.remove());
   const svg = make("svg", {viewBox: `0 0 ${width} ${height}`, height}, box);
 
-  seen.moves.forEach((m, i) => {
+  if (id === "share-chart") seen.moves.forEach((m, i) => {
     if (m.phase !== "live") return;
     const end = seen.moves[i + 1] ? seen.moves[i + 1].call : seen.now.call, from = x(m.call);
     make("rect", {x: from, y: up, width: Math.max(0, x(end) - from), height: low - up, fill: "var(--live)"}, svg);
   });
   for (const t of ticks) {
-    make("line", {x1: left, x2: right, y1: y(t), y2: y(t), stroke: t ? "var(--grid)" : "var(--axis)"}, svg);
+    make("line", {x1: left, x2: right, y1: y(t), y2: y(t), stroke: t ? "var(--line)" : "var(--axis)"}, svg);
     make("text", {x: left - 6, y: y(t) + 4, "text-anchor": "end"}, svg, Math.round(100 * t) + "%");
   }
   const rough = (range.last - range.first) / (width < 500 ? 3 : 6), power = 10 ** Math.floor(Math.log10(rough));
@@ -190,33 +237,35 @@ function draw(id, group, seen, range, top, series, ticks) {
     const at = x(m.call);
     make("line", {x1: at, x2: at, y1: up, y2: low, stroke: "var(--axis)"}, svg);
     const place = Math.max(at, lastNumber + 14);
-    make("text", {x: place, y: 13, "text-anchor": "middle", style: "fill: var(--ink); font-weight: 600"}, svg, i + 1);
+    make("text", {x: place, y: 13, "text-anchor": "middle", style: "fill: var(--fg); font-weight: 600"}, svg, i + 1);
     lastNumber = place;
   });
   if (id === "error-chart") {
-    make("line", {x1: left, x2: right, y1: y(group.limit), y2: y(group.limit), stroke: "var(--soft)", "stroke-width": 1.5, "stroke-dasharray": "6 4"}, svg);
+    make("line", {x1: left, x2: right, y1: y(group.limit), y2: y(group.limit), stroke: "var(--fg)", "stroke-width": 1.5, "stroke-dasharray": "6 4"}, svg);
   }
-  for (const s of series) {
-    let path = "", pen = false, was = null;
+  // Each line breaks where the count starts again. The point of a takeover has the error from the trial, so the line breaks after it.
+  const runs = series.map(s => {
+    const all = [[]];
+    let was = null;
     for (const p of seen.points) {
-      const v = p.call < range.first ? null : s.value(p);
-      // The point of a takeover has the error from the trial, so the line breaks after it.
-      const takeover = p.phase === "live" && was === "shadow";
-      if (v == null || (s.breaks && was !== p.phase && !takeover)) pen = false;
-      if (v != null) {
-        path += `${pen ? "L" : "M"}${x(p.call).toFixed(1)} ${y(v).toFixed(1)}`;
-        pen = true;
-      }
-      if (s.breaks && takeover) pen = false;
+      const v = p.call < range.first ? null : s.value(p), takeover = p.phase === "live" && was === "shadow";
+      if (v == null || (s.breaks && was !== p.phase && !takeover)) all.push([]);
+      if (v != null) all[all.length - 1].push(`${x(p.call).toFixed(1)} ${y(v).toFixed(1)}`);
+      if (s.breaks && takeover) all.push([]);
       was = p.phase;
     }
-    make("path", {d: path, fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round"}, svg);
-  }
+    return all.filter(run => run.length);
+  });
+  // The band lies between the first two series, which have the same breaks.
+  if (id === "error-chart") runs[0].forEach((run, i) =>
+    make("path", {d: "M" + [...run, ...[...runs[1][i]].reverse()].join("L") + "Z", fill: "var(--band)"}, svg));
+  series.forEach((s, i) => make("path", {d: runs[i].map(run => "M" + run.join("L")).join(""), fill: "none", stroke: s.color,
+    "stroke-width": s.thin ? 1 : 2, "stroke-linejoin": "round", "stroke-linecap": "round"}, svg));
 
   const near = hover != null && seen.points.reduce((a, b) => Math.abs(b.call - hover) < Math.abs(a.call - hover) ? b : a);
   if (near && near.call >= range.first) {
     const at = x(near.call);
-    make("line", {x1: at, x2: at, y1: up, y2: low, stroke: "var(--soft)"}, svg);
+    make("line", {x1: at, x2: at, y1: up, y2: low, stroke: "var(--muted)"}, svg);
     const tip = document.createElement("div");
     tip.className = "tip";
     tip.append(`Call ${count(near.call)}`);
@@ -229,7 +278,7 @@ function draw(id, group, seen, range, top, series, ticks) {
     }
     if (id === "error-chart") {
       const line = document.createElement("div");
-      line.textContent = near.phase === "waiting" || near.phase === "cold" ? "nothing is checked now" : `${count(near.wrong)} of ${count(near.compared)} compared, budget ${percent(group.limit, 0)}`;
+      line.textContent = near.phase === "waiting" || near.phase === "cold" ? "nothing is checked now" : `${count(near.wrong)} of ${count(near.compared)} compared, limit ${percent(group.limit, 0)}`;
       tip.append(line);
     }
     box.append(tip);
@@ -252,15 +301,15 @@ const checked = p => p.phase === "shadow" || p.phase === "live";
 
 function show() {
   const group = data.groups.find(g => g.id === chosen) || data.groups[0];
-  $("content").hidden = !group;
+  $("content").hidden = $("answers").hidden = !group;
   if (!group) return;
   const range = scale(group), call = data.replay ? shown : group.calls, seen = view(group, call), now = seen.now;
   $("name").textContent = data.groups.length > 1 ? "" : group.name;
 
-  const names = {cold: "The big model", waiting: "The big model", shadow: "The big model", live: "The small model when it is sure"};
   const more = {cold: "This prompt has few calls so far.", waiting: "No small model may try now.",
-                shadow: "A small model is on trial next to it.", live: "The big model gets the unsure calls and checks some of the rest."};
-  $("phase").textContent = names[now.phase];
+                shadow: "A small model is on trial next to it.", live: "The calls it is unsure about still go to the big model. Some of the rest go to both and are compared."};
+  $("phase").textContent = now.phase === "live" ? "The small model" : "The big model";
+  $("phase").className = now.phase === "live" ? "value small" : "value big";
   $("phase-more").textContent = more[now.phase];
   const job = data.replay ? null : group.training;
   if (job && ["queued", "preparing", "training", "testing"].includes(job.state))
@@ -268,21 +317,26 @@ function show() {
                                                          : `A new small model is in the making: ${job.state}.`;
   else if (job && job.need && now.phase === "waiting")
     $("phase-more").textContent = `${count(job.answers)} of the ${count(job.need)} messages for the next training are there.`;
-  $("share-title").textContent = `Small model answers, last ${Math.min(WINDOW, now.call)} calls`;
   $("share").textContent = percent(now.share, 0);
-  $("share-more").textContent = `${count(now.local)} of all ${count(now.call)} calls`;
-  const has = checked(now) && now.compared;
-  $("error").textContent = has ? percent(now.rate) : "Nothing checked";
-  $("error").classList.toggle("words", !has);
-  $("error-more").textContent = has ? `${count(now.wrong)} of ${count(now.compared)} differ. Upper limit ${percent(now.bound)}, budget ${percent(group.limit, 0)}`
-                                    : `The budget is ${percent(group.limit, 0)}`;
+  $("share").className = now.share ? "value small" : "value";
+  $("share-bar").firstChild.style.width = percent(now.share);
+  $("share-more").textContent = `of the last ${Math.min(WINDOW, now.call)} calls. Since the start it answered ${count(now.local)} of ${count(now.call)}.`;
+  const has = checked(now) && now.compared, limit = `Your limit is ${percent(group.limit, 0)}.`;
+  $("error").textContent = !has ? (now.phase === "live" ? "No checks yet" : "No checks now") : now.rate > group.limit ? "No" : now.bound <= group.limit ? "Yes" : now.phase === "live" ? "So far yes" : "Too early to say";
+  $("error-bar").firstChild.style.width = has ? Math.min(100, 50 * now.rate / group.limit) + "%" : 0;  // the limit is in the middle
+  // The count starts again at a takeover, so the numbers of the trial stay in sight.
+  let start = seen.points.length - 1;
+  while (start > 0 && seen.points[start - 1].phase === "live") start--;
+  const trial = now.phase === "live" && seen.points[start] !== now && seen.points[start].compared ? seen.points[start] : null;
+  $("error-more").textContent = (has ? `${count(now.wrong)} of ${count(now.compared)} compared answers differ (${percent(now.rate)}). ` : now.phase === "live" ? "" : "The small model gives no answers now. ") +
+    (trial ? `In the trial it was ${percent(trial.rate)}. ` : has ? `It could be up to ${percent(now.bound)}. ` : "") + limit;
 
-  $("share-note").textContent = `Share of the last ${WINDOW} calls. In the blue parts the small model serves. The numbers on top are the rows of the table below.` +
+  $("share-note").textContent = `Share of the last ${WINDOW} calls. In the orange parts the small model serves. The numbers on top are the rows of the table below.` +
     (range.first ? ` Before call ${count(range.first)} the big model answered everything.` : "");
-  draw("share-chart", group, seen, range, 1, [{name: "answered by the small model", color: "var(--share)", value: p => p.share}], [0, .25, .5, .75, 1]);
+  draw("share-chart", group, seen, range, 1, [{name: "answered by the small model", color: "var(--small)", value: p => p.share}], [0, .25, .5, .75, 1]);
   const top = 3 * group.limit;
   draw("error-chart", group, seen, range, top, [
-    {name: "upper limit", color: "var(--bound)", breaks: true, value: p => checked(p) && p.compared ? p.bound : null},
+    {name: "could be up to", color: "var(--error)", thin: true, breaks: true, value: p => checked(p) && p.compared ? p.bound : null},
     {name: "differ", color: "var(--error)", breaks: true, value: p => checked(p) && p.compared ? p.rate : null},
   ], [0, group.limit, 2 * group.limit, top]);
 
@@ -294,7 +348,7 @@ function show() {
     const what = document.createElement("div"), why = document.createElement("div");
     what.textContent = words(m, seen.moves[seen.moves.indexOf(m) - 1]);
     why.className = "soft";
-    why.textContent = m.reason.replace("the limit", "the budget").replace("upper bound", "upper limit");
+    why.textContent = m.reason;
     const cell = document.createElement("div");
     cell.append(what, why);
     row([String(i + 1), count(m.call), cell, m.time ? when(m.time) : ""], $("moves"));
@@ -345,7 +399,7 @@ async function load() {
     shown = start ? Math.max(range.first, Math.min(range.last, start)) : range.first;
     $("slider").oninput = () => { shown = Number($("slider").value); play(false); };
     $("play").onclick = () => play(!playing);
-    $("content").hidden = false;  // the charts need their width
+    $("content").hidden = $("answers").hidden = false;  // the charts need their width
     if (!start && matchMedia("(prefers-reduced-motion: reduce)").matches) shown = range.last;
     return play(!start && shown < range.last);
   }

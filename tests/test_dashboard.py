@@ -60,7 +60,7 @@ class Page(unittest.TestCase):
     def test_it_loads_nothing_from_elsewhere(self):
         with open(PAGE, encoding="utf-8") as f:
             page = f.read()
-        self.assertEqual(set(re.findall(r"https?://[^\"' ]+", page)), {"http://www.w3.org/2000/svg"})
+        self.assertEqual(set(re.findall(r"https?://[^\"' ]+", re.sub(r'<a [^>]*href="https://[^"]+"', "", page))), {"http://www.w3.org/2000/svg"})
         self.assertNotIn("innerHTML", page)
 
 
