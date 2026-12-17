@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My tiny AI took 86% of the work from one 60 times its size | promptjit</title>
+<link rel="canonical" href="https://ambujone.github.io/promptjit/">
+<meta name="description" content="promptjit moves repeated work from a big AI to a tiny one that you own. When something new comes up the work goes back. Play a recorded test in your browser. An add-on for frugl.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ambujone.github.io/promptjit/">
+<meta property="og:title" content="My tiny AI took 86% of the work from one 60 times its size">
+<meta property="og:description" content="When something new came up, it handed the work back. Play the recorded test in your browser. promptjit is an add-on for frugl.">
+<meta property="og:image" content="https://ambujone.github.io/promptjit/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Two squares drawn to scale. Of 1,000 new messages the tiny AI answered 859 and the AI 60 times its size answered 141.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0f0f11">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+  /* The look of the frugl pages. Blue is the big AI and orange is the tiny one, here and on the dashboard. */
+  :root {
+    --fg: #191919; --muted: #666666; --bg: #ffffff; --panel: #f5f5f5; --line: #e7e7e7; --axis: #c2c2c2;
+    --big: #3f8fe8; --tiny: #f47230; --link: #1b64be; --tiny-text: #b8430a;
+    --card: #ffffff; --shadow: 0 1px 2px rgb(0 0 0 / 5%), 0 12px 40px rgb(0 0 0 / 7%);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fg: #efefef; --muted: #a3a3a8; --bg: #141416; --panel: #26262a; --line: #303035; --axis: #55555c;
+      --big: #338ced; --tiny: #e76624; --link: #6aabf1; --tiny-text: #f47230;
+      --card: #1b1b1f; --shadow: none;
+    }
+  }
+  *, ::before, ::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+    font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+  .wrap { max-width: 1112px; margin: 0 auto; padding: 0 16px; }
+  a { color: var(--link); text-underline-offset: 2px; }
+  h1, h2 { font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; text-wrap: balance; }
+  h2 { font-size: clamp(30px, 4.6vw, 48px); margin: 0 0 12px; }
+  h3 { font-size: 20px; margin: 0 0 6px; line-height: 1.3; }
+  p { margin: 8px 0; max-width: 70ch; }
+  main > section { padding: 72px 0 0; }
+  #demo { scroll-margin-top: -48px; }
+  .sub { font-size: 19px; color: var(--muted); margin: 0 0 24px; }
+  .muted { color: var(--muted); }
+  :focus-visible { outline: 3px solid var(--big); outline-offset: 2px; }
+  .button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 18px;
+    font: inherit; font-size: 16px; font-weight: 600; text-decoration: none; border: 1px solid var(--axis); border-radius: 10px;
+    background: var(--card); color: var(--fg); cursor: pointer; }
+  .button:hover { border-color: var(--fg); }
+  .primary { background: var(--link); border-color: var(--link); color: var(--bg); }
+  .primary:hover { filter: brightness(1.1); border-color: var(--link); }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; margin: 24px 0 0; max-width: none; }
+
+  /* The hero is dark in both themes, as on the frugl pages. */
+  .hero { --fg: #ffffff; --link: #8fc1f7; background: #0f0f11; color: var(--fg); color-scheme: dark; }
+  .hero .wrap { padding-bottom: 56px; }
+  nav { display: flex; align-items: center; gap: 4px 24px; font-size: 16px; padding: 12px 0; }
+  nav a { color: var(--fg); text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; }
+  nav a:hover { text-decoration: underline; }
+  nav .brand { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+  nav .family { gap: 7px; margin: 0 auto 0 -10px; font-size: 15px; color: #b4b4ba; }
+  .family b { color: #ffffff; font-weight: 800; }
+  .family svg { width: 24px; height: 24px; }
+  h1 { font-size: clamp(36px, 5.2vw, 62px); letter-spacing: -0.04em; margin: 0; }
+  .top { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 40px 56px; align-items: center; padding: 40px 0 48px; }
+  .turn { font-size: clamp(21px, 2.3vw, 27px); line-height: 1.3; font-weight: 700; letter-spacing: -0.015em; margin: 20px 0 0; }
+  .lede { font-size: 18px; line-height: 1.45; margin: 14px 0 0; color: #dcdce0; max-width: 54ch; }
+  .hero .primary { background: #ffffff; border-color: #ffffff; color: #0f0f11; }
+  .hero .button:not(.primary) { background: none; border-color: #55555c; }
+
+  /* The areas of the two squares have the ratio of the two models: 596 million weights to 35 billion. */
+  .scale { --side: min(260px, 52vw); display: flex; align-items: flex-end; gap: 22px; margin: 0; }
+  .scale .big { width: var(--side); height: var(--side); background: #3f8fe8; border-radius: 18px; padding: 20px 22px; color: #0f0f11;
+    display: flex; flex-direction: column; justify-content: flex-end; flex: none; }
+  .scale .tiny { min-width: 0; }
+  .scale .tiny i { display: block; width: calc(var(--side) * 0.1305); height: calc(var(--side) * 0.1305); background: #f47230; border-radius: 5px; margin: 14px 0 0; }
+  .scale b { display: block; font-weight: 800; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+  .scale .big b { font-size: clamp(34px, 4vw, 48px); }
+  .scale .tiny b { color: #f47230; font-size: clamp(56px, 7vw, 90px); }
+  .scale span { display: block; font-size: 15px; line-height: 1.35; margin-top: 6px; }
+  .scale .tiny span { color: #dcdce0; }
+  .hero .note { font-size: 14px; color: #a3a3a8; margin: 14px 0 0; max-width: 52ch; }
+  .wows { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
+  .wows li { border-top: 1px solid #3a3a40; padding: 14px 0 0; }
+  .wows b { display: block; font-size: clamp(30px, 3.8vw, 44px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; color: #f47230; }
+  .wows span { display: block; font-size: 15px; line-height: 1.45; color: #dcdce0; margin-top: 6px; }
+
+  /* The recording */
+  .stage { border: 1px solid var(--line); border-radius: 18px; background: var(--card); box-shadow: var(--shadow); overflow: hidden; }
+  .bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 20px; padding: 14px 24px; border-bottom: 1px solid var(--line); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .bar .muted { font-weight: 400; }
+  .parts { list-style: none; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 16px 24px 0; }
+  .parts button { width: 100%; min-height: 44px; height: 100%; font: inherit; font-size: 15px; font-weight: 600; line-height: 1.25; text-align: left; padding: 8px 10px; cursor: pointer;
+    color: var(--fg); background: var(--panel); border: 1px solid transparent; border-radius: 10px; }
+  .parts button:hover { border-color: var(--fg); }
+  .parts [aria-current] { background: var(--tiny); color: #0f0f11; }
+  .parts small { display: block; font-size: 13px; font-weight: 400; }
+  .show { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 32px; padding: 24px; align-items: start; }
+  .dots { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; }
+  .dots i { aspect-ratio: 1; border-radius: 6px; background: var(--panel); position: relative; }
+  .dots .b, .dots .u, .dots .a, .dots .x, .key .b, .key .a, .key .x { background: var(--big); }
+  .dots .s, .dots .c, .dots .w, .key .s, .key .w { background: var(--tiny); }
+  .dots .a::after, .key .a::after { content: ""; position: absolute; inset: 30%; border-radius: 50%; background: #ffffff; }
+  .dots .x::after, .dots .w::after, .key .x::after, .key .w::after { content: ""; position: absolute; inset: 18%;
+    background: linear-gradient(45deg, transparent 42%, #0f0f11 42% 58%, transparent 58%), linear-gradient(-45deg, transparent 42%, #0f0f11 42% 58%, transparent 58%); }
+  .key { display: flex; flex-wrap: wrap; gap: 4px 16px; list-style: none; margin: 12px 0 0; padding: 0; font-size: 14px; color: var(--muted); }
+  .key i { display: inline-block; position: relative; width: 15px; height: 15px; border-radius: 4px; margin-right: 6px; vertical-align: -2px; }
+  .told h3 { font-size: clamp(24px, 3vw, 34px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; margin: 0 0 10px; }
+  .told #text { min-height: 6em; margin: 0; }
+  .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 16px 0 0; }
+  .facts div { background: var(--panel); border-radius: 14px; padding: 14px 16px; }
+  .facts b { display: block; font-size: 40px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .facts span { display: block; font-size: 15px; line-height: 1.35; min-height: 4.05em; }
+  .training { height: 8px; border-radius: 4px; background: var(--panel); overflow: hidden; margin: 14px 0 0; visibility: hidden; }
+  .training.on { visibility: visible; }
+  .training i { display: block; height: 100%; width: 0; background: var(--tiny); }
+  .player { display: flex; gap: 16px; align-items: center; padding: 0 24px 22px; }
+  .player .button { min-width: 124px; }
+  input[type=range] { --at: 0%; flex: 1; min-width: 0; width: 100%; height: 44px; margin: 0; cursor: pointer; appearance: none; -webkit-appearance: none;
+    border-radius: 10px; background: linear-gradient(90deg, var(--tiny) var(--at), var(--line) var(--at)) center / 100% 8px no-repeat; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; border-radius: 50%; background: var(--tiny); border: 4px solid var(--card); box-shadow: 0 0 0 1px var(--axis); }
+  input[type=range]::-moz-range-thumb { box-sizing: border-box; width: 28px; height: 28px; border-radius: 50%; background: var(--tiny); border: 4px solid var(--card); box-shadow: 0 0 0 1px var(--axis); }
+  .first { position: relative; }
+  .first .button { position: absolute; inset: 0; margin: auto; width: fit-content; height: fit-content; min-height: 56px; padding: 12px 28px; font-size: 19px;
+    background: #0f0f11; border-color: #ffffff; color: #ffffff; }
+  [hidden] { display: none !important; }
+
+  /* The limit */
+  .limit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 380px); gap: 24px 48px; padding: 28px; align-items: center; }
+  .limit label { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-weight: 600; font-size: 19px; }
+  .limit output { font-size: clamp(48px, 7vw, 76px); font-weight: 800; letter-spacing: -0.04em; line-height: 1; color: var(--tiny-text); font-variant-numeric: tabular-nums; }
+  .ends { display: flex; justify-content: space-between; font-size: 15px; color: var(--muted); }
+  #result { min-height: 11.5em; margin-top: 18px; }
+  #result h3 { font-size: clamp(22px, 2.6vw, 30px); font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
+
+  .steps { list-style: none; margin: 24px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  .steps li { border-top: 3px solid var(--fg); padding: 14px 0 0; }
+  .steps p { font-size: 16px; }
+  .developers { border-left: 4px solid var(--tiny); padding: 2px 0 2px 18px; margin: 32px 0 0; }
+
+  .use { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 32px 48px; align-items: start; }
+  .do { margin: 0; padding: 0 0 0 24px; }
+  .do li { margin: 0 0 18px; padding-left: 4px; }
+  .do li::marker { font-weight: 800; }
+  pre { font: 14px/1.5 var(--mono); background: var(--panel); border-radius: 10px; padding: 12px 14px; margin: 8px 0 0; overflow-x: auto; }
+  code { font-family: var(--mono); font-size: 0.9em; overflow-wrap: anywhere; }
+  pre code { font-size: inherit; overflow-wrap: normal; }
+  .limits { background: var(--panel); border-radius: 18px; padding: 24px 28px; }
+  .limits ul { margin: 0; padding: 0 0 0 20px; max-width: 76ch; }
+  .limits li { margin: 8px 0; }
+  .limits svg { width: 44px; height: 44px; display: block; margin: 0 0 4px -2px; }
+  .last { text-align: center; }
+  .last .sub { margin-inline: auto; }
+  .last .cta { justify-content: center; }
+
+  footer { margin: 72px 0 0; padding: 20px 0 40px; border-top: 1px solid var(--line); font-size: 15px; color: var(--muted); }
+  footer p { max-width: none; }
+  footer a { color: inherit; }
+
+  @media (max-width: 760px) {
+    main > section { padding-top: 56px; }
+    #demo { scroll-margin-top: -44px; }
+    nav { padding: 4px 0; gap: 0 14px; }
+    nav .wide { display: none; }
+    nav .family { margin-left: 0; }
+    .hero .wrap { padding-bottom: 36px; }
+    .top { grid-template-columns: minmax(0, 1fr); gap: 32px; padding: 14px 0 32px; }
+    .lede { font-size: 17px; }
+    .wows { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+    .sub { font-size: 17px; }
+    .bar { padding: 10px 16px; font-size: 15px; }
+    .parts { padding: 12px 16px 0; gap: 6px; }
+    .parts button { text-align: center; padding: 4px 0; }
+    .parts span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .parts small { font-size: 16px; font-weight: 600; }
+    .show { display: flex; flex-direction: column; align-items: stretch; gap: 12px; padding: 16px; }
+    .told { display: contents; }
+    .told > div { order: -1; }
+    .told > .facts { order: 1; }
+    .told > .training { margin: 0; }
+    .dots { grid-template-columns: repeat(20, 1fr); gap: 3px; }
+    .dots i { border-radius: 3px; }
+    .key { font-size: 13px; gap: 2px 12px; margin-top: 8px; }
+    .told #text { min-height: 7.5em; font-size: 16px; }
+    .facts { gap: 8px; margin: 0; }
+    .facts div { padding: 10px 12px; }
+    .facts b { font-size: 32px; }
+    .facts span { font-size: 14px; min-height: 5.4em; }
+    .player { padding: 0 16px 16px; gap: 12px; }
+    .player .button { min-width: 112px; }
+    .limit { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 20px 16px; }
+    .limit > div:first-child { display: contents; }
+    .limit > div:last-child { margin-top: 18px; }
+    #result { order: 1; min-height: 12.5em; }
+    .steps, .use { grid-template-columns: minmax(0, 1fr); }
+    .limits { padding: 20px 18px; }
+    .cta .button { flex: 1 1 auto; }
+  }
+</style>
+</head>
+<body>
+<header class="hero">
+<div class="wrap">
+<nav aria-label="Page">
+  <a class="brand" href="#top">promptjit</a>
+  <a class="family" href="https://ambujone.github.io/frugl/">an add-on for
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2.5" y="9" width="7.5" height="14" rx="1.6" fill="#3f8fe8"/><rect x="11" y="9" width="9" height="14" rx="1.6" fill="#f47230"/><rect x="21" y="9" width="4.5" height="14" rx="1.6" fill="#00b894"/><rect x="27.3" y="5" width="2.2" height="22" rx="1.1" fill="#ffffff"/></svg><b>frugl</b></a>
+  <a class="wide" href="#how">How it works</a>
+  <a class="wide" href="#use">Use it</a>
+  <a class="wide" href="https://github.com/ambujone/promptjit">Star on GitHub</a>
+</nav>
+<div class="top" id="top">
+<div>
+<h1>My tiny AI took 86% of the work from an AI 60 times its size</h1>
+<p class="turn">When something new came up, it handed the work back.</p>
+<p class="lede">promptjit sits between your app and a big AI. It moves the work that repeats to a tiny AI that you own.</p>
+<p class="cta"><a class="button primary" id="go" href="#demo">Play the demo</a>
+  <a class="button" href="https://github.com/ambujone/promptjit">Star on GitHub</a></p>
+</div>
+<figure style="margin: 0">
+<div class="scale">
+  <div class="big"><b>141</b><span>messages went to the big AI</span></div>
+  <div class="tiny"><b>859</b><span>of 1,000 new messages answered by the tiny AI</span><i></i></div>
+</div>
+<figcaption class="note">The squares show the size of the two AIs to scale: Qwen3.6-35B and Qwen3-0.6B.</figcaption>
+</figure>
+</div>
+<ul class="wows">
+  <li><b>3.1%</b><span>of the tiny AI's 859 answers differed from what the big AI said.</span></li>
+  <li><b>100 messages</b><span>or fewer until all the work was back at the big AI after a new topic came up. Half the messages were about it.</span></li>
+  <li><b>One test</b><span>on messages from bank customers. The job was to sort them into 77 topics. Other work will give other numbers.</span></li>
+</ul>
+</div>
+</header>
+
+<main class="wrap">
+<section id="demo" aria-labelledby="demo-title">
+<h2 id="demo-title">Watch the work move</h2>
+<p class="sub">A whole test in about 30 seconds. Each square is one message from a bank customer.</p>
+<div class="stage" id="stage">
+  <noscript><p style="padding: 24px">The demo needs JavaScript. <a href="https://github.com/ambujone/promptjit#result-of-a-real-run">The table on GitHub</a> has the same run.</p></noscript>
+  <div class="bar"><span>This is a recording. No AI runs on this page.</span> <span class="muted" id="where"></span></div>
+  <ol class="parts" id="parts" aria-label="Parts of the recording"></ol>
+  <div class="show">
+    <div>
+      <div class="first"><div class="dots" id="dots" role="img" aria-label="The last 100 messages, colored by who answered"></div>
+        <button class="button" id="start" type="button">Play the recording</button></div>
+      <ul class="key">
+        <li><i class="b"></i>big AI answered</li>
+        <li><i class="s"></i>tiny AI answered</li>
+        <li><i class="a"></i>trial: tiny AI agrees</li>
+        <li><i class="x"></i>trial: it differs</li>
+      </ul>
+    </div>
+    <div class="told">
+      <div aria-live="polite"><h3 id="title"></h3><p id="text"></p></div>
+      <div class="training" id="training"><i></i></div>
+      <div class="facts">
+        <div><b id="share"></b><span>of the last 100 messages answered by the tiny AI</span></div>
+        <div><b id="error"></b><span id="error-more"></span></div>
+      </div>
+    </div>
+  </div>
+  <div class="player">
+    <button class="button primary" id="play" type="button">Play</button>
+    <input type="range" id="time" min="0" step="0.1" value="0" aria-label="Place in the recording">
+  </div>
+</div>
+<p class="muted">Recorded on 2026-12-16. The recorded answers went through the real decision code again to make these squares. The tiny AI
+  was trained during this run. The numbers at the top of the page come from a second test with the same tiny AI one day later.
+  The first training was started by hand. No messages came in while it trained.</p>
+<p><a href="dashboard/">See the same run on the dashboard</a> that promptjit shows you while it works.</p>
+</section>
+
+<section id="limit" aria-labelledby="limit-title">
+<h2 id="limit-title">How many mistakes are okay?</h2>
+<p class="sub">You set the limit. A mistake is an answer that differs from the big AI's. Move the slider.</p>
+<div class="stage limit">
+  <div>
+    <label for="percent">My limit <output id="chosen" for="percent">5%</output></label>
+    <input type="range" id="percent" min="0" max="10" step="1" value="4">
+    <div class="ends"><span>1% strict</span><span>20% relaxed</span></div>
+    <div id="result" aria-live="polite"></div>
+  </div>
+  <div>
+    <div class="dots" id="sample" role="img"></div>
+    <ul class="key">
+      <li><i class="b"></i>big AI answers</li>
+      <li><i class="s"></i>tiny AI answers</li>
+      <li><i class="w"></i>tiny AI differs</li>
+    </ul>
+  </div>
+</div>
+<p class="muted">Worked out ahead of time with the real decision code. One try is one random order of the same 3,080 recorded answers and the
+  results are the middle ones. They come from an earlier test on bank messages with another tiny AI of the same size and
+  Qwen3-30B as the big one. This shows who gets the work and not what happens weeks later.</p>
+</section>
+
+<section id="how" aria-labelledby="how-title">
+<h2 id="how-title">How it works</h2>
+<ol class="steps">
+  <li><h3>1. It learns from the big AI</h3><p>Your app works as before. promptjit keeps the questions and the big AI's answers. frugl trains a tiny AI on them.</p></li>
+  <li><h3>2. It has to prove itself</h3><p>The tiny AI answers new messages next to the big one and your app does not see it. It takes over when the test shows that its error is under your limit.</p></li>
+  <li><h3>3. It hands the work back</h3><p>When it is not sure the big AI answers. Some of its other answers are compared too. If too many are unsure or wrong all the work goes back.</p></li>
+</ol>
+<p class="developers"><b>For developers:</b> it works like a JIT in Java or JavaScript. The big model is the interpreter and the small model
+  is the compiled code for the prompts that you send thousands of times.</p>
+</section>
+
+<section id="use" aria-labelledby="use-title">
+<h2 id="use-title">Use it with your app</h2>
+<p class="sub">This part is for a developer. You need a Mac with Apple silicon or Linux with an NVIDIA GPU, Python 3.9 or newer
+  and <a href="https://rustup.rs">Rust</a>.</p>
+<div class="use">
+<ol class="do">
+  <li>Get promptjit and build frugl.
+<pre tabindex="0" role="region" aria-label="Commands to get promptjit and build frugl"><code>git clone https://github.com/ambujone/promptjit
+git clone https://github.com/ambujone/frugl
+cargo build --release -p frugl-cli --manifest-path frugl/Cargo.toml</code></pre></li>
+  <li>Download the tiny AI (1.5 GB).
+<pre tabindex="0" role="region" aria-label="Commands to download the tiny AI"><code>mkdir -p ~/models/Qwen3-0.6B
+for f in config.json generation_config.json tokenizer_config.json tokenizer.json model.safetensors; do
+  curl -fL -o ~/models/Qwen3-0.6B/$f https://huggingface.co/Qwen/Qwen3-0.6B/resolve/main/$f
+done</code></pre></li>
+  <li>Copy the example. Fill in your big AI, the path of the frugl that you built and some text from your system prompt.
+    On Linux also set the two values for CUDA that the guide names.
+<pre tabindex="0" role="region" aria-label="Commands to copy the example"><code>cd promptjit
+cp examples/train.json my-config.json</code></pre></li>
+  <li>Set your key and start it.
+<pre tabindex="0" role="region" aria-label="Commands to start promptjit"><code>export BIG_MODEL_API_KEY=...
+python3 -m promptjit my-config.json</code></pre></li>
+  <li>Point your app at <code>http://127.0.0.1:8400/v1</code>. Any big AI with OpenAI's chat format works.</li>
+</ol>
+<aside class="limits" aria-labelledby="frugl-title">
+  <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2.5" y="9" width="7.5" height="14" rx="1.6" fill="#3f8fe8"/><rect x="11" y="9" width="9" height="14" rx="1.6" fill="#f47230"/><rect x="21" y="9" width="4.5" height="14" rx="1.6" fill="#00b894"/><rect x="27.3" y="5" width="2.2" height="22" rx="1.1" fill="currentColor"/></svg>
+  <h3 id="frugl-title">promptjit is an add-on for frugl</h3>
+  <p>promptjit decides who answers. <a href="https://ambujone.github.io/frugl/">frugl</a> trains the tiny AI and runs it on your computer. I make both.</p>
+  <ul>
+    <li><a href="https://ambujone.github.io/frugl/teach.html">Teach a tiny AI in your browser</a></li>
+    <li><a href="https://ambujone.github.io/frugl/jobs.html">See tiny AIs do real jobs</a></li>
+    <li><a href="https://github.com/ambujone/frugl">frugl on GitHub</a></li>
+  </ul>
+</aside>
+</div>
+<p class="muted">The test ran on Linux. A whole training run on a Mac is not tested yet. Check the terms of your big AI before you train on
+  its answers. Some do not allow it. <a href="https://github.com/ambujone/promptjit#use-it-with-your-app">The full guide is on GitHub.</a></p>
+</section>
+
+<section id="honest" aria-labelledby="honest-title">
+<h2 id="honest-title">What the test does not show</h2>
+<div class="limits">
+<ul>
+  <li><b>That it works on your data.</b> This was one kind of job with public bank messages from 2020.</li>
+  <li><b>Who is right.</b> The test counts how often the two AIs differ. The big AI makes mistakes too.</li>
+  <li><b>That 3.1% is exact.</b> With 859 answers the real number could be up to 4.3%.</li>
+  <li><b>That nothing slips through.</b> Alone on the new topic the tiny AI answered 22 of 300 messages and 14 of those
+    differed from the big AI. That is why the work has to move back fast.</li>
+  <li><b>That you save money.</b> Most messages of the recorded run were there to teach the tiny AI.</li>
+</ul>
+</div>
+<p><a href="https://github.com/ambujone/promptjit#test-on-messages-that-nobody-had-used-before">All results and limits are on GitHub.</a></p>
+</section>
+
+<section class="last" aria-labelledby="last-title">
+<h2 id="last-title">Like the idea? Star it.</h2>
+<p class="sub">promptjit is open source. A star helps other people find it.</p>
+<p class="cta"><a class="button primary" href="https://github.com/ambujone/promptjit">Star promptjit on GitHub</a>
+  <a class="button" href="https://ambujone.github.io/frugl/">See what else frugl can do</a></p>
+</section>
+
+<footer>
+<p>Made by Ambuj A. promptjit is an add-on for <a href="https://ambujone.github.io/frugl/">frugl</a>, an open-source language and compiler for training AI models. MIT or Apache-2.0.</p>
+<p>The recorded results come from <a href="https://github.com/PolyAI-LDN/task-specific-datasets">Banking77</a> (CC BY 4.0), the Qwen3-30B answers
+  published by <a href="https://huggingface.co/datasets/mikan-research/banking77-distill">Mikan</a> (CC BY 4.0) and
+  <a href="https://github.com/clinc/oos-eval">CLINC150</a> (CC BY 3.0). The messages are left out.</p>
+</footer>
+</main>
+<script src="run.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const count = n => n.toLocaleString("en-US");
+
+// The parts of the story. Each way is [seconds, last message, training?] and starts where the one before it ends.
+const PARTS = [
+  { name: "Big AI works", title: "The big AI answers everything",
+    text: "Your app works as it always did. promptjit writes down each message and its answer. These are the lessons for the tiny AI.",
+    ways: [[4, RUN.before]] },
+  { name: "Tiny AI learns", title: "The tiny AI learns from those answers",
+    text: "frugl trains it on the lessons. In the test this took 18 minutes. Here it takes 3 seconds.",
+    ways: [[3, RUN.before, true]] },
+  { name: "Trial", title: "A trial next to the big AI",
+    text: "Your app still gets the big AI's answers. The tiny AI is sure about 1,043 of 1,200 messages and 34 of those answers differ. That is 3.3%. The test shows that it is under the limit of 5%.",
+    ways: [[5, RUN.takeover]] },
+  { name: "It takes over", title: "The tiny AI takes over",
+    text: "It answers 259 of the next 300 messages. When it is not sure the big AI answers.",
+    ways: [[5, RUN.change - 1]] },
+  { name: "New topic", title: "Something new comes up",
+    text: "Half the messages are now about adding money to an account. The tiny AI never learned that and it is unsure more often.",
+    ways: [[4.5, RUN.back]] },
+  { name: "Work goes back", title: "It hands the work back",
+    text: "29 messages after the change the big AI answers everything again. This happens by itself. The new messages become new lessons.",
+    ways: [[3, RUN.back + 100], [1.5, RUN.trial]] },
+  { name: "It learns again", title: "It learns the new topic and returns",
+    text: "22 minutes of training and one more trial. Then it answers 177 of 272 messages with the old and the new topic mixed.",
+    ways: [[1.5, RUN.trial, true], [2.5, RUN.again], [3.5, RUN.end]] },
+];
+let end = 0, call = 100;
+for (const part of PARTS) {
+  part.start = end;
+  part.ways = part.ways.map(([seconds, to, training]) => {
+    const way = { start: end, end: end + seconds, from: call, to, training };
+    end = way.end;
+    call = to;
+    return way;
+  });
+  part.end = end;
+}
+
+const LIVE = "scw", calm = matchMedia("(prefers-reduced-motion: reduce)");
+const letter = n => n < 1 ? "" : n <= RUN.before ? "b" : RUN.calls[n - RUN.before - 1];
+const cells = box => Array.from({ length: 100 }, () => box.appendChild(document.createElement("i")));
+const dots = cells($("dots"));
+let time = 0, playing = false, last = 0, shownPart = null;
+
+$("parts").append(...PARTS.map((part, i) => {
+  const item = document.createElement("li"), button = document.createElement("button"), number = document.createElement("small"), name = document.createElement("span");
+  button.type = "button";
+  number.textContent = i + 1;
+  name.textContent = part.name;
+  button.append(number, name);
+  button.onclick = () => { time = part.start; run(true); };
+  item.append(button);
+  return item;
+}));
+$("time").max = end;
+
+function show() {
+  const part = PARTS.find(p => time < p.end) || PARTS[PARTS.length - 1];
+  // With reduced motion each part shows its last picture.
+  const now = calm.matches && playing ? part.end - 0.001 : time;
+  const way = part.ways.find(w => now < w.end) || part.ways[part.ways.length - 1];
+  const done = Math.min(1, (now - way.start) / (way.end - way.start));
+  const message = Math.max(1, Math.round(way.from + done * (way.to - way.from)));
+  if (part !== shownPart) {
+    shownPart = part;
+    $("title").textContent = part.title;
+    $("text").textContent = part.text;
+    [...$("parts").querySelectorAll("button")].forEach((b, i) => PARTS[i] === part ? b.setAttribute("aria-current", "step") : b.removeAttribute("aria-current"));
+  }
+  // Each message keeps its square until 100 newer ones came.
+  let tiny = 0;
+  for (let n = message - 99; n <= message; n++) {
+    const kind = letter(n), dot = dots[((n - 1) % 100 + 100) % 100];
+    if (dot.className !== kind) dot.className = kind;
+    tiny += kind !== "" && LIVE.includes(kind);
+  }
+  $("share").textContent = tiny;
+  $("training").classList.toggle("on", !!way.training);
+  $("training").firstChild.style.width = 100 * done + "%";
+
+  // Compared answers since the trial or the takeover started.
+  const starts = [RUN.before, RUN.takeover, RUN.back, RUN.trial, RUN.again].filter(n => n < message);
+  const phase = way.training ? "" : ["", "trial", "live", "", "trial", "live"][starts.length];
+  let same = 0, differ = 0;
+  if (phase) for (let n = starts[starts.length - 1] + 1; n <= message; n++) {
+    const kind = letter(n);
+    same += kind === "a" || kind === "c";
+    differ += kind === "x" || kind === "w";
+  }
+  const compared = same + differ;
+  $("error").textContent = compared ? (100 * differ / compared).toFixed(1) + "%" : "–";
+  $("error-more").textContent = !phase ? "Nothing to compare now. The limit is 5%." : `differ: ${differ} of ${compared} compared ${phase === "trial" ? "in the trial" : "since it took over"}. The limit is 5%.`;
+
+  $("where").textContent = `message ${count(message)} of ${count(RUN.end)}`;
+  $("time").value = time;
+  $("time").style.setProperty("--at", 100 * time / end + "%");
+  $("time").setAttribute("aria-valuetext", `${part.name}, message ${count(message)}`);
+  $("play").textContent = playing ? "Pause" : time >= end ? "Play again" : "Play";
+}
+
+function run(on) {
+  if (on && time >= end) time = 0;
+  const started = on && !playing;
+  playing = on;
+  $("start").hidden = true;
+  show();
+  if (started) { last = performance.now(); requestAnimationFrame(frame); }
+}
+
+function frame(now) {
+  if (!playing) return;
+  time = Math.min(end, time + Math.min(0.25, Math.max(0, now - last) / 1000));
+  last = now;
+  if (time >= end) return run(false);
+  show();
+  requestAnimationFrame(frame);
+}
+
+$("play").onclick = () => run(!playing);
+$("start").onclick = () => { $("play").focus({ preventScroll: true }); run(true); };
+$("time").oninput = () => { time = Number($("time").value); run(false); };
+$("go").onclick = e => {
+  e.preventDefault();
+  $("demo").scrollIntoView({ behavior: calm.matches ? "auto" : "smooth" });
+  $("play").focus({ preventScroll: true });
+  time = 0;
+  run(true);
+};
+show();
+
+const sample = cells($("sample"));
+// The same mixed order each time, so a square changes sides once as the limit grows.
+const order = sample.map((_, i) => (i * 37 + 11) % 100);
+
+function choose() {
+  const { limit, takes_over: wins, kept, differ } = LIMITS[$("percent").value], all = 200;
+  const tiny = Math.round(100 * kept), usual = wins >= all / 2, wrong = Math.round(100 * kept * differ), off = (100 * differ).toFixed(1) + "%";
+  $("chosen").textContent = limit + "%";
+  $("percent").setAttribute("aria-valuetext", limit + "%");
+  $("percent").style.setProperty("--at", 100 * $("percent").value / $("percent").max + "%");
+  sample.forEach((cell, i) => cell.className = !usual || order[i] >= tiny ? "b" : order[i] < wrong ? "w" : "s");
+  const title = document.createElement("h3"), first = document.createElement("p"), second = document.createElement("p");
+  if (usual) {
+    title.textContent = `The tiny AI answers ${tiny} of 100 messages`;
+    first.textContent = `${off} of its answers differ from the big AI's.`;
+    second.textContent = wins === all ? `It got the work in all ${all} tries.` : `It got the work in ${wins} of ${all} tries. In the rest it could not prove itself and the big AI kept all the work.`;
+  } else {
+    title.textContent = "Mostly the big AI keeps all the work";
+    first.textContent = `The tiny AI could prove itself in just ${wins} of ${all} tries.`;
+    second.textContent = `When it did it answered ${tiny} of 100 messages and ${off} of its answers differed.`;
+  }
+  second.className = "muted";
+  $("result").replaceChildren(title, first, second);
+  $("sample").setAttribute("aria-label", usual ? `Of 100 messages the tiny AI answers ${tiny}` : "The big AI answers all 100 messages");
+}
+$("percent").oninput = choose;
+choose();
+}
+</script>
+</body>
+</html>

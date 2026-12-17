@@ -3,6 +3,7 @@ import json
 import os
 import re
 import unittest
+from collections import Counter
 
 from . import make_site, models
 
@@ -35,6 +36,27 @@ class Files(unittest.TestCase):
         files = make_site.dashboard_files()
         self.assertEqual(read("dashboard/index.html"), files["index.html"])
         self.assertEqual(json.loads(read("dashboard/history.json")), json.loads(files["history.json"]))
+
+    def test_the_text_of_the_page_has_the_numbers_of_the_run(self):
+        run, page = self.recorded, read("index.html")
+        def counts(start, end):
+            return Counter(run["calls"][start - run["before"]:end - run["before"]])
+        for trial, sure, differ in ((counts(run["before"], run["takeover"]), 1043, 34), (counts(run["trial"], run["again"]), 799, 21)):
+            self.assertEqual((sum(trial.values()), trial["a"] + trial["x"], trial["x"]), (1200, sure, differ))
+        served = counts(run["takeover"], run["change"] - 1), counts(run["again"], run["end"])
+        self.assertEqual([(c["s"] + c["c"] + c["w"], sum(c.values())) for c in served], [(259, 300), (177, 272)])
+        self.assertEqual(run["back"] - run["change"] + 1, 29)
+        for text in ("1,043 of 1,200", "34 of those", "259 of the next 300", "29 messages after", "177 of 272"):
+            self.assertIn(text, page)
+
+
+class Page(unittest.TestCase):
+    def test_it_loads_nothing_from_elsewhere(self):
+        page = read("index.html")
+        loaded = re.findall(r'(?:src|srcset)="([^"]+)"', page) + re.findall(r'<link rel="(?!canonical)[^>]*href="([^"]+)"', page)
+        self.assertEqual(sorted(loaded), ["favicon.svg", "run.js"])
+        for word in ("innerHTML", "@import", "url(", "fetch("):
+            self.assertNotIn(word, page)
 
 
 if __name__ == "__main__":
