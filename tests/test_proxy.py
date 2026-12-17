@@ -544,6 +544,14 @@ class Config(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "big_model in the config needs model, key_env"):
             build(dict(big_model=dict(base_url="http://127.0.0.1:1/v1")), "")
 
+    def test_a_missing_frugl_is_named_at_the_start(self):
+        with tempfile.TemporaryDirectory() as folder:
+            os.mkdir(os.path.join(folder, "model"))
+            config = dict(state_dir="state", frugl="frugl/target/release/frugl", groups=[dict(match="a", model="model")],
+                          big_model=dict(base_url="http://127.0.0.1:1/v1", model="m", key_env=None))
+            with self.assertRaisesRegex(ValueError, "there is no program .*frugl/target/release/frugl"):
+                build(config, folder)
+
     def test_an_api_without_a_key(self):
         with tempfile.TemporaryDirectory() as folder:
             proxy = build(dict(state_dir="state", big_model=dict(base_url="http://127.0.0.1:1/v1", model="m", key_env=None)), folder)

@@ -2,6 +2,7 @@
 import http.client
 import json
 import os
+import shutil
 import signal
 import sys
 
@@ -41,12 +42,14 @@ def build(config, folder):
     key_env = big["key_env"]
     key = read_key(key_env, path(big["key_file"]) if big.get("key_file") else None)
     state_dir, limit = path(config.get("state_dir", "~/.promptjit")), limit_of(config.get("limit", 0.05))
-    store = Store(state_dir)
-    stop_leftovers(state_dir)
-    metal = ["--backend", "metal"] if sys.platform == "darwin" else []
     frugl, settings = config.get("frugl", "frugl"), []
     if os.sep in frugl:
         frugl = path(frugl)
+    if not shutil.which(frugl) and (config.get("train") or any(g.get("model") for g in config.get("groups", []))):
+        raise ValueError(f"there is no program {frugl}. Set \"frugl\" in the config to the path of the frugl that you built")
+    store = Store(state_dir)
+    stop_leftovers(state_dir)
+    metal = ["--backend", "metal"] if sys.platform == "darwin" else []
     for group in config.get("groups", []):
         known(group, GROUP_KEYS, "a group")
         check, model = group.get("check"), group.get("model")
