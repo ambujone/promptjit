@@ -1,16 +1,26 @@
 # promptjit
 
-**An add-on for [frugl](https://github.com/ambujone/frugl).** [See it work in your browser](https://ambujone.github.io/promptjit/) with nothing to install.
+[![My tiny AI took 86% of the work from an AI 60 times its size. When something new came up it handed the work back. Of 1,000 new messages the tiny AI answered 859 and the AI 60 times its size answered 141](docs/og.png)](https://ambujone.github.io/promptjit/)
 
-promptjit is a local proxy that moves your repeated AI calls from a big model to a small model trained on your own data while the checked error stays under a limit that you set. When the small model gets unsure or wrong too often the calls move back to the big model by themselves.
+**[Play the demo in your browser](https://ambujone.github.io/promptjit/)** · [See the dashboard](https://ambujone.github.io/promptjit/dashboard/) · [Use it with your app](#use-it-with-your-app)
 
-In a test on 1,000 new messages a model with 0.6B parameters answered 859 in place of a model with 35B. 27 of its answers (3.1%) differed from the big model's. When a new topic came up all calls were back at the big model within 100 calls. [The test](#test-on-messages-that-nobody-had-used-before)
+promptjit is an add-on for [frugl](https://github.com/ambujone/frugl). It sits between your app and a big AI and moves the work that repeats to a small AI that you own. You set how many mistakes are okay.
 
-![The dashboard with a replay of the test below](docs/dashboard.png)
+| 859 of 1,000 | 3.1% | 100 calls |
+|---|---|---|
+| new messages answered by the tiny AI | of those answers differed from the big AI's | or fewer until all work was back at the big AI after a new topic came up |
 
-It works like a JIT in Java or JavaScript. The big model is the interpreter and the small model is the compiled code. Most apps with an AI feature send the same few prompts thousands of times and those are the hot code.
+This is one test on messages from bank customers. Other work will give other numbers. [How it was measured](#test-on-messages-that-nobody-had-used-before)
 
-promptjit uses the Python standard library and [frugl](https://github.com/ambujone/frugl), which trains and runs the small model. There is nothing to install with pip.
+## How it works
+
+1. **It learns from the big AI.** Your app works as before. promptjit keeps the questions and the answers and frugl trains a small model on them.
+2. **The small model has to prove itself.** It answers new messages next to the big one and your app does not see it. It takes over when the test shows that its error is under your limit.
+3. **It hands the work back.** Calls that it is not sure about go to the big model. Some of its other answers are compared too. If too many are unsure or wrong all calls go back.
+
+It works like a JIT in Java or JavaScript. The big model is the interpreter and the small model is the compiled code for the prompts that you send thousands of times.
+
+promptjit uses the Python standard library and frugl, which trains and runs the small model. There is nothing to install with pip.
 
 ## See it in a minute
 
@@ -23,6 +33,8 @@ python3 -m promptjit.demo
 ```
 
 Open http://127.0.0.1:8401. It replays the recorded test below through the real decision code and stops with Ctrl-C.
+
+![The dashboard in the middle of the replay](docs/dashboard.png)
 
 ## Result of a real run
 
