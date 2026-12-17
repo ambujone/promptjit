@@ -39,6 +39,23 @@ What this does not show:
 - The big model is not always right. The two models together served 453 answers. 45 of them differ from the category that a person chose and for the big model it is 39 on the same messages.
 - Most calls of this test were there to collect training data. It says nothing about money saved.
 
+## Test on messages that nobody had used before
+
+After that run both small models answered 1,300 messages that were not used for training, thresholds or alarm levels. The marks were written down first and the test ran once, on 2026-12-17.
+
+| what | mark | result |
+|---|---|---|
+| First model: normal messages it answers itself | at least 70% | 859 of 1,000 (85.9%) |
+| Those that differ from the big model | at most 5% | 27 (3.1%, upper limit 4.3%) |
+| All calls are back at the big model within 100 calls when half the messages are about the new topic | in 95% of 500 random orders | in all of them, after 17 calls (median) |
+| Moved back by mistake within 300 normal calls | in at most 10% of the orders | in 4.4% |
+| Second model: old and new topic half and half | at least 50% | 67.9% |
+| Those that differ from the big model | at most 5% | 2.1% |
+
+On the new topic alone the first model is unsure about most messages. It answers 22 of 300 and 14 of those are wrong. That is why the calls must move back fast. For the second model it is 6 of 176 (3.4%, upper limit 6.6%).
+
+The 500 orders draw from the same 1,300 messages. They are bank messages from 2020 and other data will give other numbers.
+
 ## Use it with your app
 
 You need a Mac with Apple silicon or Linux with an NVIDIA GPU. The test above ran on Linux. Training on a Mac was not tested with a whole run yet.
