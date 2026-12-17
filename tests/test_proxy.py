@@ -499,6 +499,12 @@ class Training(ProxyTest):
         self.assertIn("out of memory", training["error"])
         self.assertIsNone(training["need"])
 
+    def test_a_frugl_without_token_probabilities_is_named_as_the_reason(self):
+        self.start()
+        self.send(0, 300, " old frugl")
+        self.assertIn("use a newer one", self.ends("failed")["error"])
+        self.assertEqual(self.group()["phase"], "waiting")
+
     def test_a_failed_export_and_a_crash_leave_no_files(self):
         left = [os.path.join(self.folder.name, "state", *p) for p in (("training",), ("models", "old.part"))]
         for folder in left:

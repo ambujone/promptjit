@@ -90,6 +90,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         token = dict(token=answer, logprob=logprob, top_logprobs=[dict(token=answer, logprob=logprob), dict(token="x", logprob=-9.0)])
         reply = dict(choices=[dict(index=0, message=dict(role="assistant", content=answer), logprobs=dict(content=[token]),
                                    finish_reason="stop")], usage=dict(prompt_tokens=1, completion_tokens=1, total_tokens=2))
+        if "old frugl" in text:
+            del reply["choices"][0]["logprobs"]
         data = json.dumps(reply).encode()
         self.send_response(200)
         self.send_header("Content-Length", str(len(data)))

@@ -19,7 +19,7 @@ from . import prompts
 from .big import NOT_PASSED, answer_of
 from .engine import Group
 from .guard import shape
-from .local import LocalError
+from .local import LocalError, OldFrugl
 from .train import TrainError, split
 
 MAX_SHADOW_JOBS = 64  # more shadow calls than this may not wait for the small model. The rest is not compared
@@ -333,6 +333,8 @@ class Proxy:
             try:
                 small, doubt, _ = self._ask_small(settings, local, request, shapes)
                 return doubt, not settings.guard.same(request["messages"], small, answer)
+            except OldFrugl as e:
+                raise TrainError(str(e)) from e
             except LocalError:
                 self.closing.wait(0.5)  # until a server that died is noticed
         return math.inf, True  # such a call goes to the big model in the live phase too

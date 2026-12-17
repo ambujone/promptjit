@@ -15,6 +15,10 @@ class LocalError(Exception):
     pass
 
 
+class OldFrugl(LocalError):
+    pass
+
+
 def doubt_of(tokens):
     """About the chance that the model would have written another answer, from the tokens' log probabilities."""
     total = 0.0
@@ -121,7 +125,8 @@ class Local:
             choice = reply["choices"][0]
             tokens = (choice.get("logprobs") or {}).get("content")
             if tokens is None:
-                raise LocalError("the local server gave no token probabilities, use a newer frugl")
+                self.last_line = "this frugl gives no token probabilities, use a newer one"
+                raise OldFrugl(self.last_line)
             whole = tokens and choice.get("finish_reason") == "stop"
             return choice["message"]["content"] or "", doubt_of(tokens) if whole else math.inf, reply.get("usage")
         except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, IndexError) as e:
