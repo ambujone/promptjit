@@ -63,6 +63,9 @@ select { margin-left: auto; }
 #controls input { flex: 1; min-width: 0; min-height: 44px; accent-color: var(--small); }
 button { min-width: 88px; }
 #trouble { margin: 8px 0 0; font-size: 18px; }
+#login { margin: 8px 0 0; font-size: 18px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#login[hidden] { display: none; }
+#login input { font: inherit; min-height: 44px; padding: 8px 12px; border: 1px solid var(--axis); border-radius: 10px; background: var(--card); color: var(--fg); }
 
 /* The three answers */
 #answers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 0; }
@@ -131,6 +134,7 @@ footer a { color: inherit; }
   </header>
   <noscript><p>This page replays one recorded promptjit run and needs JavaScript. <a href="https://github.com/ambujone/promptjit#result-of-a-real-run">The table on GitHub</a> has the same run.</p></noscript>
   <p id="trouble" role="status" hidden></p>
+  <form id="login" hidden><label for="key">This promptjit needs a team key.</label> <input id="key" type="password" autocomplete="off"> <button type="submit">Open</button></form>
   <section id="replay" aria-label="Replay" hidden>
     <p><b>Replay, not live.</b> <span id="about"></span></p>
     <div id="controls">
@@ -195,6 +199,7 @@ const count = n => n.toLocaleString("en-US");
 const when = t => new Date(1000 * t).toLocaleString("en-GB", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
 const percent = (x, digits = 1) => x == null ? "none yet" : (100 * x).toFixed(digits) + "%";
 let data = null, chosen = null, shown = null, playing = false, hover = null, timer = null;
+let key = sessionStorage.getItem("promptjit-key");  // a team key, when this promptjit needs one
 
 function make(tag, attributes, parent, text) {
   const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
@@ -457,7 +462,12 @@ function play(on) {
 
 async function load() {
   try {
-    const reply = await fetch("history.json");
+    const reply = await fetch("history.json", key ? {headers: {Authorization: "Bearer " + key}} : {});
+    if (reply.status === 401) {
+      $("login").hidden = false;
+      $("trouble").hidden = true;
+      return;
+    }
     if (!reply.ok) throw new Error();
     data = await reply.json();
     $("trouble").hidden = data.groups.length > 0;
@@ -490,6 +500,13 @@ async function load() {
 }
 
 $("groups").onchange = () => { chosen = $("groups").value; show(); };
+$("login").onsubmit = event => {
+  event.preventDefault();
+  key = $("key").value.trim();
+  sessionStorage.setItem("promptjit-key", key);
+  $("login").hidden = true;
+  load();
+};
 document.querySelector("details").ontoggle = () => show();
 addEventListener("resize", () => data && show());
 load();
