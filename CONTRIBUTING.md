@@ -39,6 +39,8 @@ If you change the rules in `engine.py`, also run `python3 -m tests.measure`. It 
 | `prompts.py` | groups calls by their prompt |
 | `store.py` | the log of calls and the saved state in SQLite |
 | `access.py` | team keys and limits |
+| `versions.py` | the versions of each small model and their reports |
+| `audit.py` | the audit log and the check of its chain |
 | `big.py` | calls to the big model |
 | `local.py` | starts and stops the small model with `frugl serve` |
 | `train.py` | trains a small model with frugl |
