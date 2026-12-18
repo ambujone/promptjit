@@ -18,8 +18,8 @@ CREATE INDEX IF NOT EXISTS points_of ON points (grp);
 # Added later, so an old file gets them too. The tokens of a call are those of the model that answered it. In checks they are
 # the big model's tokens of a check of a local answer. `guessed` is 1 when they were counted from the text. local_seconds is
 # the time that the small model spent on the call, also when its answer was not used. cost is the dollars that the big
-# model's API reported for the call, as OpenRouter does, or null.
-COLUMNS = {"calls": ("prompt_tokens INTEGER", "completion_tokens INTEGER", "guessed INTEGER", "local_seconds REAL", "cost REAL"),
+# model's API reported for the call, as OpenRouter does, or null. team is the team whose key the call carried, or null.
+COLUMNS = {"calls": ("prompt_tokens INTEGER", "completion_tokens INTEGER", "guessed INTEGER", "local_seconds REAL", "cost REAL", "team TEXT"),
            "checks": ("prompt_tokens INTEGER", "completion_tokens INTEGER", "guessed INTEGER", "cost REAL")}
 
 
@@ -65,11 +65,12 @@ class Store:
                             [(*guess(json.loads(request)["messages"], big), id) for id, request, big in old.fetchall()])
         self.db.commit()
 
-    def call(self, group, key, served, model, status, request, answer, note=None, tokens=(None, None, None), local_seconds=None, cost=None):
+    def call(self, group, key, served, model, status, request, answer, note=None, tokens=(None, None, None), local_seconds=None, cost=None,
+             team=None):
         """tokens: (prompt, completion, guessed) of the model that answered. cost: the dollars that its API reported, or None."""
-        row = (time.time(), group, key, served, model, status, request, answer, note, *tokens, local_seconds, cost)
+        row = (time.time(), group, key, served, model, status, request, answer, note, *tokens, local_seconds, cost, team)
         return self.db.execute("INSERT INTO calls (time, grp, key, served, model, status, request, answer, note, prompt_tokens, "
-                               "completion_tokens, guessed, local_seconds, cost) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                               "completion_tokens, guessed, local_seconds, cost, team) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                                row).lastrowid
 
     def check(self, call, small, big, doubt, wrong, tokens=(None, None, None), cost=None):
