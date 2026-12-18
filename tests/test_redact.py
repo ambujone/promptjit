@@ -1,5 +1,6 @@
 import os
 import tempfile
+import time
 import unittest
 
 from promptjit.redact import Redactor, read_patterns
@@ -39,6 +40,12 @@ class Redact(unittest.TestCase):
         kept = redaction.request(dict(model="m", messages=[dict(role="user", content=[dict(type="text", text="I am a@b.com")])]))
         self.assertEqual(kept["messages"][0]["content"][0]["text"], "I am [EMAIL_1]")
         self.assertEqual(redaction.restore('{"email": "[EMAIL_1]", "other": "[EMAIL_7]"}'), '{"email": "a@b.com", "other": "[EMAIL_7]"}')
+
+    def test_long_texts_with_many_numbers_take_little_time(self):
+        for text in ("1 " * 100000, "AB12 " * 40000, "1234 " * 40000, "DE89 3704 " * 20000, "1-" * 100000, "a." * 100000):
+            started = time.process_time()
+            self.redacted(text)
+            self.assertLess(time.process_time() - started, 2, text[:10])  # under 0.5 on a Mac that does nothing else
 
     def test_own_patterns_come_first(self):
         with tempfile.TemporaryDirectory() as folder:

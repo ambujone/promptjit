@@ -9,61 +9,110 @@ PLACEHOLDER = re.compile(r"\[[A-Z][A-Z0-9_]*_\d+\]")
 NAME = re.compile(r"[A-Z][A-Z0-9_]*")
 
 
+LETTERS = {ord(c): str(i) for i, c in enumerate("ABCDEFGHIJKLMNOPQRSTUVWXYZ", 10)}
+IBAN_START = re.compile(r"[A-Z]{2}\d{2}")
+FOUR = 10 ** 6 % 97  # moves digits left by those of two letters and two digits
+DOUBLED = str.maketrans("0123456789", "0246813579")  # each digit times two, with the digits of the result added
+
+
 def luhn(digits):
     """True for a number whose last digit is the Luhn check digit of the rest, as on payment cards."""
-    total = sum(d if i % 2 == 0 else (2 * d - 9 if d > 4 else 2 * d) for i, d in enumerate(map(int, reversed(digits))))
-    return total % 10 == 0
+    return sum(map(int, digits[-1::-2] + digits[-2::-2].translate(DOUBLED))) % 10 == 0
 
 
-def iban(text):
-    """True for an IBAN with a right check number."""
-    text = text.replace(" ", "")
-    moved = text[4:] + text[:4]
-    return 15 <= len(text) <= 34 and int("".join(str(int(c, 36)) for c in moved)) % 97 == 1
-
-
-def digits(text):
-    return re.sub(r"\D", "", text)
+SHORTEST = 9  # digits of a phone number. Cards and IBANs have more
 
 
 class Numbers:
     """Numbers written in parts, such as 4111 1111 1111 1111. A run of parts can hold several numbers or none.
 
-    test() says if a stretch of whole parts is one number. The longest from the left that passes is replaced. A stretch has at
-    most `longest` characters.
+    last(parts, i) returns the last part of the longest number that starts with part i, or None. A part is (start, end, text).
+    With `read` it has read(text) in place of the text.
     """
 
-    def __init__(self, run, part, test, longest):
-        self.run, self.part, self.test, self.longest = re.compile(run), re.compile(part), test, longest
+    def __init__(self, run, part, last, read=str):
+        self.run, self.part, self.last, self.read = re.compile(run), re.compile(part), last, read
 
     def sub(self, replace, text):
-        return self.run.sub(lambda m: self._stretches(replace, m.group()), text)
-
-    def _stretches(self, replace, run):
-        parts, out, done, i = list(self.part.finditer(run)), [], 0, 0
-        while i < len(parts):
-            start, end = parts[i].start(), i
-            while end < len(parts) and parts[end].end() - start <= self.longest:
-                end += 1
-            found = next((j for j in range(end - 1, i - 1, -1) if self.test(run[start:parts[j].end()])), None)
-            if found is None:
-                i += 1
+        out, done = [], 0
+        for run in self.run.finditer(text):
+            if run.end() - run.start() < SHORTEST:
                 continue
-            out += [run[done:start], replace(run[start:parts[found].end()])]
-            done, i = parts[found].end(), found + 1
-        return "".join(out) + run[done:]
+            parts = [(*m.span(), self.read(m[0])) for m in self.part.finditer(text, *run.span())]
+            i = 0
+            while i < len(parts):
+                last = self.last(parts, i)
+                if last is not None:
+                    start, end = parts[i][0], parts[last][1]
+                    out += [text[done:start], replace(text[start:end])]
+                    done, i = end, last
+                i += 1
+        return "".join(out) + text[done:]
 
 
-CARD = re.compile(r"\d{13,19}|\d{4}(?:[ -]\d{4}){2,3}(?:[ -]\d{1,4})?|\d{4}[ -]\d{6}[ -]\d{4,5}")  # as cards print them
+def last_of_phone(parts, i):
+    """9 to 15 digits in at most 25 characters. Only the first part or one in brackets may be a single digit, as in +1 or (0)."""
+    start, count, plain, last = parts[i][0], 0, False, None
+    for j in range(i, len(parts)):
+        _, end, text = parts[j]
+        n = len(text.strip("+()"))
+        count += n
+        if count > 15 or end - start > 25 or plain and n == 1 and "(" not in text:
+            break
+        plain = plain or "(" not in text
+        if count >= SHORTEST:
+            last = j
+    return last
+
+
+def last_of_card(parts, i):
+    """Digits in the groups that cards use, such as 4-4-4-4 or 4-6-5, with a right check digit."""
+    first = parts[i][2]
+    if len(first) != 4:
+        return i if 13 <= len(first) <= 19 and luhn(first) else None
+    groups = [p[2] for p in parts[i:i + 5]]
+    sizes = [len(g) for g in groups]
+    fits = [n for n in (5, 4) if len(sizes) >= n and sizes[:n - 1] == [4] * (n - 1) and sizes[n - 1] <= 4]
+    fits += [3] if sizes[:3] in ([4, 4, 4], [4, 6, 4], [4, 6, 5]) else []
+    return next((i + n - 1 for n in fits if luhn("".join(groups[:n]))), None)
+
+
+def iban_part(text):
+    """(length, the first four as a number, the rest as a number, the factor that moves digits left by the rest) of a part.
+
+    Letters count as 10 to 35. Only a part that can start an IBAN has the first four apart, the others have None there.
+    """
+    starts = IBAN_START.match(text)
+    number = (text[4:34] if starts else text[:34]).translate(LETTERS)  # none is longer than 34
+    return len(text), int(text[:4].translate(LETTERS)) if starts else None, int(number or 0) % 97, pow(10, len(number), 97)
+
+
+def last_of_iban(parts, i):
+    """15 to 34 letters and digits. With the first four moved to the end the number must leave 1 when divided by 97."""
+    start, _, (_, first, _, _) = parts[i]
+    if first is None:
+        return None
+    count, rest, last = 0, 0, None
+    for j in range(i, len(parts)):
+        _, end, (length, again, number, factor) = parts[j]
+        if j > i and again is not None:  # it looks like a start too, but here its first four come before the rest
+            number, factor = (again * factor + number) % 97, factor * FOUR % 97
+        count += length
+        if count > 34 or end - start > 42:
+            break
+        rest = (rest * factor + number) % 97
+        if count >= 15 and (rest * FOUR + first) % 97 == 1:
+            last = j
+    return last
+
+
 # (name, rule). The user's patterns come first, then these in this order.
 BUILT_IN = (
     ("EMAIL", re.compile(r"(?<![\w.%+-])[\w.%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")),
-    ("IBAN", Numbers(r"\b[A-Z]{2}\d{2}[A-Z0-9]*(?: [A-Z0-9]+)*\b", r"[A-Z0-9]+", lambda t: re.match(r"[A-Z]{2}\d{2}", t) and iban(t), 42)),
-    ("CARD", Numbers(r"(?<![\w.+-])\d+(?:[ -]\d+)*(?![\w-]|\.\d)", r"\d+", lambda t: CARD.fullmatch(t) and luhn(digits(t)), 30)),
-    # 9 to 15 digits with spaces, hyphens or brackets between them. Dates have 8 and IP addresses use dots.
-    # Only the first part or one in brackets may be a single digit, as in +1 or (0).
-    ("PHONE", Numbers(r"(?<![\w.+-])\+?\(?\d+\)?(?:(?:[ -]|(?<=\)))\(?\d+\)?)*(?![\w-]|\.\d)", r"\+?\(?\d+\)?",
-                      lambda t: 9 <= len(digits(t)) <= 15 and all(len(p) > 1 for p in re.findall(r"(?<![(\d])\d+", t)[1:]), 25)),
+    ("IBAN", Numbers(r"\b[A-Z]{2}\d{2}[A-Z0-9]*(?: [A-Z0-9]+)*\b", r"[A-Z0-9]+", last_of_iban, iban_part)),
+    ("CARD", Numbers(r"(?<![\w.+-])\d+(?:[ -]\d+)*(?![\w-]|\.\d)", r"\d+", last_of_card)),
+    # The parts are split by spaces, hyphens or brackets. IP addresses use dots.
+    ("PHONE", Numbers(r"(?<![\w.+-])\+?\(?\d+\)?(?:(?:[ -]|(?<=\)))\(?\d+\)?)*(?![\w-]|\.\d)", r"\+?\(?\d+\)?", last_of_phone)),
 )
 
 
