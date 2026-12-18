@@ -245,6 +245,8 @@ docker run --rm --network none -v "$PWD:/logs:ro" promptjit check /logs/calls.js
 
 To train and run a small model promptjit starts frugl itself. So frugl has to be where promptjit runs. Run promptjit on the host as in [Use it with your app](#use-it-with-your-app). Or build an image of your own with promptjit, frugl, a C compiler and the `ps` command. For an NVIDIA GPU start from an image with the CUDA toolkit because frugl needs `nvcc`. Run it with `--gpus all`. That needs NVIDIA's Container Toolkit on the host. We have not tried such an image.
 
+To run promptjit with no internet see [the offline guide](docs/offline.md).
+
 ## How it trains
 
 The training starts by itself when a group is hot, no model may try and the big model has answered `after` separate messages (2,000). Messages from `import` count too. You can also start it with 300 or more:
