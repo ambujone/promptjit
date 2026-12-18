@@ -114,7 +114,10 @@ class Entry:
         self.train_seconds = (state or {}).get("train_seconds", 0.0)  # all trainings together
         self.versions = (state or {}).get("versions", [])  # see versions.py
         self.held = (state or {}).get("held", False)  # moved back to the big model by hand, so the next model waits for approval
-        self.audited = (state or {}).get("audited", self.group.epoch)  # the epoch whose moves are in the audit log and the versions
+        self.audited = (state or {}).get("audited", self.group.epoch)  # the epoch whose moves are in the lines and the versions
+        self.lines = (state or {}).get("lines", [])  # for the audit log, until they are written there
+        self.unwritten = (state or {}).get("unwritten", [])  # the numbers of the versions whose report is not written yet
+        self.reports_due = bool(self.unwritten)
         self.since = (state or {}).get("since")  # the call number and the costs at the last change of phase
         if self.since and set(self.since["costs"]) != set(savings.EMPTY):  # from an older promptjit, so the count starts again
             self.since = None
@@ -141,7 +144,7 @@ class Entry:
                 move.append(time.time())
         return dict(fixed=self.fixed, shapes=self.shapes, group=vars(self.group), trained=self.trained, training=self.training,
                     before_wait=self.before_wait, train_seconds=self.train_seconds, since=self.since, versions=self.versions, held=self.held,
-                    audited=self.audited)
+                    audited=self.audited, lines=self.lines, unwritten=self.unwritten)
 
     def current(self):
         """The version of the model that may try or serve, or None."""
@@ -172,6 +175,7 @@ class Proxy:
         manual: a model that passes its trial waits for approve() instead of serving.
         """
         self.audit = Audit(os.path.join(state_dir, "audit.jsonl")) if state_dir else None
+        self.audit_fails = False  # the last line could not be written
         self.reports, self.manual = state_dir and os.path.join(state_dir, "reports"), manual
         self.big, self.store, self.settings, self.default = big, store, settings, default
         self.redactor = redactor or Redactor()
@@ -235,21 +239,56 @@ class Proxy:
             version = versions.add(entry.versions, number, entry.local.model, entry.files, source, report)
             if entry.group.phase in ("pending", "live"):  # from a promptjit that kept no versions
                 versions.moved(version, entry.group.phase, "shadow", "it served before promptjit kept versions", entry.group, time.time())
-            self._write(name, entry, version)
+            self._changed(entry, version)
         for version in entry.versions:  # the files in the folder changed while promptjit was stopped
             if version["status"] == "serving" and version is not entry.current():
-                versions.stop(version, "replaced", "another model took its place", entry.group, time.time())
-                self._write(name, entry, version)
-        if entry.group.epoch != entry.audited:
-            self._moved(name, entry, {})
+                versions.stop(version, "replaced", "another model took its place" if entry.local else "its files cannot be read", entry.group,
+                              time.time())
+                self._changed(entry, version)
+        self._note(name, entry)
         return entry
 
-    def _write(self, name, entry, version):
-        versions.write(version, name, entry.settings.name or entry.fixed[:80])
+    def _note(self, name, entry, **action):
+        """Writes what changed to the audit log and the reports. A file that cannot be written never stops a call, so it is tried again later."""
+        if entry.group.epoch != entry.audited:
+            self._moved(name, entry, action)
+        try:
+            self._log(entry)
+        except OSError as e:
+            if not self.audit_fails:  # each call tries again, and one message is enough
+                print(f"promptjit: the audit log cannot be written, its lines wait until it can: {e}", flush=True)
+            self.audit_fails = True
+        if entry.reports_due:
+            self._write_reports(name, entry)
 
-    def _audit(self, event, **fields):
+    @staticmethod
+    def _changed(entry, version):
+        """The report of this version has to be written again."""
+        entry.reports_due = True
+        if version["version"] not in entry.unwritten:
+            entry.unwritten.append(version["version"])
+
+    def _write_reports(self, name, entry):
+        """A report that cannot be written waits for the next change of the group."""
+        entry.reports_due = False
+        for number in list(entry.unwritten):
+            try:
+                versions.write(versions.by_number(entry.versions, number), name, entry.settings.name or entry.fixed[:80])
+                entry.unwritten.remove(number)
+            except OSError as e:
+                print(f"promptjit: the report on version {number} of group {name} cannot be written: {e}", flush=True)
+
+    def _line(self, entry, event, **fields):
+        """One more line for the audit log. _log() writes it."""
         if self.audit:
-            self.audit.write(event, **fields)
+            entry.lines.append(dict(time=time.time(), event=event, **fields))
+
+    def _log(self, entry):
+        """Writes the lines of the group that wait to the audit log."""
+        while entry.lines:
+            self.audit.write(**entry.lines[0])
+            entry.lines.pop(0)
+            self.audit_fails = False
 
     def note_settings(self, settings):
         """Writes the settings to the audit log when they differ from the last ones there."""
@@ -270,29 +309,28 @@ class Proxy:
     def _save(self, name, entry, **action):
         """action: the event and who asked when a person changed the phase. Else a change of phase is an automatic switch."""
         entry.mark_phase()
-        if entry.group.epoch != entry.audited:
-            self._moved(name, entry, action)
+        self._note(name, entry, **action)
         if entry.group.mark() != entry.marked:
             entry.marked = entry.group.mark()
             self.store.point(name, entry.group.point())
         self.store.save(name, entry.state())
 
     def _moved(self, name, entry, action):
-        """Notes the group's new moves in the audit log and in the version of its model."""
+        """Notes the group's new moves in lines for the audit log and in the version of its model."""
         moves, version, now = entry.group.moves, entry.current(), time.time()
         first = len(moves) - (entry.group.epoch - entry.audited)
         for i in range(first, len(moves)):
             call, phase, reason = moves[i][:3]
             before = moves[i - 1][1] if i else "cold"
-            self._audit(action.get("event", "switch"), group=name, version=version and version["version"], folder=version and version["folder"],
-                        before=before, phase=phase, reason=reason, call=call, **{k: v for k, v in action.items() if k != "event"})
-            entry.audited += 1  # after the line, so that a full disk delays a line and does not lose it
+            self._line(entry, action.get("event", "switch"), group=name, version=version and version["version"], folder=version and version["folder"],
+                       before=before, phase=phase, reason=reason, call=call, **{k: v for k, v in action.items() if k != "event"})
             if version:
                 versions.moved(version, phase, before, reason, entry.group, now)
+        entry.audited = entry.group.epoch
         if version:
-            self._write(name, entry, version)
+            self._changed(entry, version)
 
-    def _leave(self, name, entry, reason):
+    def _leave(self, entry, reason):
         """The version that may try or serve now gives its place to another one."""
         version = entry.current()
         if version and version["status"] == "serving":
@@ -300,7 +338,7 @@ class Proxy:
         elif version and version["status"] in ("trial", "pending"):
             version.update(status="replaced", reason=reason)
         if version:
-            self._write(name, entry, version)
+            self._changed(entry, version)
 
     def close(self):
         self.closing.set()
@@ -391,7 +429,7 @@ class Proxy:
                     _run(self.checks, self._check, name, entry, epoch, key, call, request, headers, small, doubt, hidden)
                 if where == "big":
                     note = "unsure or failed the check"
-            except (LocalError, sqlite3.Error, OSError) as e:  # an OSError is a full disk
+            except (LocalError, sqlite3.Error) as e:
                 where, note = "big", hidden.text(str(e))
         if where != "big":
             return app.answer(request, call, small, usage)
@@ -504,7 +542,7 @@ class Proxy:
             if entry.training["state"] in BUSY:
                 raise TrainError("a training of this group runs already")
             self._queue(name, entry)
-            self._audit("train", group=name, team=team)
+            self._line(entry, "train", group=name, team=team)
             self._save(name, entry)
             return name
 
@@ -537,8 +575,8 @@ class Proxy:
                     group.stop("moved back to the big model by hand" if group.phase == "live" else "stopped by hand before it served")
                     self._save(name, entry, event="rollback", team=team)
                 else:
-                    self._audit("rollback", group=name, version=None, before=group.phase, phase=group.phase,
-                                reason="the next model waits for approval", team=team)
+                    self._line(entry, "rollback", group=name, version=None, before=group.phase, phase=group.phase,
+                               reason="the next model waits for approval", team=team)
                     self._save(name, entry)
                 return name, "big", group.phase
             if to is None:
@@ -562,7 +600,7 @@ class Proxy:
             if files != target["files"]:
                 raise ValueError(f"the files of version {target['version']} changed since it served")
             if target is not current:
-                self._leave(name, entry, reason)
+                self._leave(entry, reason)
             entry.local, entry.files = local, files
             entry.trained = None if target["folder"] == entry.settings.model else target["folder"]
             entry.held, group.approval = False, self.manual
@@ -633,11 +671,11 @@ class Proxy:
             version = versions.add(entry.versions, number, folder, files, "trained", os.path.join(folder, "report"), training=made)
             if not good:
                 version.update(status="refused", reason="refused: wrong too often on the held-out messages even when it is sure")
-            self._audit("trained", group=name, version=number, folder=folder, status=version["status"], data_sha256=made["data_sha256"],
-                        examples=made["examples"], held_out=held_out)
-            self._write(name, entry, version)
+            self._line(entry, "trained", group=name, version=number, folder=folder, status=version["status"], data_sha256=made["data_sha256"],
+                       examples=made["examples"], held_out=held_out)
+            self._changed(entry, version)
             if good:
-                self._leave(name, entry, f"version {number} is on trial")
+                self._leave(entry, f"version {number} is on trial")
                 entry.local, entry.files, entry.trained = local, files, folder
                 # Old logs are never proof in the trial, even the messages that the training left out
                 entry.group.new_model(model, results, {key for key, _, _ in rows} | imported)

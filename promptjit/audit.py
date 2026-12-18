@@ -29,9 +29,9 @@ class Audit:
                 f.write(b"\n")
 
     def write(self, event, **fields):
-        """Adds one line and returns it as a dict."""
+        """Adds one line and returns it as a dict. A line that had to wait brings its own `time`."""
         with self.lock:
-            entry = dict(time=time.time(), event=event, **fields, prev=self.last)
+            entry = dict(dict(time=time.time(), event=event), **fields, prev=self.last)
             line = json.dumps(entry)
             size = os.path.getsize(self.path)
             try:
