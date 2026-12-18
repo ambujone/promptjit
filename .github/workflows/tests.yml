@@ -1,0 +1,62 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-24.04  # newer ones have no Python 3.9
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.9", "3.13"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python3 -m unittest
+
+  # Builds the image and runs it as the README says. Nothing is published.
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t promptjit .
+      - name: The proxy starts and Docker finds it healthy
+        run: |
+          mkdir config
+          echo '{"big_model": {"base_url": "http://127.0.0.1:9/v1", "model": "none", "key_env": "BIG_MODEL_API_KEY"}, "team_keys": "teams.txt"}' > config/config.json
+          echo 'search made-up-key-for-this-test' > config/teams.txt
+          chmod 700 config && chmod 600 config/*
+          sudo chown -R 10001 config
+          export BIG_MODEL_API_KEY=made-up
+          docker run -d --name promptjit -p 127.0.0.1:8400:8400 \
+            -v "$PWD/config:/config:ro" \
+            -v promptjit-state:/home/promptjit/.promptjit \
+            -e BIG_MODEL_API_KEY \
+            promptjit
+          for _ in $(seq 60); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' promptjit)" = healthy ] && break
+            sleep 1
+          done
+          docker logs promptjit 2>&1 | tee log.txt
+          if grep -q Traceback log.txt; then exit 1; fi
+          curl -fsS http://127.0.0.1:8400/healthz
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8400/metrics)" = 401
+          curl -fsS -H 'Authorization: Bearer made-up-key-for-this-test' http://127.0.0.1:8400/metrics | grep '^promptjit_ungrouped_calls_total 0$'
+          test "$(docker inspect -f '{{.State.Health.Status}}' promptjit)" = healthy
+          test "$(docker exec promptjit id -u)" != 0
+          docker stop promptjit
+          test "$(docker inspect -f '{{.State.ExitCode}}' promptjit)" = 0
+      - name: Old logs are checked with no network
+        run: |
+          echo '{"messages": [{"role": "system", "content": "Sort the message."}, {"role": "user", "content": "hello"}, {"role": "assistant", "content": "greeting"}]}' > calls.jsonl
+          docker run --rm --network none -v "$PWD:/logs:ro" promptjit check /logs/calls.jsonl
