@@ -20,7 +20,7 @@ from . import ops, prompts, savings
 from .access import Access, Spend
 from .big import NOT_PASSED, answer_of
 from .engine import Group
-from .guard import shape
+from .guard import label, shape
 from .local import LocalError, OldFrugl
 from .train import TrainError, split
 
@@ -246,7 +246,7 @@ class Proxy:
             try:
                 small, doubt, usage, seconds = ask_small()
                 with self.lock:
-                    where = group.live(epoch, doubt, self.rng)
+                    where = group.live(epoch, doubt, self.rng, label(small))
                     if where == "check" and self._over():  # the next local answer is checked instead
                         group.check_failed(epoch)
                         where = "local"
@@ -301,7 +301,7 @@ class Proxy:
             with self.lock:
                 self.shadow_jobs -= 1
         with self.lock:
-            entry.group.shadow(epoch, key, doubt, wrong)
+            entry.group.shadow(epoch, key, doubt, wrong, label(small))
             self.store.check(call, small, answer, doubt, wrong)
             self.store.spent(call, seconds)
             entry.costs["local_seconds"] += seconds

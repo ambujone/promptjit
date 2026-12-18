@@ -180,11 +180,12 @@ class ProxyTest(unittest.TestCase):
         """
         return "".join(chr(107 + int(c)) for c in str(i)) + " please"
 
-    def take_over(self):
+    def take_over(self, message=None):
         """Sends calls until the small model takes over. Returns the number of calls."""
+        message = message or self.word
         for i in range(1, 2000):
-            text, small = self.answer(self.word(i))
-            self.assertEqual(text, self.word(i).split()[0])
+            text, small = self.answer(message(i))
+            self.assertEqual(text, message(i).split()[0])
             if small:
                 return i
             if i % 20 == 0:  # let the shadow calls catch up
@@ -274,6 +275,17 @@ class Compiling(ProxyTest):
         group = self.group()
         self.assertEqual(group["moves"][-1]["reason"], "moved back: 5 wrong in the last 20 checks")
         self.assertEqual(self.answer("after differs"), ("after", False))
+
+    def test_answers_it_never_gave_in_its_trial_move_back(self):
+        self.start()
+        labels = ("alpha", "beta", "gamma")
+        self.take_over(lambda i: f"{labels[i % 3]} {self.word(i)}")
+        calls = 0
+        while self.group()["phase"] == "live":
+            calls += 1
+            self.assertLess(calls, 20)
+            self.assertEqual(self.answer(f"delta {self.word(5000 + calls)}")[0], "delta")
+        self.assertEqual(self.group()["moves"][-1]["reason"], "moved back: too many answers that it never gave in its trial")
 
     def test_status(self):
         self.start()
