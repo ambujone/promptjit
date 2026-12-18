@@ -1,10 +1,12 @@
 import json
 import math
+import os
 import random
+import tempfile
 import unittest
 
 from promptjit.engine import BURST, Group, Tally, upper_bound
-from promptjit.replay import play
+from promptjit.replay import play, read
 
 
 def shadowing():
@@ -189,6 +191,13 @@ class NewAnswers(unittest.TestCase):
         for i in range(100):
             group.live(group.epoch, 0.1, SKIP, f"new answer {i}")
         self.assertEqual(group.phase, "live")
+
+    def test_a_replay_reads_the_small_answers_as_labels(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "calls.jsonl")
+            with open(path, "w") as f:
+                f.write('{"key": "a", "doubt": 0.1, "wrong": false, "small": " Card_lost."}\n{"key": "b", "doubt": null, "wrong": true}\n')
+            self.assertEqual(read(path), {"calls": [("a", 0.1, False, "card_lost"), ("b", math.inf, True, None)]})
 
     def test_a_group_saved_before_the_watch_loads_with_it_off(self):
         state = vars(serving())
