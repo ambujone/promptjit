@@ -81,12 +81,37 @@ def rounded(value):
     return round(value, 5) if isinstance(value, float) else value
 
 
+SITE = "https://ambujone.github.io/promptjit/"
+DESCRIPTION = ("A replay of one recorded promptjit run on bank messages. "
+               "It shows how much work the small AI takes over and its error against your limit.")
+HEAD = f"""<title>Replay of a recorded promptjit run | promptjit</title>
+<link rel="canonical" href="{SITE}dashboard/">
+<meta name="description" content="{DESCRIPTION}">
+<meta property="og:type" content="website">
+<meta property="og:url" content="{SITE}dashboard/">
+<meta property="og:title" content="Replay of a recorded promptjit run">
+<meta property="og:description" content="{DESCRIPTION}">
+<meta property="og:image" content="{SITE}og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Two squares drawn to scale. Of 1,000 new messages the tiny AI answered 859 and the AI 60 times its size answered 141.">
+<meta name="twitter:card" content="summary_large_image">"""
+NOSCRIPT = f"""  </header>
+  <noscript><p>This page replays one recorded promptjit run and needs JavaScript. <a href="https://github.com/ambujone/promptjit#result-of-a-real-run">The table on GitHub</a> has the same run.</p></noscript>"""
+
+
 def dashboard_files():
-    """The dashboard asks for history. A web server without Python needs the ending to send the right type."""
+    """The dashboard asks for history. A web server without Python needs the ending to send the right type.
+
+    The copy on the web also gets the tags that search engines and link previews read.
+    """
     with open(PAGE, encoding="utf-8") as f:
         page = f.read()
-    assert page.count('fetch("history")') == 1
-    return {"index.html": page.replace('fetch("history")', 'fetch("history.json")'),
+    for old in ('fetch("history")', "<title>promptjit</title>", "  </header>"):
+        assert page.count(old) == 1, old
+    page = page.replace('fetch("history")', 'fetch("history.json")')
+    page = page.replace("<title>promptjit</title>", HEAD).replace("  </header>", NOSCRIPT)
+    return {"index.html": page,
             "history.json": json.dumps(rounded(demo.play()), separators=(",", ":")) + "\n"}
 
 
