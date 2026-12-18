@@ -185,8 +185,8 @@ class ProxyTest(unittest.TestCase):
                 return i
             if i % 20 == 0:  # let the shadow calls catch up
                 before = self.group()["shadow_progress"]
-                self.wait(lambda: self.group()["phase"] != "shadow" or self.group()["shadow_progress"]["calls"] % 5 == 0 or
-                          self.group()["shadow_progress"] != before)
+                self.wait(lambda: (g := self.group())["phase"] != "shadow" or g["shadow_progress"]["calls"] % 5 == 0 or
+                          g["shadow_progress"] != before)
         self.fail(f"no takeover: {self.status()}")
 
 
@@ -457,7 +457,7 @@ class Training(ProxyTest):
         for i in range(start, stop):
             before = self.group()["shadow_progress"]["calls"]
             self.send(i, i + 1)
-            self.wait(lambda: self.group()["phase"] == "live" or self.group()["shadow_progress"]["calls"] > before)
+            self.wait(lambda: (g := self.group())["phase"] == "live" or g["shadow_progress"]["calls"] > before)
 
     def ends(self, state):
         self.wait(lambda: self.group()["training"]["state"] in ("swapped in", "refused", "failed", "stopped"), 30)
