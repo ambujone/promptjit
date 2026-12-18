@@ -100,13 +100,17 @@ class ProxyTest(unittest.TestCase):
         with open(os.path.join(self.model, "model.safetensors"), "w") as f:
             f.write(data)
 
-    def start(self, wait=True, **more):
+    def write_config(self, **more):
         config = dict(port=0, state_dir="state", hot_after=5, local_timeout=1, frugl=os.path.join(HERE, "fake_frugl.py"), frugl_args=[],
                       big_model=dict(base_url=f"http://127.0.0.1:{self.big.server_port}/inference/v1", model="auto", key_env="BIG_KEY", timeout=1),
                       groups=[dict(name="sorting", match="Sort the", model="model")])
         path = os.path.join(self.folder.name, "config.json")
         with open(path, "w") as f:
             json.dump(dict(config, **more), f)
+        return path
+
+    def start(self, wait=True, **more):
+        path = self.write_config(**more)
         self.process = subprocess.Popen([sys.executable, "-m", "promptjit", path], cwd=os.path.dirname(HERE), stdout=subprocess.PIPE,
                                         env=dict(os.environ, BIG_KEY=KEY), text=True)
         line = self.process.stdout.readline()
@@ -403,13 +407,16 @@ class Tokens(ProxyTest):
 
 class Training(ProxyTest):
     def start(self, model=None, after=300, **more):
+        super().start(**self.settings(model, after), **more)
+
+    def settings(self, model, after):
         base = os.path.join(self.folder.name, "base")
         os.makedirs(base, exist_ok=True)
         for name in ("config.json", "tokenizer.json", "model.safetensors"):
             with open(os.path.join(base, name), "w") as f:
                 f.write("{}")
         group = dict(name="sorting", match="Sort the", small_system="Short.", **(dict(model=model) if model else {}))
-        super().start(groups=[group], train=dict(base="base", after=after, again_after=50, args=[]), **more)
+        return dict(groups=[group], train=dict(base="base", after=after, again_after=50, args=[]))
 
     def send(self, start, stop, more=""):
         for i in range(start, stop):
@@ -467,6 +474,32 @@ class Training(ProxyTest):
         self.assertEqual((self.group()["phase"], self.group()["shadow_progress"]["separate"]), ("shadow", 149))
         self.shadowed(449, 450)
         self.assertEqual((self.group()["phase"], self.group()["takeover_proof"]["separate"]), ("live", 150))
+
+    def test_old_logs_train_the_first_model_and_never_count_in_the_trial(self):
+        path = os.path.join(self.folder.name, "old.jsonl")
+        with open(path, "w") as f:
+            for i in list(range(300)) + list(range(1000, 1010)):  # half of them name no model, so they get the one of the config
+                ask = dict(messages=[dict(role="system", content=SYSTEM), dict(role="user", content=self.word(i))], **({"model": "auto"} if i % 2 else {}))
+                answer = self.word(i).split()[0] if i < 1000 else ""  # an empty answer is left out of the training
+                f.write(json.dumps(dict(ask, response=dict(choices=[dict(message=dict(content=answer), finish_reason="stop")]))) + "\n")
+        config = self.write_config(**self.settings(None, 2000))
+        load = [sys.executable, "-m", "promptjit", config, "import", path]
+        self.assertIn("Imported 310 answers into 1 prompt.", subprocess.run(load, cwd=os.path.dirname(HERE), capture_output=True, text=True).stdout)
+        self.assertIn("Left out 310 copies", subprocess.run(load, cwd=os.path.dirname(HERE), capture_output=True, text=True).stdout)
+
+        self.start(after=2000)
+        self.assertEqual((self.group()["phase"], self.group()["training"]["answers"]), ("cold", 310))
+        self.assertIn("queued", self.command().stdout)
+        self.assertEqual(self.ends("swapped in")["held_out"], dict(calls=150, wrong=0))
+        self.send(0, 6)  # the big model answers until the group is hot
+        self.shadowed(6, 300)  # known from the old log, so they prove nothing
+        self.shadowed(1000, 1010)  # not even when the training left them out
+        self.assertEqual((self.group()["phase"], self.group()["shadow_progress"]["separate"]), ("shadow", 0))
+        self.shadowed(300, 449)
+        self.assertEqual((self.group()["phase"], self.group()["shadow_progress"]["separate"]), ("shadow", 149))
+        self.shadowed(449, 450)
+        self.assertEqual((self.group()["phase"], self.group()["takeover_proof"]["separate"]), ("live", 150))
+        self.assertEqual(len(self.status()["groups"]), 1)  # the live calls joined the group of the old ones
 
     def test_a_restart_keeps_the_trained_model(self):
         self.start()
@@ -655,7 +688,8 @@ class WhenToTrain(unittest.TestCase):
 class FullDisk(unittest.TestCase):
     def test_the_app_gets_the_big_answer_when_the_log_fails(self):
         class Store:
-            groups = dict
+            groups = imported_groups = dict
+            imported = staticmethod(lambda group=None: [])
             def call(self, *args, **more):
                 raise sqlite3.OperationalError("disk is full")
 

@@ -1,10 +1,13 @@
-"""Old calls of the big model: which prompts repeat and if they could move to a small model.
+"""Old calls of the big model: which prompts repeat and their answers as the first training data.
 
-    python3 -m promptjit check FILE...  shows it and changes nothing
+    python3 -m promptjit check FILE...               shows it and changes nothing
+    python3 -m promptjit config.json import FILE...  keeps the answers for training
 
 Calls are grouped as the proxy groups them. See logs.py for the kinds of file.
 """
 import collections
+import hashlib
+import json
 
 from . import prompts
 from .train import AFTER, LATEST
@@ -119,7 +122,48 @@ def check(calls, broken, paths, out=print):
     out(line + ".")
     out("This cannot tell if a small model will be good enough for them. promptjit finds that out in a trial on new calls. "
         "Until the small model passes it the big model answers every call.")
+    if ready:
+        out("To train on these answers: python3 -m promptjit config.json import " + " ".join(paths))
 
 
 def tokens(n):
     return f"{n / 1e6:.1f}M" if n >= 1e6 else f"{n / 1e3:.1f}K" if n >= 1e4 else f"{n:,}"
+
+
+def load(store, calls, model, name_of, after, out=print):
+    """Adds the answers in old calls to the store as imported calls. A call that is there already is left out.
+
+    They count as training data. They never count as proof in the trial, which uses new calls only.
+    name_of: fixed part -> the name of its group in the config, or None. after: separate messages that start a training.
+    """
+    marks, added, copies, missing, reasons = store.marks(), collections.Counter(), 0, 0, collections.Counter()
+    fixed_of = {}
+    for call, request, group, fixed, key in grouped(calls, model):
+        if group is None:
+            reasons[fixed] += 1
+            continue
+        if call.answer is None:
+            missing += 1
+            continue
+        text = json.dumps(request, sort_keys=True)
+        mark = "imported " + hashlib.sha256(json.dumps([text, call.answer]).encode()).hexdigest()[:16]
+        if mark in marks:
+            copies += 1
+            continue
+        marks.add(mark)
+        store.call(group, key, "imported", request.get("model"), 200, text, call.answer, mark)
+        added[group] += 1
+        fixed_of.setdefault(group, fixed)
+
+    out(f"Imported {count(sum(added.values()), 'answer')} into {count(len(added), 'prompt')}.")
+    if copies:
+        out(f"Left out {count(copies, 'copy', 'copies')} of calls that were imported already.")
+    if missing:
+        out(f"Left out {count(missing, 'call')} without a whole answer.")
+    if reasons:
+        out(f"Left out {count(sum(reasons.values()), 'call')} that only the big model can answer: {why_big(reasons)}.")
+    for group, n in added.most_common():
+        separate = len({key for key, _, _ in store.answers(group)})
+        name = name_of(fixed_of[group]) or " ".join(fixed_of[group].split())[:60]
+        out(f"  {group}  {count(separate, 'separate message')}  can train: {can_train(separate, after)}  {name}")
+    return added

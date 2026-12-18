@@ -23,7 +23,10 @@ COLUMNS = {"calls": ("prompt_tokens INTEGER", "completion_tokens INTEGER", "gues
 
 
 class Store:
-    """calls and checks only grow. Use it under one lock. The log holds prompts, so only the owner can read it."""
+    """calls and checks only grow. Use it under one lock. The log holds prompts, so only the owner can read it.
+
+    A call is served "big", "local" or "imported". An imported one came from an old log of the big model.
+    """
 
     def __init__(self, folder):
         os.makedirs(folder, mode=0o700, exist_ok=True)
@@ -90,11 +93,26 @@ class Store:
                     **dict(zip(("check_calls", "check_in", "check_out", "check_guessed"), checks)))
 
     def answers(self, group):
-        """(key, request, answer) of each call that the big model answered, the oldest first. Checked local calls count too."""
-        rows = self.db.execute("SELECT key, request, answer, id FROM calls WHERE grp = ? AND served = 'big' AND answer IS NOT NULL "
-                               "UNION ALL SELECT key, request, big, id FROM calls JOIN checks ON checks.call = calls.id "
-                               "WHERE grp = ? AND served = 'local' ORDER BY id", (group, group))
+        """(key, request, answer) of each call that the big model answered, the oldest first. Checked local calls count too.
+
+        Imported calls come from older logs, so they come before the rest.
+        """
+        rows = self.db.execute("SELECT key, request, answer, served = 'imported' AS old, id FROM calls WHERE grp = ? AND served IN "
+                               "('big', 'imported') AND answer IS NOT NULL UNION ALL SELECT key, request, big, 0, id FROM calls "
+                               "JOIN checks ON checks.call = calls.id WHERE grp = ? AND served = 'local' ORDER BY old DESC, id", (group, group))
         return (row[:3] for row in rows)
+
+    def imported(self, group=None):
+        """(group, key, answer) of each imported call, the oldest first."""
+        return self.db.execute("SELECT grp, key, answer FROM calls WHERE served = 'imported' AND grp = coalesce(?, grp) ORDER BY id", (group,))
+
+    def imported_groups(self):
+        """{group: one of its requests} for the groups that only imported calls know."""
+        return dict(self.db.execute("SELECT grp, request FROM calls WHERE served = 'imported' AND grp NOT IN (SELECT id FROM groups) GROUP BY grp"))
+
+    def marks(self):
+        """The notes of the imported calls. Each names the call and its answer, so a call is imported once."""
+        return {note for note, in self.db.execute("SELECT note FROM calls WHERE served = 'imported'")}
 
     def point(self, group, point):
         self.db.execute("INSERT INTO points VALUES (?, ?, ?)", (group, point["phase"], json.dumps(point)))

@@ -104,6 +104,11 @@ class Entry:
         return savings.estimate(self.costs, self.group.calls, (self.since["call"], self.since["costs"]), self.group.phase,
                                 self.train_seconds, price, hourly)
 
+    def add_shape(self, answer):
+        """Notes the shape of one answer of the big model, for the default check."""
+        if shape(answer) not in self.shapes and len(self.shapes) < MAX_SHAPES:
+            self.shapes.append(shape(answer))
+
     def state(self):
         for move in self.group.moves:
             if len(move) == 3:  # the engine has no clock
@@ -139,10 +144,15 @@ class Proxy:
         self.trainer, self.train_after = trainer, train_after
         self.closing = threading.Event()
         self.entries = {}
-        for name, state in store.groups().items():
+        found = {name: (state["fixed"], state) for name, state in store.groups().items()}
+        found.update({name: (prompts.split(json.loads(request))[0], None) for name, request in store.imported_groups().items()})
+        for name, (fixed, state) in found.items():
             answered = {key for key, _, _ in store.answers(name)} if trainer else ()
-            self.entries[name] = Entry(self._settings(state["fixed"]), state["fixed"], hot_after, self._local, state, answered, store.totals(name))
-            store.save(name, self.entries[name].state())
+            self.entries[name] = Entry(self._settings(fixed), fixed, hot_after, self._local, state, answered, store.totals(name))
+        for name, _, answer in store.imported():  # answers of the big model in old logs
+            self.entries[name].add_shape(answer)
+        for name, entry in self.entries.items():
+            store.save(name, entry.state())
         for s in settings:
             if s.model and self._unused(s):
                 self._local(s.model)
@@ -235,8 +245,7 @@ class Proxy:
             call = self.store.call(name, key, "big", model, status, body.decode("utf-8", "replace"), answer, note, tokens, seconds)
             savings.add(entry.costs, "big", tokens)
             if answer is not None:
-                if shape(answer) not in entry.shapes and len(entry.shapes) < MAX_SHAPES:
-                    entry.shapes.append(shape(answer))
+                entry.add_shape(answer)
                 if small is not None:  # both answers are known, so log them for training and replays
                     self.store.check(call, small, answer, doubt, wrong)
                 self._answered(name, entry, key)
@@ -336,6 +345,7 @@ class Proxy:
         settings = entry.settings
         with self.lock:
             rows, shapes, messages = list(self.store.answers(name)), list(entry.shapes), len(entry.answered)
+            imported = {key for _, key, _ in self.store.imported(name)}
         report(state="preparing")
         rows = [(key, json.loads(request), answer) for key, request, answer in rows]
         rows = [(key, r, a) for key, r, a in rows if settings.guard.ok(r["messages"], a, shapes)]
@@ -355,7 +365,8 @@ class Proxy:
             good = entry.group.pick(results) is not None
             if good:
                 entry.local, entry.trained = local, folder
-                entry.group.new_model(settings.model_id(local), results, {key for key, _, _ in rows})
+                # Old logs are never proof in the trial, even the messages that the training left out
+                entry.group.new_model(settings.model_id(local), results, {key for key, _, _ in rows} | imported)
         self._drop_unused()
         return dict(state="swapped in" if good else "refused", messages=messages,
                     held_out=dict(calls=len(results), wrong=sum(w for _, _, w in results)))
