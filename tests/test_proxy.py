@@ -416,6 +416,27 @@ class Privacy(ProxyTest):
             for value in (EMAIL, PHONE, CARD, IBAN):
                 self.assertNotIn(value.encode(), data, name)
 
+    def test_personal_data_in_the_keys_of_an_answer_reaches_no_file(self):
+        shapes = lambda: json.loads(self.logged("SELECT state FROM groups")[0][0])["shapes"]
+        self.start()
+        for i in range(5000, 5010):
+            self.assertEqual(self.ask(f'{{"a{i}@example.com":3}} {self.word(i)}', metadata={EMAIL: "x"})[0], 200)
+        self.take_over()
+        self.assertEqual(self.answer(f'{{"{EMAIL}":4}} {self.word(6000)}'), (f'{{"{EMAIL}":4}}', True))  # it has a known shape
+        self.stop()
+        self.assertEqual(shapes(), ['{"[EMAIL]": "number"}', "line"])
+        for name, data in self.files().items():
+            self.assertNotIn(b"@example.com", data, name)
+        db = sqlite3.connect(os.path.join(self.folder.name, "state", "calls.db"))  # as an older promptjit left it
+        state = json.loads(db.execute("SELECT state FROM groups").fetchone()[0])
+        db.execute("UPDATE groups SET state = ?", (json.dumps(dict(state, shapes=['{"old@example.com": "number"}', "line"])),))
+        db.execute("UPDATE calls SET served = 'imported', answer = '{\"old@example.com\": [2]}' WHERE id = 1")
+        db.commit()
+        db.close()
+        self.start()
+        self.stop()
+        self.assertEqual(shapes(), ['{"[EMAIL]": "number"}', "line", '{"[EMAIL]": ["number"]}'])
+
     def test_a_private_call_leaves_only_its_count(self):
         self.start()
         body = json.dumps(dict(model="auto", messages=[dict(role="system", content=SYSTEM), dict(role="user", content="xyzzy plans")]))

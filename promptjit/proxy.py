@@ -20,7 +20,7 @@ from . import ops, prompts, savings
 from .access import Access, Spend
 from .big import NOT_PASSED, PRIVATE, answer_of
 from .engine import Group
-from .guard import label, shape
+from .guard import label, shape, unnumbered
 from .local import LocalError, OldFrugl
 from .redact import Redactor
 from .train import TrainError, split
@@ -117,10 +117,11 @@ class Entry:
         return savings.estimate(self.costs, self.group.calls, (self.since["call"], self.since["costs"]), self.group.phase,
                                 self.train_seconds, price, hourly)
 
-    def add_shape(self, answer):
-        """Notes the shape of one answer of the big model, for the default check."""
-        if shape(answer) not in self.shapes and len(self.shapes) < MAX_SHAPES:
-            self.shapes.append(shape(answer))
+    def add_shape(self, answer, redaction=None):
+        """Notes the shape of one answer of the big model, for the default check. redaction: as in guard.shape()."""
+        found = shape(answer, redaction)
+        if found not in self.shapes and len(self.shapes) < MAX_SHAPES:
+            self.shapes.append(found)
 
     def state(self):
         for move in self.group.moves:
@@ -170,8 +171,10 @@ class Proxy:
         for name, (fixed, state) in found.items():
             answered = {key for key, _, _ in store.answers(name)} if trainer else ()
             self.entries[name] = Entry(self._settings(fixed), fixed, hot_after, self._local, state, answered, store.totals(name))
+        for entry in self.entries.values():  # an older promptjit kept the keys as they were
+            entry.shapes = list(dict.fromkeys(unnumbered(self.redactor.start().text(s)) for s in entry.shapes))
         for name, _, answer in store.imported():  # answers of the big model in old logs
-            self.entries[name].add_shape(answer)
+            self.entries[name].add_shape(self.redactor.start().text(answer))
         for name, entry in self.entries.items():
             store.save(name, entry.state())
         for s in settings:
@@ -313,7 +316,7 @@ class Proxy:
             savings.add(entry.costs, "big", tokens, cost)
             self._paid(tokens, cost)
             if answer is not None:
-                entry.add_shape(answer)
+                entry.add_shape(answer, hidden)
                 if small is not None:  # both answers are known, so log them for training and replays
                     self.store.check(call, hidden.text(small), hidden.text(answer), doubt, wrong)
                 self._answered(name, entry, key)
@@ -339,7 +342,7 @@ class Proxy:
         """The small model gets the redacted request `kept`, as in its training. Its answer gets the values of `hidden` back."""
         small, doubt, usage = local.ask(settings.small(request if kept is None else kept))
         small = small if hidden is None else hidden.restore(small)
-        return small, doubt if settings.guard.ok(request["messages"], small, shapes) else math.inf, usage
+        return small, doubt if settings.guard.ok(request["messages"], small, shapes, hidden) else math.inf, usage
 
     def _shadow(self, name, entry, epoch, key, call, request, answer, ask_small, hidden):
         try:

@@ -193,6 +193,9 @@ class Redactor:
         return Redaction(self.rules)
 
 
+FIELDS = {"model", "messages", "role", "content", "type", "text"}  # promptjit reads these, so a pattern must not rename them
+
+
 class Redaction:
     """The placeholders of one call and the values that they stand for."""
 
@@ -216,11 +219,11 @@ class Redaction:
         return self.placeholders[value]
 
     def request(self, value):
-        """A copy of a request with every string in it redacted. Keys stay."""
+        """A copy of a request with every string in it redacted, also the names of fields that the API does not define."""
         if isinstance(value, str):
             return self.text(value)
         if isinstance(value, dict):
-            return {k: self.request(v) for k, v in value.items()}
+            return {k if k in FIELDS else self.text(k): v if k == "role" else self.request(v) for k, v in value.items()}
         if isinstance(value, list):
             return [self.request(v) for v in value]
         return value
