@@ -184,6 +184,16 @@ class ProxyTest(unittest.TestCase):
         with open(os.path.join(self.folder.name, "state", "audit.jsonl")) as f:
             return [json.loads(line) for line in f]
 
+    def files(self):
+        """The bytes of every file that promptjit wrote and of all that the small model got."""
+        state = os.path.join(self.folder.name, "state")
+        names = [os.path.join(root, f) for root, _, files in os.walk(state) for f in files] + [os.path.join(self.model, "seen.txt")]
+        found = {}
+        for name in names:
+            with open(name, "rb") as f:
+                found[name] = f.read()
+        return found
+
     def history(self):
         return json.loads(self.http("GET", "/history")[2])
 
@@ -399,16 +409,6 @@ class Compiling(ProxyTest):
 
 
 class Privacy(ProxyTest):
-    def files(self):
-        """The bytes of every file that promptjit wrote and of all that the small model got."""
-        state = os.path.join(self.folder.name, "state")
-        names = [os.path.join(root, f) for root, _, files in os.walk(state) for f in files] + [os.path.join(self.model, "seen.txt")]
-        found = {}
-        for name in names:
-            with open(name, "rb") as f:
-                found[name] = f.read()
-        return found
-
     def logged(self, query):
         db = sqlite3.connect(os.path.join(self.folder.name, "state", "calls.db"))
         try:
@@ -910,6 +910,43 @@ class Control(ProxyTest):
         self.assertEqual(self.cli("rollback", "--to", "big").returncode, 0)
         self.assertEqual(sorted(os.listdir(reports)), [f"{self.group()['id']}-v1{end}" for end in (".json", ".md")])
         self.assertIn("The chain is whole", self.cli("audit", "verify").stdout)
+
+    def test_reports_and_the_audit_log_hold_no_personal_data(self):
+        self.start(groups=[dict(name=f"mail {EMAIL}", match="Sort the", model="model", small_system=f"Write to {EMAIL}.")])
+        for i in range(6):
+            self.answer(self.word(i))
+        self.assertEqual(json.loads(self.http("GET", "/models")[2])["groups"][0]["name"], "mail [EMAIL_1]")
+        self.stop()
+        self.assertTrue(any("reports" in name for name in self.files()))
+        for name, data in self.files().items():
+            if not name.endswith("seen.txt"):  # the small model gets small_system as it is
+                self.assertNotIn(EMAIL.encode(), data, name)
+
+        db = sqlite3.connect(os.path.join(self.folder.name, "state", "calls.db"))  # an older promptjit kept the prompt as it was
+        state = json.loads(db.execute("SELECT state FROM groups").fetchone()[0])
+        start = "Sort the mail. " + "x" * 50
+        state["fixed"] = f"{start} {EMAIL}"  # the cut after 80 characters is inside the address
+        db.execute("UPDATE groups SET state = ?", (json.dumps(state),))
+        db.commit()
+        db.close()
+        self.start(groups=[dict(match="Sort the", model="model")])
+        self.assertEqual(self.cli("rollback", "--to", "big").returncode, 0)
+        self.assertEqual(json.loads(self.http("GET", "/models")[2])["groups"][0]["name"], f"{start} [EMAIL_1]")
+        for name, data in self.files().items():
+            if "reports" in name or "audit" in name:
+                self.assertNotIn(EMAIL[:8].encode(), data, name)
+
+    def test_a_private_group_is_not_approved_or_rolled_back(self):
+        self.start(args=["--approve", "manual"])
+        self.until_pending()
+        self.stop()
+        self.start(args=["--approve", "manual"], groups=[dict(name="sorting", match="Sort the", model="model", private=True)])
+        before = self.http("GET", "/models")[2]
+        for command in (["approve"], ["rollback"], ["rollback", "--to", "1"], ["rollback", "--to", "big"]):
+            self.assertIn("this group is private", self.cli(*command, "sorting").stderr)
+        self.assertEqual(self.http("GET", "/models")[2], before)
+        self.assertEqual(self.answer("a message"), ("a", False))
+        self.assertEqual(self.audit()[-1]["event"], "settings")
 
     def test_a_change_by_hand_fails_whole_without_its_audit_line(self):
         self.start(args=["--approve", "manual"])

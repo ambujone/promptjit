@@ -94,13 +94,13 @@ def approve_of(config):
     return mode == "manual"
 
 
-def policy(config, manual):
-    """The settings that decide which model serves and who may call, for the audit log. They hold no key."""
-    big = config.get("big_model", {})
+def policy(config, manual, redactor):
+    """The settings that decide which model serves and who may call, for the audit log. They hold no key and their text is redacted."""
+    big, hidden = config.get("big_model", {}), redactor.start()
     return dict(approve="manual" if manual else "auto", limit=config.get("limit", 0.05), hot_after=config.get("hot_after", 50),
                 **{k: config.get(k) for k in ("team_keys", "calls_per_minute", "spend_per_day", "redact", "keep_days")},
                 big_model={k: big.get(k) for k in ("base_url", "model")},
-                groups=[{k: g.get(k) for k in sorted(GROUP_KEYS)} for g in config.get("groups", [])],
+                groups=[{k: hidden.request(g.get(k)) for k in sorted(GROUP_KEYS)} for g in config.get("groups", [])],
                 train={k: v for k, v in (config.get("train") or {}).items() if k != "args"} or None)
 
 
@@ -159,7 +159,7 @@ def build(config, folder):
     proxy = Proxy(upstream, store, settings, Settings(None, "", limit, Guard(), None, None), new_local, config.get("hot_after", 50),
                   big["model"], trainer, (train.get("after", AFTER), train.get("again_after", 500)) if train else None, price=price, hourly=hourly,
                   spend_per_day=spend, redactor=redactor, keep_days=keep_days, state_dir=state_dir, manual=manual)
-    proxy.note_settings(policy(config, manual))
+    proxy.note_settings(policy(config, manual, redactor))
     return proxy
 
 

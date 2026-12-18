@@ -250,6 +250,10 @@ class Proxy:
         self._note(name, entry)
         return entry
 
+    def _name(self, entry):
+        """What reports and /models call the group. An older promptjit kept the prompt as it was, so it is redacted here too."""
+        return self.redactor.start().text(entry.settings.name or entry.fixed)[:None if entry.settings.name else 80]
+
     def _note(self, name, entry):
         """Writes what changed to the audit log and the reports. A file that cannot be written never stops a call, so it is tried again later."""
         if entry.group.epoch != entry.audited:
@@ -275,7 +279,7 @@ class Proxy:
         entry.reports_due = False
         for number in list(entry.unwritten):
             try:
-                versions.write(versions.by_number(entry.versions, number), name, entry.settings.name or entry.fixed[:80])
+                versions.write(versions.by_number(entry.versions, number), name, self._name(entry))
                 entry.unwritten.remove(number)
             except OSError as e:
                 print(f"promptjit: the report on version {number} of group {name} cannot be written: {e}", flush=True)
@@ -640,7 +644,7 @@ class Proxy:
     def models(self):
         """The versions of each group's model, the latest first."""
         with self.lock:
-            return dict(groups=[dict(id=name, name=entry.settings.name or entry.fixed[:80], phase=entry.group.phase,
+            return dict(groups=[dict(id=name, name=self._name(entry), phase=entry.group.phase,
                                      version=(entry.current() or {}).get("version"), held=entry.held,
                                      versions=[{k: v for k, v in version.items() if k not in versions.PRIVATE} for version in reversed(entry.versions)])
                                 for name, entry in self.entries.items()])
