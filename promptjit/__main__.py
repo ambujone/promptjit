@@ -13,8 +13,8 @@ from .proxy import Proxy, Settings, serve
 from .store import Store
 from .train import LATEST, Trainer
 
-KEYS = {"port", "state_dir", "big_model", "frugl", "frugl_args", "local_timeout", "hot_after", "limit", "groups", "train"}
-BIG_KEYS = {"base_url", "model", "key_env", "key_file", "timeout"}
+KEYS = {"port", "state_dir", "big_model", "frugl", "frugl_args", "local_timeout", "hot_after", "limit", "groups", "train", "local_cost_per_hour"}
+BIG_KEYS = {"base_url", "model", "key_env", "key_file", "timeout", "price"}
 GROUP_KEYS = {"name", "match", "model", "limit", "check", "small_system"}
 TRAIN_KEYS = {"base", "after", "again_after", "args"}
 
@@ -30,6 +30,23 @@ def limit_of(value):
     return value
 
 
+def money(value, what):
+    """A price that the user set. There is no default, since no price would be right for everyone."""
+    if type(value) not in (int, float) or value < 0:
+        raise ValueError(f"{what} must be a number of dollars, 0 or more")
+    return value
+
+
+def price_of(big):
+    """The big model's price in dollars for one million tokens, or None."""
+    price = big.get("price")
+    if price is None:
+        return None
+    if not isinstance(price, dict) or set(price) != {"input", "output"}:
+        raise ValueError('big_model.price needs "input" and "output", the dollars for one million tokens')
+    return {k: money(v, f"big_model.price.{k}") for k, v in price.items()}
+
+
 def build(config, folder):
     """Returns the proxy with its local servers started. Paths in the config are relative to `folder`."""
     path = lambda p: os.path.join(folder, os.path.expanduser(p))
@@ -39,7 +56,9 @@ def build(config, folder):
     missing = [k for k in ("base_url", "model", "key_env") if k not in big]
     if missing:
         raise ValueError(f"big_model in the config needs {', '.join(missing)}")
-    key_env = big["key_env"]
+    key_env, price = big["key_env"], price_of(big)
+    hourly = config.get("local_cost_per_hour")
+    hourly = hourly if hourly is None else money(hourly, "local_cost_per_hour")
     key = read_key(key_env, path(big["key_file"]) if big.get("key_file") else None)
     state_dir, limit = path(config.get("state_dir", "~/.promptjit")), limit_of(config.get("limit", 0.05))
     frugl, settings = config.get("frugl", "frugl"), []
@@ -72,7 +91,7 @@ def build(config, folder):
         return Local(frugl, folder, config.get("frugl_args", metal), state_dir, config.get("local_timeout", 20), [key_env or ""])
     upstream = Big(big["base_url"], key, big.get("timeout", 120))
     return Proxy(upstream, store, settings, Settings(None, "", limit, Guard(), None, None), new_local, config.get("hot_after", 50),
-                 big["model"], trainer, (train.get("after", 2000), train.get("again_after", 500)) if train else None)
+                 big["model"], trainer, (train.get("after", 2000), train.get("again_after", 500)) if train else None, price=price, hourly=hourly)
 
 
 def ask_to_train(port, group):

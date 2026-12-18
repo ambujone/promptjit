@@ -594,6 +594,21 @@ class Config(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "there is no program .*frugl/target/release/frugl"):
                 build(config, folder)
 
+    def test_prices_must_be_numbers_and_have_no_default(self):
+        with tempfile.TemporaryDirectory() as folder:
+            big = dict(base_url="http://127.0.0.1:1/v1", model="m", key_env=None)
+            for wrong, message in ((dict(big_model=dict(big, price=dict(input=3))), "needs \"input\" and \"output\""),
+                                   (dict(big_model=dict(big, price=dict(input=3, output="15"))), "big_model.price.output must be a number"),
+                                   (dict(big_model=big, local_cost_per_hour=-1), "local_cost_per_hour must be a number")):
+                with self.assertRaisesRegex(ValueError, message):
+                    build(dict(wrong, state_dir="state"), folder)
+            proxy = build(dict(state_dir="state", big_model=big), folder)
+            self.assertEqual((proxy.price, proxy.hourly), (None, None))
+            proxy.close()
+            proxy = build(dict(state_dir="state", big_model=dict(big, price=dict(input=3, output=15)), local_cost_per_hour=0.5), folder)
+            self.assertEqual((proxy.price, proxy.hourly), (dict(input=3, output=15), 0.5))
+            proxy.close()
+
     def test_an_api_without_a_key(self):
         with tempfile.TemporaryDirectory() as folder:
             proxy = build(dict(state_dir="state", big_model=dict(base_url="http://127.0.0.1:1/v1", model="m", key_env=None)), folder)
