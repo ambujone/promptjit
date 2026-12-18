@@ -294,12 +294,15 @@ The Python file may define `check(messages, answer)` and `same(messages, small, 
 **Live phase.** The small model answers the calls it is sure about. A random 10% of them also go to the big model to compare. All calls move back when one of these happens:
 
 - Too many calls are unsure. This is a running score and needs no checks.
+- Too many answers are ones that the small model never gave in its trial. A new kind of message often gets them. This is a second running score. It counts only short answers such as labels and is off for free text.
 - 5 of the last 20 checks are wrong. After one wrong check the next 20 local answers are checked too.
 - The checked error is over the limit. This is looked at every 100 checks.
 
 A model that was moved back or refused does not try again. With a `train` part promptjit trains a new one. Without it put a new model in the folder and restart promptjit.
 
 The limit holds on average over checked calls and not for each answer.
+
+The second running score came later. Its settings were picked on the first bank model's answers from the one-time test above. With half the messages new it moved all calls back after 12 calls (median) instead of 17. It moved back by mistake within 300 normal calls in 4.4% of 500 orders as before. In a test on consumer complaints the small model was unsure about most normal messages. There the old rules moved back within 100 calls in 6.2% of 500 orders (median 693 calls). With the second score it was 100% (median 25 calls) and no move back by mistake within 300 calls. These are the answers of that same slow test. It is a check and not new proof.
 
 ## What it saves
 
