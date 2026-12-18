@@ -36,9 +36,9 @@ litellm --config config.yaml
 
 The dashboard of promptjit is at http://127.0.0.1:8400 as before.
 
-## Correct spend in LiteLLM
+## Take the moved calls out of LiteLLM's spend
 
-LiteLLM prices every answer from promptjit as if the big model gave it. `promptjit_litellm.py` is a callback that sets the cost of the small model's answers to 0 and tags them `promptjit`. LiteLLM's spend and budgets then follow what the big model's API bills and you can see the moved calls by tag. Add it to `config.yaml`:
+LiteLLM prices every answer from promptjit as if the big model gave it. `promptjit_litellm.py` is a callback that sets the cost of the small model's answers to 0 and tags them `promptjit`. LiteLLM's spend then leaves out the calls that moved and you can find them by the tag. Add it to `config.yaml`:
 
 ```yaml
 litellm_settings:
@@ -53,7 +53,7 @@ PYTHONPATH=/path/to/promptjit/integrations/litellm litellm --config config.yaml
 
 promptjit also sends about one in ten of the small model's answers to the big model to check them. These calls go from promptjit to the big model and LiteLLM does not see them. The dashboard of promptjit counts them.
 
-The test checks the cost in the log record that LiteLLM's spend tracking reads. It did not run with LiteLLM's database.
+The test checks the cost in the log record that LiteLLM's spend tracking reads. It did not run with LiteLLM's database, so budgets and virtual keys are not tested.
 
 ## When promptjit is down
 
@@ -64,7 +64,7 @@ An error of the big model, such as 429, comes back through promptjit unchanged. 
 ## What else to know
 
 - Streaming works on both routes. LiteLLM puts its own model name in each reply. An answer of the small model keeps the id `promptjit-N`.
-- promptjit is one more route to LiteLLM, so its keys, budgets, retries and logs work as for any route. promptjit never writes the key that LiteLLM sends to disk.
+- promptjit is one more route to LiteLLM, so nothing else in your LiteLLM config changes. promptjit never writes the key that LiteLLM sends to disk.
 - promptjit answers programs on its own computer only. Run LiteLLM on the same machine. In Docker that needs the host network.
 - promptjit calls the big model itself, so the big model needs an API in OpenAI's chat format.
 - This was tested with LiteLLM 1.114.0. That release does not start without the package `a2a-sdk` ([LiteLLM #59330](https://github.com/BerriAI/litellm/issues/59330)). Install it with `pip install a2a-sdk`.
@@ -80,8 +80,8 @@ python -m unittest tests.test_litellm
 
 ## Why a route and not a callback
 
-LiteLLM has three places where promptjit could sit. Only a route lets promptjit keep its limit on mistakes.
+promptjit needs the big model's answers for the trial and the checks. That decides where it can sit.
 
 - A logging callback sees each call after the big model answered. It could collect training data but could never move a call.
-- A hook before the call can return a fixed answer. Streams and token counts are lost and promptjit would not see the big model's answers that it needs for the trial and the checks.
+- A hook before the call can return a fixed text. LiteLLM counts 0 tokens for it and the hook does not see the big model's answer.
 - As a route promptjit sees every call and every answer of that model. The trial and the live checks work as they do without LiteLLM. The setup is a few lines of config and uses LiteLLM's own order of routes when promptjit is down.
