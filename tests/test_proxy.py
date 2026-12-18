@@ -905,6 +905,7 @@ class Control(ProxyTest):
         os.rename(audit + ".away", audit)
         os.remove(reports)
         self.answer(self.word(8))
+        self.wait(lambda: len(self.audit()) > 1)  # the app gets its answer before the line is written
         self.assertEqual([e["event"] for e in self.audit()], ["settings", "switch"])
         self.assertEqual(os.listdir(state).count("reports"), 0)  # a report waits for the next change
         self.assertEqual(self.cli("rollback", "--to", "big").returncode, 0)
