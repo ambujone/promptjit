@@ -1,4 +1,4 @@
-"""python3 -m promptjit config.json [train [group]]
+"""python3 -m promptjit config.json [train [group] | import FILE...]
        python3 -m promptjit check FILE...
 """
 import http.client
@@ -64,7 +64,7 @@ def build(config, folder):
     hourly = config.get("local_cost_per_hour")
     hourly = hourly if hourly is None else money(hourly, "local_cost_per_hour")
     key = read_key(key_env, path(big["key_file"]) if big.get("key_file") else None)
-    state_dir, limit = path(config.get("state_dir", "~/.promptjit")), limit_of(config.get("limit", 0.05))
+    state_dir, limit = state_dir_of(config, folder), limit_of(config.get("limit", 0.05))
     frugl, settings = config.get("frugl", "frugl"), []
     if os.sep in frugl:
         frugl = path(frugl)
@@ -98,6 +98,38 @@ def build(config, folder):
                  big["model"], trainer, (train.get("after", AFTER), train.get("again_after", 500)) if train else None, price=price, hourly=hourly)
 
 
+def state_dir_of(config, folder):
+    return os.path.join(folder, os.path.expanduser(config.get("state_dir", "~/.promptjit")))
+
+
+def import_logs(config, folder, paths):
+    """Loads the answers in old logs into the call log, so that the first training can use them."""
+    known(config, KEYS, "the config")
+    groups = config.get("groups", [])
+    name_of = lambda fixed: next((g.get("name") for g in groups if g.get("match", "") in fixed), None)
+    broken, train = [], config.get("train")
+    try:
+        store = Store(state_dir_of(config, folder))
+    except ValueError as e:
+        raise ValueError(f"{e}. Stop it first and then import") from None
+    try:
+        added = check.load(store, read(paths, broken), config.get("big_model", {}).get("model"), name_of,
+                           (train or {}).get("after", AFTER))
+    finally:
+        store.close()
+    for line in broken:
+        print(f"could not read {line}")
+    if not added:
+        return
+    if train is None:
+        print("Add a train part to the config so that promptjit can train on them.")
+        return
+    print(f"Start promptjit. A group trains by itself once it has {train.get('after', AFTER):,} separate messages and the big model "
+          f"answered {config.get('hot_after', 50)} new calls of it.")
+    print(f"To train one now: python3 -m promptjit {sys.argv[1]} train GROUP")
+    print("The small model still has to pass the trial on new calls before it answers any.")
+
+
 def ask_to_train(port, group):
     """Tells the running promptjit to start a training."""
     connection = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
@@ -114,7 +146,7 @@ def ask_to_train(port, group):
 def main():
     args = sys.argv[1:]
     command = "check" if args[:1] == ["check"] else (args[1:2] or [None])[0]
-    fits = {None: len(args) == 1, "train": len(args) <= 3, "check": len(args) >= 2}
+    fits = {None: len(args) == 1, "train": len(args) <= 3, "import": len(args) >= 3, "check": len(args) >= 2}
     if not args or args[0].startswith("-") or not fits.get(command):
         sys.exit(f"usage: {__doc__}")
     try:
@@ -124,6 +156,8 @@ def main():
         with open(args[0]) as f:
             config = json.load(f)
         folder = os.path.dirname(os.path.abspath(args[0]))
+        if command == "import":
+            return import_logs(config, folder, args[2:])
         if command == "train":
             return ask_to_train(config.get("port", 8400), (args[2:] or [None])[0])
         proxy = build(config, folder)

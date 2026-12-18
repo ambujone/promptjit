@@ -1,4 +1,4 @@
-"""Old logs: each kind of line and the check of them."""
+"""Old logs: each kind of line, the check of them and their import."""
 import gzip
 import json
 import os
@@ -6,8 +6,9 @@ import tempfile
 import unittest
 
 from promptjit import prompts
-from promptjit.check import check, grouped
+from promptjit.check import check, grouped, load
 from promptjit.logs import read
+from promptjit.store import Store
 
 SYSTEM = "Sort the message."
 
@@ -118,6 +119,45 @@ class Checking(Files):
         request = dict(model="m", messages=chat("Hi, I am Bob. Card 2")["messages"][:2])
         fixed, message = prompts.split(request)
         self.assertEqual(found, [(prompts.group_id(request, fixed), prompts.message_key(message))] * 2 + [(None, None)])
+
+
+class Importing(Files):
+    def load(self, lines, model="m"):
+        path = self.write("calls.jsonl", lines)
+        printed = []
+        store = Store(os.path.join(self.folder.name, "state"))
+        try:
+            added = load(store, read([path], []), model, lambda fixed: "sorting", 2000, printed.append)
+            rows = store.db.execute("SELECT served, note, model FROM calls").fetchall()
+            return added, rows, printed
+        finally:
+            store.close()
+
+    def test_a_second_import_adds_nothing(self):
+        lines = [chat(word(i)) for i in range(300)] + [chat(word(0))]  # the same call twice
+        added, rows, printed = self.load(lines)
+        self.assertEqual((sum(added.values()), len(rows)), (300, 300))
+        self.assertEqual({(served, model) for served, _, model in rows}, {("imported", "m")})
+        self.assertEqual(len({note for _, note, _ in rows}), 300)
+        self.assertIn("300 separate messages  can train: by hand  sorting", printed[-1])
+        added, rows, printed = self.load(lines)
+        self.assertEqual((sum(added.values()), len(rows)), (0, 300))
+        self.assertIn("Left out 301 copies of calls that were imported already.", printed)
+
+    def test_only_whole_answers_of_grouped_calls_are_imported(self):
+        added, rows, printed = self.load([chat("x", tools=[{}]), dict(chat("y"), response=completion("a", end="length")), chat("z")])
+        self.assertEqual(len(rows), 1)
+        self.assertIn("Left out 1 call without a whole answer.", printed)
+        self.assertIn("Left out 1 call that only the big model can answer: 1 use tools.", printed)
+
+    def test_imported_answers_come_before_live_ones(self):
+        store = Store(os.path.join(self.folder.name, "state"))
+        try:
+            store.call("g", "live", "big", "m", 200, "{}", "a")
+            store.call("g", "old", "imported", "m", 200, "{}", "b", "imported 1")
+            self.assertEqual([key for key, _, _ in store.answers("g")], ["old", "live"])
+        finally:
+            store.close()
 
 
 if __name__ == "__main__":
