@@ -911,6 +911,29 @@ class Control(ProxyTest):
         self.assertEqual(sorted(os.listdir(reports)), [f"{self.group()['id']}-v1{end}" for end in (".json", ".md")])
         self.assertIn("The chain is whole", self.cli("audit", "verify").stdout)
 
+    def test_a_change_by_hand_fails_whole_without_its_audit_line(self):
+        self.start(args=["--approve", "manual"])
+        self.until_pending()
+        audit = os.path.join(self.folder.name, "state", "audit.jsonl")
+
+        def fails(*command):
+            before, lines = self.http("GET", "/models")[2], self.audit()
+            os.rename(audit, audit + ".away")
+            self.assertIn("the audit log cannot be written, so nothing changed", self.cli(*command).stderr)
+            self.assertEqual(self.http("GET", "/models")[2], before)
+            os.rename(audit + ".away", audit)
+            self.assertEqual(self.audit(), lines)
+            self.assertEqual(self.cli(*command).returncode, 0)
+            self.assertNotEqual(self.http("GET", "/models")[2], before)
+        fails("approve")
+        self.assertTrue(self.answer("a after approve")[1])
+        fails("rollback", "--to", "big")
+        self.assertFalse(self.answer("a after rollback")[1])
+        fails("rollback", "--to", "1")
+        self.assertTrue(self.answer("a again")[1])
+        self.assertEqual([e["event"] for e in self.audit()][-3:], ["approve", "rollback", "rollback"])
+        self.assertIn("The chain is whole", self.cli("audit", "verify").stdout)
+
     def test_a_model_that_passed_waits_for_approval(self):
         self.start(args=["--approve", "manual"])
         i = self.until_pending()

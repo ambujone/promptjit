@@ -1,4 +1,6 @@
 """The local proxy: answers each call from the big or the small model and compares them in the background."""
+import contextlib
+import copy
 import hashlib
 import http.client
 import json
@@ -248,10 +250,10 @@ class Proxy:
         self._note(name, entry)
         return entry
 
-    def _note(self, name, entry, **action):
+    def _note(self, name, entry):
         """Writes what changed to the audit log and the reports. A file that cannot be written never stops a call, so it is tried again later."""
         if entry.group.epoch != entry.audited:
-            self._moved(name, entry, action)
+            self._moved(name, entry, {})
         try:
             self._log(entry)
         except OSError as e:
@@ -299,6 +301,24 @@ class Proxy:
             changed = sorted(k for k in set(settings) | set(last or {}) if settings.get(k) != (last or {}).get(k))
             self.audit.write("settings", changed=changed, settings=settings)
 
+    @contextlib.contextmanager
+    def _by_hand(self, name, entry, **action):
+        """For a change that a person asked for. If its line cannot be written to the audit log the group stays as it was."""
+        kept = None
+        try:
+            self._log(entry)  # the lines of earlier changes come first
+            kept = {k: v if k in ("settings", "local", "answered") else copy.deepcopy(v) for k, v in vars(entry).items()}
+            yield
+            if entry.group.epoch != entry.audited:
+                self._moved(name, entry, action)
+            self._log(entry)
+        except OSError as e:
+            if kept:
+                vars(entry.group).update(vars(kept.pop("group")))
+                vars(entry).update(kept)
+            raise ValueError(f"the audit log cannot be written, so nothing changed: {e}") from e
+        self._save(name, entry)
+
     def _local(self, folder):
         """The running server of a model folder."""
         if folder not in self.locals:
@@ -306,17 +326,19 @@ class Proxy:
             self.locals[folder].start()
         return self.locals[folder]
 
-    def _save(self, name, entry, **action):
-        """action: the event and who asked when a person changed the phase. Else a change of phase is an automatic switch."""
+    def _save(self, name, entry):
         entry.mark_phase()
-        self._note(name, entry, **action)
+        self._note(name, entry)
         if entry.group.mark() != entry.marked:
             entry.marked = entry.group.mark()
             self.store.point(name, entry.group.point())
         self.store.save(name, entry.state())
 
     def _moved(self, name, entry, action):
-        """Notes the group's new moves in lines for the audit log and in the version of its model."""
+        """Notes the group's new moves in lines for the audit log and in the version of its model.
+
+        action: the event and who asked when a person changed the phase. Without it the change is an automatic switch.
+        """
         moves, version, now = entry.group.moves, entry.current(), time.time()
         first = len(moves) - (entry.group.epoch - entry.audited)
         for i in range(first, len(moves)):
@@ -541,8 +563,9 @@ class Proxy:
             name, entry = self._find(wanted)
             if entry.training["state"] in BUSY:
                 raise TrainError("a training of this group runs already")
+            with self._by_hand(name, entry):
+                self._line(entry, "train", group=name, team=team)
             self._queue(name, entry)
-            self._line(entry, "train", group=name, team=team)
             self._save(name, entry)
             return name
 
@@ -550,12 +573,12 @@ class Proxy:
         """The model that passed its trial and waits starts to serve. Returns (group id, version)."""
         with self.lock:
             name, entry = self._find(wanted)
-            version = entry.current()
-            entry.group.approve()
-            entry.held, entry.group.approval = False, self.manual
-            if version:
-                version["approved"] = dict(time=time.time(), team=team)
-            self._save(name, entry, event="approve", team=team)
+            with self._by_hand(name, entry, event="approve", team=team):
+                version = entry.current()
+                entry.group.approve()
+                entry.held, entry.group.approval = False, self.manual
+                if version:
+                    version["approved"] = dict(time=time.time(), team=team)
             return name, version and version["version"]
 
     def rollback(self, wanted, to=None, team=None):
@@ -570,14 +593,13 @@ class Proxy:
             name, entry = self._find(wanted)
             group, current = entry.group, entry.current()
             if to == "big":
-                entry.held = group.approval = True
-                if group.phase in ("shadow", "pending", "live"):
-                    group.stop("moved back to the big model by hand" if group.phase == "live" else "stopped by hand before it served")
-                    self._save(name, entry, event="rollback", team=team)
-                else:
-                    self._line(entry, "rollback", group=name, version=None, before=group.phase, phase=group.phase,
-                               reason="the next model waits for approval", team=team)
-                    self._save(name, entry)
+                with self._by_hand(name, entry, event="rollback", team=team):
+                    entry.held = group.approval = True
+                    if group.phase in ("shadow", "pending", "live"):
+                        group.stop("moved back to the big model by hand" if group.phase == "live" else "stopped by hand before it served")
+                    else:
+                        self._line(entry, "rollback", group=name, version=None, before=group.phase, phase=group.phase,
+                                   reason="the next model waits for approval", team=team)
                 return name, "big", group.phase
             if to is None:
                 target = next((v for v in reversed(entry.versions) if v["live"] and v is not current), None)
@@ -592,25 +614,27 @@ class Proxy:
             if not os.path.isdir(target["folder"]):
                 raise ValueError(f"the folder of version {target['version']} is gone: {target['folder']}")
             reason = f"rolled back to version {target['version']} by hand"
-            local = self._local(target["folder"])
             try:
-                files, model = local.version(), entry.settings.model_id(local)
-            except OSError as e:
-                raise ValueError(f"version {target['version']} cannot be read: {e}") from e
-            if files != target["files"]:
-                raise ValueError(f"the files of version {target['version']} changed since it served")
-            if target is not current:
-                self._leave(entry, reason)
-            entry.local, entry.files = local, files
-            entry.trained = None if target["folder"] == entry.settings.model else target["folder"]
-            entry.held, group.approval = False, self.manual
-            if model == target["model_id"]:
-                proof = {k: target["trial"][k] for k in ("calls", "wrong", "separate", "rate", "bound")} if target["trial"] else None
-                group.serve(model, *target["live"], target["answers"], proof, reason)
-            else:  # its proof does not hold for the new settings
-                group.new_model(model)
-            self._save(name, entry, event="rollback", team=team)
-            _run(self.checks, self._drop_unused)  # it waits for calls, and who asked must not wait for them
+                local = self._local(target["folder"])
+                try:
+                    files, model = local.version(), entry.settings.model_id(local)
+                except OSError as e:
+                    raise ValueError(f"version {target['version']} cannot be read: {e}") from e
+                if files != target["files"]:
+                    raise ValueError(f"the files of version {target['version']} changed since it served")
+                with self._by_hand(name, entry, event="rollback", team=team):
+                    if target is not current:
+                        self._leave(entry, reason)
+                    entry.local, entry.files = local, files
+                    entry.trained = None if target["folder"] == entry.settings.model else target["folder"]
+                    entry.held, group.approval = False, self.manual
+                    if model == target["model_id"]:
+                        proof = {k: target["trial"][k] for k in ("calls", "wrong", "separate", "rate", "bound")} if target["trial"] else None
+                        group.serve(model, *target["live"], target["answers"], proof, reason)
+                    else:  # its proof does not hold for the new settings
+                        group.new_model(model)
+            finally:
+                _run(self.checks, self._drop_unused)  # it waits for calls, and who asked must not wait for them
             return name, target["version"], group.phase
 
     def models(self):
@@ -833,6 +857,8 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, dict(group=group, version=version, phase=phase))
         except (TrainError, ValueError, AttributeError) as e:
             self.error(409, str(e))
+        except sqlite3.Error as e:  # the group may have changed already, and its next call saves it
+            self.error(500, f"the call log cannot be written: {e}. /status shows what serves now")
 
     def page(self):
         with open(PAGE, "rb") as f:
