@@ -6,7 +6,7 @@ In one test on messages from bank customers the tiny AI took 86% of the work fro
 
 It learns from the big AI's answers and frugl trains a small model on them. The small model answers new messages next to the big one until a test shows that its error is under your limit. Calls that it is not sure about go to the big model and some of its other answers are checked. If too many are unsure or wrong all calls go back.
 
-It needs Python 3.9 or newer and frugl. Training needs a Mac with Apple silicon or Linux with an NVIDIA GPU. OpenRouter can be the big model. It can read logs from OpenAI and LiteLLM to show which prompts repeat. MIT or Apache-2.0.
+It needs Python 3.9 or newer and frugl. Training needs a Mac with Apple silicon or Linux with an NVIDIA GPU. OpenRouter can be the big model. It can read logs from OpenAI and LiteLLM to show which prompts repeat. It is open source under the MIT license.
 
 ## Docs
 
