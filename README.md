@@ -115,6 +115,8 @@ On the new topic alone the first model is unsure about most messages. It answers
 
 The 500 orders draw from the same 1,300 messages. They are bank messages from 2020 and other data will give other numbers.
 
+Two tests on other work did not pass all their marks. On receipts the small model was too weak and got no calls. On consumer complaints it answered 304 of 600 and none of those differed but the move back was too slow. [Two more tests](docs/more-tests.md) has the numbers and what changed since.
+
 ## Use it with your app
 
 You need a Mac with Apple silicon or Linux with an NVIDIA GPU. The run above trained on Linux with an NVIDIA GPU and the one-time test of its models ran on a Mac. The steps below also ran from start to end on one of GitHub's Mac runners: the small model was trained and in use after about 10 minutes and answered 191 of 200 calls after a restart. When a new kind of message came it handed the work back and trained again by itself.
