@@ -100,7 +100,7 @@ What this does not show:
 
 ## Test on messages that nobody had used before
 
-After that run both small models answered 1,300 messages that were not used for training, thresholds or alarm levels. The marks were written down first and the test ran once, on 2026-12-17.
+After that run both small models answered 1,300 messages that were not used for training, thresholds or alarm levels. The marks were written down first and the test ran once on 2026-12-17 on a Mac with Metal.
 
 | what | mark | result |
 |---|---|---|
@@ -117,7 +117,7 @@ The 500 orders draw from the same 1,300 messages. They are bank messages from 20
 
 ## Use it with your app
 
-You need a Mac with Apple silicon or Linux with an NVIDIA GPU. The test above ran on Linux. The steps below also ran from start to end on one of GitHub's Mac runners: the small model trained in about 7 minutes and answered 191 of the next 200 calls. When a new kind of message came it handed the work back and trained again by itself.
+You need a Mac with Apple silicon or Linux with an NVIDIA GPU. The run above trained on Linux with an NVIDIA GPU and the one-time test of its models ran on a Mac. The steps below also ran from start to end on one of GitHub's Mac runners: the small model was trained and in use after about 10 minutes and answered 191 of 200 calls after a restart. When a new kind of message came it handed the work back and trained again by itself.
 
 1. Install frugl 0.5.8 or newer. Older versions do not give token probabilities. Without [Homebrew](https://brew.sh) you can [download it](https://ambujone.github.io/frugl/#install). It needs a C compiler. On a Mac run `xcode-select --install` if you have none.
 
