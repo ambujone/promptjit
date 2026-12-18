@@ -208,6 +208,38 @@ class NewAnswers(unittest.TestCase):
         self.assertEqual(group.live(group.epoch, 0.1, SKIP, "c"), "local")
 
 
+class Approval(unittest.TestCase):
+    def passed(self):
+        group = shadowing()
+        group.approval = True
+        for i in range(300):
+            group.shadow(group.epoch, f"a{i}", 0.1, False, "ab"[i % 2])
+        return group
+
+    def test_a_model_that_passes_waits_until_a_person_approves_it(self):
+        group = self.passed()
+        self.assertEqual((group.phase, group.arrive(), group.proof["separate"]), ("pending", "pending", 150))
+        self.assertEqual(group.live(group.epoch, 0.0, CHECK), "big")
+        group = Group.load(json.loads(json.dumps(vars(group))))
+        group.approve()
+        self.assertEqual((group.phase, group.threshold, group.pending, group.moves[-1][2]), ("live", 0.1, None, "approved by hand"))
+        self.assertEqual(group.live(group.epoch, 0.0, SKIP), "local")
+        self.assertEqual(group.answers, {"a": 75, "b": 75})  # so the watch on new answers is on
+        self.assertIsNotNone(group.new)
+
+    def test_only_a_waiting_model_can_be_approved(self):
+        with self.assertRaisesRegex(ValueError, "The group is shadow"):
+            shadowing().approve()
+
+    def test_an_earlier_model_serves_at_once_with_its_own_numbers(self):
+        group = self.passed()
+        group.stop("moved back by hand")
+        self.assertEqual(group.phase, "waiting")
+        group.serve("old", 0.3, 0.2, {"a": 300}, dict(calls=150), "rolled back")
+        self.assertEqual((group.phase, group.model, group.threshold, group.unsure, group.proof), ("live", "old", 0.3, 0.2, dict(calls=150)))
+        self.assertEqual(group.answers, {"a": 300})
+
+
 class SaveAndLoad(unittest.TestCase):
     def test_a_saved_group_decides_the_same(self):
         rows = [(f"m{i % 900}", random.Random(i).random() ** 4, i % 70 == 0) for i in range(3000)]

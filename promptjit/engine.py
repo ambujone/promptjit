@@ -6,6 +6,7 @@ A group goes through these phases:
   cold     few calls so far, the big model answers
   waiting  hot, but there is no model that may try
   shadow   the big model answers and the small model is compared with it
+  pending  it passed the trial and waits for a person to approve it. The big model answers
   live     the small model answers the calls it is sure about
 
 "doubt" is about the chance that the small model would have written another answer. A call is sure
@@ -90,6 +91,8 @@ class Group:
         self.checks = []                    # [key, wrong] of the last checks of the model that served
         self.live_calls = self.live_unsure = 0
         self.new, self.new_score = None, 0.0  # the watch on new answers, off until a model goes live
+        self.approval = False               # a model that passes its trial waits for approve()
+        self.pending = None                 # [threshold, unsure share, answers] of the model that waits
         self._start_shadow()
 
     @classmethod
@@ -179,20 +182,40 @@ class Group:
         bound = sure.bound(RISK / len(CONFIRM))
         if bound <= self.limit:
             self.proof = dict(calls=sure.calls, wrong=sure.wrong, separate=sure.separate, rate=sure.rate, bound=bound)
-            self.go_live(self.threshold, 1 - sure.calls / len(self.samples), self.answers)
+            unsure = 1 - sure.calls / len(self.samples)
+            if self.approval:
+                self.pending = [self.threshold, unsure, self.answers]
+                self._move("pending", "passed the trial and waits for approval")
+            else:
+                self.go_live(self.threshold, unsure, self.answers)
         elif self.tests == len(CONFIRM):
             self._move("waiting", "refused: its error is not shown to be under the limit")
 
     # Live phase
 
-    def go_live(self, threshold, unsure, answers=None):
+    def approve(self):
+        """A person approved the model that passed its trial, so it starts to serve."""
+        if self.phase != "pending":
+            raise ValueError(f"no model waits for approval. The group is {self.phase}")
+        self.go_live(*self.pending, reason="approved by hand")
+
+    def serve(self, model, threshold, unsure, answers, proof, reason):
+        """Serve with an earlier model at once, with the threshold, the answers and the proof of its own trial."""
+        self.model, self.proof = model, proof
+        self.go_live(threshold, unsure, answers, reason)
+
+    def stop(self, reason):
+        """All calls go to the big model until a new model passes its trial."""
+        self._move("waiting", reason)
+
+    def go_live(self, threshold, unsure, answers=None, reason="the upper bound of its error is under the limit"):
         """Start to serve. unsure: the normal share of unsure calls. answers: {label: count} of the trial.
 
         A second CUSUM watches the share of calls whose answer the small model never gave in the trial.
         A new kind of message often gets such answers. Its normal share is the answers seen once over all
         (Good-Turing), taken high. When it is not well under NEW_SHARE, as for free text, the watch is off.
         """
-        self.threshold = threshold
+        self.threshold, self.pending = threshold, None
         self.samples, self.old = [], []
         self.unsure = min(0.98, max(0.02, unsure))
         self.score = 0.0   # CUSUM over the unsure calls
@@ -207,7 +230,7 @@ class Group:
         self.checks = []
         self.checked = 0   # checks since the takeover
         self.live_calls = self.live_unsure = 0
-        self._move("live", "the upper bound of its error is under the limit")
+        self._move("live", reason)
 
     def live(self, epoch, doubt, rng, label=None):
         """Decide one call: "big", "local" or "check" (serve the local answer and compare it).
