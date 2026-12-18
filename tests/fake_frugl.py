@@ -9,6 +9,7 @@ import http.server
 import json
 import os
 import shutil
+import socketserver
 import sys
 import time
 
@@ -99,9 +100,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(data)
 
 
+class Server(http.server.ThreadingHTTPServer):
+    def server_bind(self):  # without the host name lookup of HTTPServer, as promptjit.proxy.LocalServer
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 def serve():
     note(json.dumps(dict(os.environ)))
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    server = Server(("127.0.0.1", 0), Handler)
     print("memory plan: none", flush=True)
     print(f"serving fake at http://127.0.0.1:{server.server_port}/v1, Ctrl-C stops it", file=sys.stderr, flush=True)
     server.serve_forever()
