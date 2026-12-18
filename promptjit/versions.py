@@ -64,12 +64,12 @@ def stop(version, status, reason, group, now):
 
 def write(version, group_id, name):
     """Writes the report as JSON and as a Markdown model card."""
-    if version["report"] is None:
+    if version["report"] is None or version["source"] == "trained" and not os.path.isdir(version["folder"]):  # the user deleted it
         return
     data = dict(group=dict(id=group_id, name=name), **{k: v for k, v in version.items() if k not in PRIVATE})
     os.makedirs(os.path.dirname(version["report"]), exist_ok=True)
     for ending, text in ((".json", json.dumps(data, indent=2) + "\n"), (".md", card(version, name))):
-        with open(version["report"] + ending + ".part", "w") as f:
+        with open(version["report"] + ending + ".part", "w", encoding="utf-8", errors="replace") as f:
             f.write(text)
         os.replace(version["report"] + ending + ".part", version["report"] + ending)
 
@@ -84,7 +84,7 @@ def percent(rate):
 
 def card(version, name):
     made = "trained by promptjit with frugl" if version["source"] == "trained" else "a model folder from the config"
-    lines = [f"# Version {version['version']} of the small model for {name}", "",
+    lines = [f"# Version {version['version']} of the small model for {' '.join(name.split())}", "",
              f"- Folder: {version['folder']}", f"- Made: {when(version['made'])}, {made}", f"- Status: {version['status']}"]
     if version["reason"]:
         lines.append(f"- Why: {version['reason']}")

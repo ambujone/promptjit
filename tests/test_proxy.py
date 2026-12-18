@@ -17,6 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 from unittest import mock
 
 from promptjit import demo
+from promptjit.audit import verify
 from promptjit.__main__ import build
 from promptjit.big import answer_of
 from promptjit.guard import Guard
@@ -890,6 +891,26 @@ class Control(ProxyTest):
             self.assertEqual(self.answer(self.word(i)), (self.word(i).split()[0], False))
         self.assertEqual((self.group()["phase"], self.group()["model"], self.group()["version"]), ("waiting", None, None))
 
+    def test_files_that_cannot_be_written_do_not_lose_a_call(self):
+        state = os.path.join(self.folder.name, "state")
+        os.mkdir(state)
+        reports, audit = os.path.join(state, "reports"), os.path.join(state, "audit.jsonl")
+        with open(reports, "w"):  # a file where the folder should be
+            pass
+        self.start()
+        os.rename(audit, audit + ".away")
+        for i in range(8):
+            self.assertEqual(self.answer(self.word(i)), (self.word(i).split()[0], False))
+        self.assertEqual(self.group()["phase"], "shadow")
+        os.rename(audit + ".away", audit)
+        os.remove(reports)
+        self.answer(self.word(8))
+        self.assertEqual([e["event"] for e in self.audit()], ["settings", "switch"])
+        self.assertEqual(os.listdir(state).count("reports"), 0)  # a report waits for the next change
+        self.assertEqual(self.cli("rollback", "--to", "big").returncode, 0)
+        self.assertEqual(sorted(os.listdir(reports)), [f"{self.group()['id']}-v1{end}" for end in (".json", ".md")])
+        self.assertIn("The chain is whole", self.cli("audit", "verify").stdout)
+
     def test_a_model_that_passed_waits_for_approval(self):
         self.start(args=["--approve", "manual"])
         i = self.until_pending()
@@ -1050,9 +1071,13 @@ class FullDisk(unittest.TestCase):
             group = next(iter(proxy.entries.values())).group
             group.go_live(-1, 0.1)
             group.score = 100  # one more unsure call moves it back
-            with mock.patch("os.fsync", side_effect=OSError("disk is full")), self.assertRaises(OSError):
+            with mock.patch("os.fsync", side_effect=OSError("disk is full")):
                 proxy.chat(body, {}, App)
             self.assertEqual((App.answered, group.phase), (4, "waiting"))
+            proxy.chat(body, {}, App)  # the disk has room again
+            with open(os.path.join(folder, "audit.jsonl")) as f:
+                self.assertEqual([json.loads(line)["phase"] for line in f], ["shadow", "live", "waiting"])
+            self.assertEqual(verify(os.path.join(folder, "audit.jsonl"))[2], [])
 
 
 class OverTheDailySpend(unittest.TestCase):
