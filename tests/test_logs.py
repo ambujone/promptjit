@@ -94,10 +94,10 @@ class Reading(Files):
 
 
 class Checking(Files):
-    def report(self, lines):
+    def report(self, lines, price=None):
         path = self.write("calls.jsonl", lines)
         printed, broken = [], []
-        check(read([path], broken), broken, [path], printed.append)
+        check(read([path], broken), broken, [path], price, printed.append)
         return printed
 
     def test_the_report(self):
@@ -113,6 +113,16 @@ class Checking(Files):
         self.assertIn("Only the big model can answer 40 calls (8%): 30 use tools and 10 have no fixed prompt.", text)
         self.assertIn("Prompts that could train hold 80% of the calls and 93% of the spend.", text)
         self.assertIn("This cannot tell if a small model will be good enough", text)
+
+    def test_a_price_for_logs_without_costs(self):
+        lines = [dict(chat(word(i), model="m"), usage=dict(prompt_tokens=1000, completion_tokens=100)) for i in range(300)]
+        lines += [chat("y" * 400, model="m", tools=[{}])]  # no token counts, so about 100 are counted from the text
+        text = "\n".join(self.report(lines, dict(input=2, output=10)))
+        self.assertRegex(text, r"\n +300 +300 +330.0K +\$0.90 +by hand +Sort the message.\n")
+        self.assertIn("Prompts that could train hold 100% of the calls and 100% of the spend.", text)  # 99.98%
+        self.assertIn("at $2.00 for one million tokens in and $10.00 out.", text)
+        self.assertIn("1 call had no token counts in the log. Its tokens were counted from the text.", text)
+        self.assertIn("Only the big model can answer 1 call (0%): 1 uses tools.", text)
 
     def test_groups_as_the_proxy_does(self):
         calls, _ = self.read(self.write("calls.jsonl", [chat("Hi, I am Anna. Card 1"), chat("Hi, I am Bob. Card 2", model="m"), chat("Hi", tools=[{}])]))

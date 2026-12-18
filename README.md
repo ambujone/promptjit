@@ -61,6 +61,12 @@ That is a made-up log to show the output.
 
 It reads OpenAI's chat format, OpenAI batch files (give the input and the output file) and the standard logging payload of LiteLLM. It groups the calls as the proxy does. For each prompt that repeats it shows the calls, the separate messages and whether there are enough answers to train. Tokens and spend are shown when the log has them. It also counts the calls that only the big model can answer because they use tools or images.
 
+If the log has token counts but no costs give the price of your big model in dollars for one million tokens in and out:
+
+```
+python3 -m promptjit check --price 2.50 10 calls.jsonl
+```
+
 It cannot tell if a small model will be good enough. Only the trial on new calls shows that.
 
 To train on these answers load them with your config while promptjit is stopped:
