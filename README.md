@@ -302,7 +302,9 @@ A model that was moved back or refused does not try again. With a `train` part p
 
 The limit holds on average over checked calls and not for each answer.
 
-The second running score came later. Its settings were picked on the first bank model's answers from the one-time test above. With half the messages new it moved all calls back after 12 calls (median) instead of 17. It moved back by mistake within 300 normal calls in 4.4% of 500 orders as before. In a test on consumer complaints the small model was unsure about most normal messages. There the old rules moved back within 100 calls in 6.2% of 500 orders (median 693 calls). With the second score it was 100% (median 25 calls) and no move back by mistake within 300 calls. These are the answers of that same slow test. It is a check and not new proof.
+The second running score came later. Its settings are the best of about 25 tried on the first bank model's answers from the one-time test above. Expect less on your data. With half the messages new it moved all calls back after 12 calls (median) instead of 17. It moved back by mistake within 300 normal calls in 4.4% of 500 orders as before.
+
+It was then replayed on recorded answers to consumer complaints. The normal unsure share was set at 64.7% from held-out complaints. The old rules moved back within 100 calls in 6.2% of 500 orders (median 693 calls). With the second score it was all of them (median 25 calls) and none moved back by mistake within 300 calls. The idea for the score came from the report on these same answers. This is a check and not new proof.
 
 ## What it saves
 
