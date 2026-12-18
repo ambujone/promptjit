@@ -51,6 +51,7 @@ class AnswerId(unittest.TestCase):
 @unittest.skipUnless(HAS_LITELLM, "litellm is not installed")
 class Spend(unittest.TestCase):
     def setUp(self):
+        os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")  # no download of prices when litellm is imported
         sys.path.insert(0, INTEGRATION)
         self.addCleanup(sys.path.remove, INTEGRATION)
         import promptjit_litellm
@@ -139,6 +140,11 @@ class ThroughLiteLLM(ProxyTest):
         reply = json.loads(body)
         return reply["choices"][0]["message"]["content"], reply["id"].startswith("promptjit-")
 
+    def spend(self):
+        """What the spy callback wrote for each logged call."""
+        with open(os.path.join(self.folder.name, "spend.jsonl")) as f:
+            return [json.loads(line) for line in f]
+
     def test_calls_move_to_the_small_model_and_back_to_the_big_one_when_promptjit_stops(self):
         self.start(big_model=dict(base_url=f"http://127.0.0.1:{self.big.server_port}/v1", model="auto", key_env=None, timeout=1))
         self.start_litellm()
@@ -153,9 +159,8 @@ class ThroughLiteLLM(ProxyTest):
         self.assertEqual("".join(c["choices"][0]["delta"].get("content") or "" for c in chunks if c["choices"]), "streamed")
         self.assertTrue(chunks[0]["id"].startswith("promptjit-"))
 
-        self.wait(lambda: sum(1 for _ in open(os.path.join(self.folder.name, "spend.jsonl"))) >= calls + 2)
-        with open(os.path.join(self.folder.name, "spend.jsonl")) as f:
-            logged = [json.loads(line) for line in f]
+        self.wait(lambda: len(self.spend()) >= calls + 2)
+        logged = self.spend()
         small = [c for c in logged if c["id"].startswith("promptjit-")]
         self.assertGreaterEqual(len(small), 3)
         self.assertTrue(all(c["cost"] == 0 and "promptjit" in c["tags"] for c in small))
