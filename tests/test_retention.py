@@ -7,6 +7,7 @@ import tempfile
 import time
 import unittest
 
+from promptjit.audit import verify
 from promptjit.store import Store
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -110,6 +111,42 @@ class Retention(unittest.TestCase):
         self.assertIn("Deleted 1 call of all groups and 1 trained model.", self.delete("--all"))
         self.assertEqual(os.listdir(os.path.join(self.state, "models")), [])
         self.assertNotIn(b"othergroup", self.disk())
+
+    def test_the_command_deletes_every_version_and_its_report(self):
+        self.log("g1", "message")
+        self.log("g2", "message")
+        own = os.path.join(self.folder.name, "own")  # a model folder from the config, which belongs to the user
+        os.makedirs(own)
+        gone = [self.model(name) for name in ("sorting-v1-20261201-101010", "sorting-v2-20261202-101010", "sorting-v3-20261203-101010.part",
+                                              "renamed-v1-20261130-101010")]
+        stay = [own] + [self.model(name) for name in ("sorting-v9-20261201-101010", "sorting-v8-v1-20261201-101010", "other-v1-20261201-101010")]
+        reports = os.path.join(self.state, "reports")
+        os.makedirs(reports)
+        for name in ("g1-v1.json", "g1-v1.md", "g1-v4.md.part", "g2-v1.json"):
+            open(os.path.join(reports, name), "w").close()
+        store = Store(self.state)
+        store.save("g1", dict(fixed=SYSTEM, trained=gone[1], versions=[dict(folder=f) for f in (own, gone[3], gone[0], gone[1])]))
+        store.save("g2", dict(fixed="Other prompt.", trained=None, versions=[dict(folder=stay[1])]))
+        store.close()
+        self.assertIn("Deleted 1 call of 1 group and 4 trained models.", self.delete("--group", "sorting"))
+        self.assertEqual(([f for f in gone if os.path.isdir(f)], [f for f in stay if not os.path.isdir(f)]), ([], []))
+        self.assertEqual(os.listdir(reports), ["g2-v1.json"])
+
+        self.assertIn("Deleted 1 call of all groups and 3 trained models.", self.delete("--all"))
+        self.assertEqual((os.listdir(reports), os.path.isdir(own)), ([], True))
+        path = os.path.join(self.state, "audit.jsonl")
+        with open(path) as f:
+            lines = [json.loads(line) for line in f]
+        self.assertEqual([(e["event"], e["groups"], e["before"]) for e in lines], [("delete", ["g1"], None), ("delete", None, None)])
+        self.assertEqual(verify(path)[2], [])
+
+    def test_nothing_is_deleted_without_a_line_in_the_audit_log(self):
+        self.log("g1", "message")
+        model = self.model("sorting-v1-20261201-101010")
+        os.mkdir(os.path.join(self.state, "audit.jsonl"))  # so it cannot be written
+        self.assertIn("audit.jsonl", self.delete("--all"))
+        self.assertTrue(os.path.isdir(model))
+        self.assertIn(b"message", self.disk())
 
     def test_the_command_needs_clear_options_and_a_stopped_promptjit(self):
         self.log("g1", "message")
