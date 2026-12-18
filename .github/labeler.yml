@@ -18,6 +18,8 @@ proxy:
       - promptjit/access.py
       - promptjit/store.py
       - promptjit/ops.py
+      - promptjit/versions.py
+      - promptjit/audit.py
 
 training:
   - changed-files:
