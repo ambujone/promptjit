@@ -212,6 +212,7 @@ function words(move, before) {
   if (move.note) return move.note;
   if (move.phase === "live") return "Moved to the small model";
   if (move.phase === "shadow") return "Trial of a small model starts";
+  if (move.phase === "pending") return "The small model passed its trial and waits for approval";
   return before && before.phase === "live" ? "Moved back to the big model" : "The big model answers all calls";
 }
 
@@ -376,7 +377,8 @@ function show() {
   savings(group);
 
   const more = {cold: "This prompt has few calls so far.", waiting: "No small model may try now.",
-                shadow: "A small model is on trial next to it.", live: "The calls it is unsure about still go to the big model. Some of the rest go to both and are compared."};
+                shadow: "A small model is on trial next to it.", pending: "A small model passed its trial. It starts when you run approve.",
+                live: "The calls it is unsure about still go to the big model. Some of the rest go to both and are compared."};
   $("phase").textContent = now.phase === "live" ? "The small model" : "The big model";
   $("phase").className = now.phase === "live" ? "value small" : "value big";
   $("phase-more").textContent = more[now.phase];
