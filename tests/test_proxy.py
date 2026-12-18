@@ -763,6 +763,30 @@ class FullDisk(unittest.TestCase):
         self.assertEqual(App.answered, 2)
 
 
+class OverTheDailySpend(unittest.TestCase):
+    def test_a_skipped_check_is_no_result_and_new_answers_still_move_back(self):
+        small = mock.Mock(model="m", version=lambda: "1", ask=lambda request: (request["messages"][-1]["content"].split()[0], 0.0, None))
+        store = mock.Mock(groups=dict, imported_groups=dict, imported=lambda group=None: [])
+        proxy = Proxy(None, store, [], Settings("all", "", 0.05, Guard({"allowed": ["a", "b", "c"]}), "m", None), lambda folder: small, hot_after=0)
+        app = mock.Mock(forward=mock.Mock(return_value=(502, None, None, None)))
+
+        def ask(text):
+            proxy.chat(json.dumps(dict(messages=[dict(role="system", content=SYSTEM), dict(role="user", content=text)])).encode(), {}, app)
+        ask("a")  # makes the group
+        group = next(iter(proxy.entries.values())).group
+        group.go_live(0.5, 0.1, {"a": 300, "b": 300})
+        proxy.spend, proxy.rng = mock.Mock(over=lambda: True), mock.Mock(random=lambda: 0.0)  # it would check every answer
+        for i in range(20):
+            ask("ab"[i % 2])
+        self.assertEqual((group.local, group.checks, group.checked, group.new_score), (20, [], 0, 0.0))
+        for _ in range(3):  # each new answer counts once
+            self.assertEqual(group.phase, "live")
+            ask("c")
+        self.assertEqual((group.phase, group.checks, group.checked), ("waiting", [], 0))
+        self.assertIn("never gave in its trial", group.moves[-1][2])
+        self.assertEqual(app.forward.call_count, 1)  # only the call that made the group
+
+
 class Servers(unittest.TestCase):
     def test_the_servers_start_without_looking_up_a_host_name(self):
         with mock.patch("socket.getfqdn", side_effect=AssertionError("looked up a host name")):
