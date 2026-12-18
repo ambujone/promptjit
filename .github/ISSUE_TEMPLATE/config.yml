@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Ask a question
+    url: https://github.com/ambujone/promptjit/discussions/categories/q-a
+    about: Questions about using promptjit or how it works.
+  - name: Report a security problem
+    url: https://github.com/ambujone/promptjit/blob/main/SECURITY.md#report-a-problem
+    about: In private by email and not in a public issue.

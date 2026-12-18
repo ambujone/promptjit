@@ -1,0 +1,45 @@
+name: Bug report
+description: A wrong answer, a lost call, a wrong number or a confusing error
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Issues are public. Leave out API keys, team keys and private prompts.
+        Report security problems by email as SECURITY.md says.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you ran, what you expected and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: How to reproduce
+      description: The command you ran and your config without the keys.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: The full error message or the wrong output.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: promptjit version
+      description: The output of `git rev-parse --short HEAD` in your copy.
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platform
+      description: The system, the Python version and the frugl version if you train or run a small model.
+      placeholder: Ubuntu 24.04, Python 3.12, frugl 0.5.8, NVIDIA L4
+    validations:
+      required: true
