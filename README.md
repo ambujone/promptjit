@@ -215,6 +215,36 @@ promptjit.example.com {
 
 With nginx it is `proxy_pass http://127.0.0.1:8400;` in a `location /` block of a server with TLS. Behind such a server promptjit can stay on 127.0.0.1 with team keys. Set `proxy_buffering off;` in nginx so that streamed answers are not held back.
 
+## Run it in Docker
+
+The image holds the proxy alone. It passes calls on to the big model, logs them and shows on the dashboard which prompts repeat. It has no frugl and trains and runs no small model. No image is published. Build it in this folder:
+
+```
+docker build -t promptjit .
+```
+
+Put your config and the [team keys](#share-it-with-a-team) in a folder `config`, as `config.json` and `teams.txt`. The config needs `"team_keys": "teams.txt"` because the container listens on all its addresses. Without team keys promptjit does not start. Leave out `train` and the `model` of each group and keep the port 8400. The container runs as user 10001 and not as root. Let only that user read the files and start it:
+
+```
+chmod 700 config && chmod 600 config/*
+sudo chown -R 10001 config
+docker run -d --name promptjit -p 127.0.0.1:8400:8400 \
+  -v "$PWD/config:/config:ro" \
+  -v promptjit-state:/home/promptjit/.promptjit \
+  -e BIG_MODEL_API_KEY \
+  promptjit
+```
+
+Your app uses `http://127.0.0.1:8400/v1` with its team key. Only this computer reaches it. For other computers put a server with TLS in front as in [Share it with a team](#share-it-with-a-team). The volume `promptjit-state` keeps the log when the container is replaced. Docker asks `/healthz` every 30 seconds.
+
+The same image checks old logs with no network:
+
+```
+docker run --rm --network none -v "$PWD:/logs:ro" promptjit check /logs/calls.jsonl
+```
+
+To train and run a small model promptjit starts frugl itself. So frugl has to be where promptjit runs. Run promptjit on the host as in [Use it with your app](#use-it-with-your-app). Or build an image of your own with promptjit, frugl, a C compiler and the `ps` command. For an NVIDIA GPU start from an image with the CUDA toolkit because frugl needs `nvcc`. Run it with `--gpus all`. That needs NVIDIA's Container Toolkit on the host. We have not tried such an image.
+
 ## How it trains
 
 The training starts by itself when a group is hot, no model may try and the big model has answered `after` separate messages (2,000). Messages from `import` count too. You can also start it with 300 or more:
