@@ -421,6 +421,7 @@ These stay after `--before` or `--keep-days`:
 - A short hash of the words of each message. It lets promptjit count near copies once. It could confirm a guess of what a short message said.
 - The system prompt of each group after redaction.
 - The names of the fields in the JSON answers of the big model after redaction. The default check compares them.
+- The short answers that the small model gave in its trial and how often, after redaction. They show when a new kind of message comes.
 - The models that promptjit trained. A model keeps what it learned from calls that were removed later. `delete --group` and `delete --all` remove the models too.
 
 During a training the calls that it uses are in `~/.promptjit/training`. promptjit removes that folder when the training ends.

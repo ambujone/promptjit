@@ -16,6 +16,10 @@ class Checks(unittest.TestCase):
         self.assertEqual(label(" Card_lost. "), "card_lost")
         self.assertEqual(label('{"b": 1, "a": "x"}'), label('{"a":"x","b":1}'))
         self.assertIsNone(label("a long answer " * 10))
+        hidden = Redactor().start()
+        hidden.text("amy@y.org")
+        self.assertEqual(label("bob@x.io", hidden), "[email]")  # [EMAIL_2] in this call
+        self.assertEqual(label("[EMAIL_1]"), "[email]")  # from the log
 
     def test_allowed(self):
         guard = Guard({"allowed": ["card_lost", "refund"]})

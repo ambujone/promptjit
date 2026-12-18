@@ -429,13 +429,27 @@ class Privacy(ProxyTest):
             self.assertNotIn(b"@example.com", data, name)
         db = sqlite3.connect(os.path.join(self.folder.name, "state", "calls.db"))  # as an older promptjit left it
         state = json.loads(db.execute("SELECT state FROM groups").fetchone()[0])
-        db.execute("UPDATE groups SET state = ?", (json.dumps(dict(state, shapes=['{"old@example.com": "number"}', "line"])),))
+        state["shapes"] = ['{"old@example.com": "number"}', "line"]
+        state["group"]["answers"] = {"a@example.com": 2, "b@example.com": 1, "ok": 4}
+        db.execute("UPDATE groups SET state = ?", (json.dumps(state),))
         db.execute("UPDATE calls SET served = 'imported', answer = '{\"old@example.com\": [2]}' WHERE id = 1")
         db.commit()
         db.close()
         self.start()
         self.stop()
         self.assertEqual(shapes(), ['{"[EMAIL]": "number"}', "line", '{"[EMAIL]": ["number"]}'])
+        self.assertEqual(json.loads(self.logged("SELECT state FROM groups")[0][0])["group"]["answers"], {"[email]": 3, "ok": 4})
+
+    def test_the_answers_of_the_trial_are_kept_without_personal_data(self):
+        self.start()
+        self.take_over(lambda i: f"{'ok' if i % 3 else f'a{i}@example.com'} {self.word(i)}")
+        for i in range(20):  # an address that the trial did not have is no new kind of answer
+            self.assertEqual(self.answer(f"b{i}@example.com {self.word(6000 + i)}"), (f"b{i}@example.com", True))
+        self.stop()
+        group = json.loads(self.logged("SELECT state FROM groups")[0][0])["group"]
+        self.assertEqual((set(group["answers"]), group["new_score"]), ({"ok", "[email]"}, 0))
+        for name, data in self.files().items():
+            self.assertNotIn(b"@example.com", data, name)
 
     def test_a_private_call_leaves_only_its_count(self):
         self.start()

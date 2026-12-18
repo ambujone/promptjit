@@ -37,11 +37,13 @@ def unnumbered(text):
     return PLACEHOLDER.sub(lambda m: m[0].rpartition("_")[0] + "]", text)
 
 
-def label(answer):
+def label(answer, redaction=None):
     """A short answer as a label for the watch on new answers, or None for a long one.
 
     Long free text is rarely the same twice, so a new long answer says nothing about a new kind of message.
+    Labels are kept on the disk, so personal data becomes a placeholder without its number. redaction: as in shape().
     """
+    answer = unnumbered(redaction.text(answer) if redaction else answer)
     value = _parse(answer)
     text = _plain(answer) if value is None else json.dumps(value, sort_keys=True)
     return text if len(text) <= LABEL_LENGTH else None

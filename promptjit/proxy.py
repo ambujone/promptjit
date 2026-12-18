@@ -171,8 +171,12 @@ class Proxy:
         for name, (fixed, state) in found.items():
             answered = {key for key, _, _ in store.answers(name)} if trainer else ()
             self.entries[name] = Entry(self._settings(fixed), fixed, hot_after, self._local, state, answered, store.totals(name))
-        for entry in self.entries.values():  # an older promptjit kept the keys as they were
+        for entry in self.entries.values():  # an older promptjit kept the keys and labels as they were
             entry.shapes = list(dict.fromkeys(unnumbered(self.redactor.start().text(s)) for s in entry.shapes))
+            labels, entry.group.answers = entry.group.answers, {}
+            for old, calls in labels.items():
+                if (kept := label(old, self.redactor.start())) is not None:
+                    entry.group.answers[kept] = entry.group.answers.get(kept, 0) + calls
         for name, _, answer in store.imported():  # answers of the big model in old logs
             self.entries[name].add_shape(self.redactor.start().text(answer))
         for name, entry in self.entries.items():
@@ -286,7 +290,7 @@ class Proxy:
             try:
                 small, doubt, usage, seconds = ask_small()
                 with self.lock:
-                    where = group.live(epoch, doubt, self.rng, label(small))
+                    where = group.live(epoch, doubt, self.rng, label(small, hidden))
                     if where == "check" and self._over():  # the next local answer is checked instead
                         group.check_failed(epoch)
                         where = "local"
@@ -354,7 +358,7 @@ class Proxy:
             with self.lock:
                 self.shadow_jobs -= 1
         with self.lock:
-            entry.group.shadow(epoch, key, doubt, wrong, label(small))
+            entry.group.shadow(epoch, key, doubt, wrong, label(small, hidden))
             self.store.check(call, hidden.text(small), hidden.text(answer), doubt, wrong)
             self.store.spent(call, seconds)
             entry.costs["local_seconds"] += seconds
