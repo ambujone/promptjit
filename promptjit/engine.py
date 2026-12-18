@@ -22,6 +22,8 @@ CHECK_RATE = 0.10    # share of local answers compared with the big model
 BURST = 20           # local answers to check after a wrong one
 WINDOW, TOO_MANY = 20, 5   # move back at 5 wrong in the last 20 checks
 ODDS, ALARM = 3, 7.0       # unsure calls: normal odds against three times the odds, alarm level of the CUSUM
+NEW_SHARE, NEW_ALARM = 0.3, 11.0  # answers not given in the trial: the share that the second CUSUM looks for, its alarm level
+NEW_RISK = 0.01            # the normal share of such answers is their upper bound at this risk
 RECENT, LOOK_EVERY = 500, 100  # compare the error of the last 500 checks with the limit every 100 checks
 POINT_EVERY = 10     # calls between two points of the dashboard's charts
 
@@ -87,6 +89,7 @@ class Group:
         self.moves = []                     # [call number, phase, reason]
         self.checks = []                    # [key, wrong] of the last checks of the model that served
         self.live_calls = self.live_unsure = 0
+        self.new, self.new_score = None, 0.0  # the watch on new answers, off until a model goes live
         self._start_shadow()
 
     @classmethod
@@ -97,6 +100,7 @@ class Group:
 
     def _start_shadow(self):
         self.samples = []      # [key, doubt, wrong] of the shadow calls in the current step
+        self.answers = {}      # how often the small model gave each short answer in the current step
         self.old = []          # keys of the messages that picked the threshold or trained the model
         self.threshold = None  # picked first, then tested on new calls
         self.tests = 0         # tests done so far
@@ -130,11 +134,13 @@ class Group:
 
     # Shadow phase
 
-    def shadow(self, epoch, key, doubt, wrong):
-        """The result of one shadow call."""
+    def shadow(self, epoch, key, doubt, wrong, label=None):
+        """The result of one shadow call. label: the small model's answer as a label (guard.label) or None."""
         if self.phase != "shadow" or epoch != self.epoch:
             return
         self.samples = (self.samples + [[key, doubt, wrong]])[-KEEP:]
+        if label is not None:
+            self.answers[label] = self.answers.get(label, 0) + 1
         need = PICK if self.threshold is None else CONFIRM[self.tests]
         if len(self.samples) >= need and self._sure(math.inf).separate >= need:
             if self.threshold is not None:
@@ -163,7 +169,7 @@ class Group:
             self._move("waiting", "refused: wrong too often even when it is sure")
             return False
         self.old = sorted({k for k, _, _ in samples}.union(trained_on))
-        self.samples = []
+        self.samples, self.answers = [], {}
         return True
 
     def _confirm(self):
@@ -173,26 +179,41 @@ class Group:
         bound = sure.bound(RISK / len(CONFIRM))
         if bound <= self.limit:
             self.proof = dict(calls=sure.calls, wrong=sure.wrong, separate=sure.separate, rate=sure.rate, bound=bound)
-            self.go_live(self.threshold, 1 - sure.calls / len(self.samples))
+            self.go_live(self.threshold, 1 - sure.calls / len(self.samples), self.answers)
         elif self.tests == len(CONFIRM):
             self._move("waiting", "refused: its error is not shown to be under the limit")
 
     # Live phase
 
-    def go_live(self, threshold, unsure):
-        """Start to serve. unsure: the normal share of unsure calls."""
+    def go_live(self, threshold, unsure, answers=None):
+        """Start to serve. unsure: the normal share of unsure calls. answers: {label: count} of the trial.
+
+        A second CUSUM watches the share of calls whose answer the small model never gave in the trial.
+        A new kind of message often gets such answers. Its normal share is the answers seen once over all
+        (Good-Turing), taken high. When it is not well under NEW_SHARE, as for free text, the watch is off.
+        """
         self.threshold = threshold
         self.samples, self.old = [], []
         self.unsure = min(0.98, max(0.02, unsure))
         self.score = 0.0   # CUSUM over the unsure calls
+        self.answers = dict(answers or {})
+        calls = sum(self.answers.values())
+        new = upper_bound(sum(n == 1 for n in self.answers.values()), calls, NEW_RISK) if calls else 1.0
+        self.new = new if new < NEW_SHARE / 2 else None
+        if self.new is None:
+            self.answers = {}
+        self.new_score = 0.0
         self.burst = 0     # local answers that must be checked
         self.checks = []
         self.checked = 0   # checks since the takeover
         self.live_calls = self.live_unsure = 0
         self._move("live", "the upper bound of its error is under the limit")
 
-    def live(self, epoch, doubt, rng):
-        """Decide one call: "big", "local" or "check" (serve the local answer and compare it)."""
+    def live(self, epoch, doubt, rng, label=None):
+        """Decide one call: "big", "local" or "check" (serve the local answer and compare it).
+
+        label: the small model's answer as a label (guard.label) or None.
+        """
         if self.phase != "live" or epoch != self.epoch:
             return "big"
         sure = doubt <= self.threshold
@@ -200,8 +221,12 @@ class Group:
         self.live_unsure += not sure
         odds = ODDS * self.unsure / (1 - self.unsure)
         self.score = cusum(self.score, not sure, self.unsure, odds / (1 + odds))
+        if label is not None and self.new is not None:
+            self.new_score = cusum(self.new_score, label not in self.answers, self.new, NEW_SHARE)
         if self.score >= ALARM:
             self._move("waiting", "moved back: too many unsure calls")
+        elif self.new_score >= NEW_ALARM:
+            self._move("waiting", "moved back: too many answers that it never gave in its trial")
         if not sure or self.phase != "live":
             return "big"
         self.local += 1
