@@ -59,7 +59,7 @@ Prompts that could train hold 93% of the calls and 81% of the spend.
 
 That is a made-up log to show the output.
 
-It reads OpenAI's chat format, OpenAI batch files (give the input and the output file) and the standard logging payload of LiteLLM. It groups the calls as the proxy does. For each prompt that repeats it shows the calls, the separate messages and whether there are enough answers to train. Tokens and spend are shown when the log has them. It also counts the calls that only the big model can answer because they use tools or images.
+It reads OpenAI's chat format, OpenAI batch files (give the input and the output file) and the standard logging payload of LiteLLM. It groups the calls as the proxy does. For each prompt that repeats it shows the calls, the separate messages and whether there are enough answers to train. Tokens and spend are shown when the log has them. The spend comes from LiteLLM's `response_cost` or from the `usage.cost` that OpenRouter puts in each reply. It also counts the calls that only the big model can answer because they use tools or images.
 
 If the log has token counts but no costs give the price of your big model in dollars for one million tokens in and out:
 
@@ -159,6 +159,16 @@ Any API in OpenAI's chat format can be the big model, in the cloud or on your ow
 
 Add the price of your big model to see what promptjit saves. See [What it saves](#what-it-saves).
 
+### Use it with OpenRouter
+
+[OpenRouter](https://openrouter.ai) can be the big model:
+
+```
+"big_model": {"base_url": "https://openrouter.ai/api/v1", "model": "openai/gpt-4o-mini", "key_env": "OPENROUTER_API_KEY"}
+```
+
+`model` is the id of a model on OpenRouter. OpenRouter puts the cost of each call in its reply. promptjit uses that cost for the savings and needs no `price`. With your own provider key (BYOK) OpenRouter's fee and the provider's cost are added. promptjit was not tried with a real OpenRouter key yet.
+
 Check the terms of your big model before you train on its answers. Some do not allow it.
 
 On Linux set `"frugl_args": ["--backend", "cuda", "--context", "1024"]` and add `"args": ["--backend", "cuda"]` to `train`.
@@ -221,7 +231,7 @@ The limit holds on average over checked calls and not for each answer.
 
 ## What it saves
 
-Set the price of your big model and the dashboard shows an estimate of the money that promptjit saves. Without a price it shows the calls and tokens only. There are no default prices.
+The dashboard shows an estimate of the money that promptjit saves. It takes the cost of each call from the big model's API when the API reports it, as [OpenRouter](#use-it-with-openrouter) does. For other APIs set the price of your big model. Without a price or a cost the dashboard shows the calls and tokens only. There are no default prices.
 
 ```
 "big_model": {"base_url": "...", "model": "...", "key_env": "...", "price": {"input": 2.5, "output": 10}},
@@ -233,6 +243,7 @@ Set the price of your big model and the dashboard shows an estimate of the money
 This is how it counts:
 
 - promptjit logs the tokens of every call from the model's `usage`. A stream has them only when your app asks for them with `stream_options`. Else they are counted from the text at about four characters for each token and marked as guessed.
+- A call costs what its API reported. Other calls cost their tokens at your price. Without a price they cost as much as an average call with a reported cost.
 - A local answer saves what an average call of the same prompt cost at the big model.
 - The checks of local answers go to the big model. They count as spending and not as savings.
 - Your machine costs its price for each hour that the small model answered calls, answered next to the big model in the trial or trained. Hours without calls are not counted. If you rent a GPU for promptjit alone you pay for those hours too.
@@ -295,8 +306,9 @@ Each group has:
 |---|---|
 | `calls`, `moved` | all calls and those that the small model answered |
 | `big_tokens` | the big model's `calls` with their `input` and `output` tokens, checks included. Those of `guessed` calls were counted from the text. Not in the total |
+| `api_costs` | the calls of the big model whose cost came from its API. Not in the total |
 | `local_hours`, `training_hours` | the hours that the small model answered calls and trained |
-| `money` | null without a price. Else the fields below, in dollars |
+| `money` | null when there is neither a price nor a cost from the API. Else the fields below, in dollars |
 | `says` | the result in one sentence |
 
 | `money` field | meaning |
