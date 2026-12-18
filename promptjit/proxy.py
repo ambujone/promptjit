@@ -16,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
-from . import prompts, savings
+from . import ops, prompts, savings
 from .access import Access, Spend
 from .big import NOT_PASSED, answer_of
 from .engine import Group
@@ -462,13 +462,14 @@ class Proxy:
         return dict(status, replay=None)
 
 
-# The routes that need no key. The page holds no data: it asks for it with the key that the user types in.
-OPEN = {("GET", "/")}
+# The routes that need no key. The page holds no data: it asks for it with the key that the user types in. /healthz says
+# only whether promptjit works.
+OPEN = {("GET", "/"), ("GET", "/healthz")}
 
 
 class Handler(BaseHTTPRequestHandler):
-    """One HTTP request. The server sets `proxy` and `access` on a subclass."""
-    proxy = None
+    """One HTTP request. The server sets `proxy`, its `ops` and `access` on a subclass."""
+    proxy = ops = None
     access = Access()
     protocol_version = "HTTP/1.1"
     timeout = 120
@@ -518,6 +519,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, self.proxy.status())
             elif (method, path) == ("GET", "/history"):
                 self.reply(200, self.proxy.history())
+            elif (method, path) == ("GET", "/healthz"):
+                problem = self.ops.health()
+                self.reply(503 if problem else 200, dict(ok=problem is None, problem=problem))
+            elif (method, path) == ("GET", "/metrics"):
+                self.send(200, ops.KIND, self.ops.metrics().encode())
             elif (method, path) == ("POST", CHAT):
                 self.proxy.chat(body or b"", dict(self.headers), self, team)
             elif (method, path) == ("POST", "/train"):
@@ -643,4 +649,4 @@ def serve(proxy, port, host="127.0.0.1", access=None):
         address_family = socket.AF_INET6 if ":" in host else socket.AF_INET
         daemon_threads = True
         request_queue_size = 128
-    return Server((host, port), type("BoundHandler", (Handler,), {"proxy": proxy, "access": access or Access()}))
+    return Server((host, port), type("BoundHandler", (Handler,), {"proxy": proxy, "ops": ops.Ops(proxy), "access": access or Access()}))
