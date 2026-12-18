@@ -82,6 +82,6 @@ A pull request is merged only when the tests have passed on its last commit. A b
 
 ## License
 
-promptjit is licensed under the MIT license or the Apache License 2.0, at your option. Unless you say otherwise, any contribution you submit is licensed the same way with no additional terms.
+promptjit is licensed under the [MIT license](LICENSE). Unless you say otherwise, any contribution you submit is licensed the same way with no additional terms.
 
-Only submit code that you wrote or have the right to submit. If you port code from another project, its license must allow use under both MIT and Apache 2.0. Say in the pull request and in the code where it came from.
+Only submit code that you wrote or have the right to submit. If you port code from another project, its license must allow use in an MIT project and its notice stays with the code. Say in the pull request and in the code where it came from.
