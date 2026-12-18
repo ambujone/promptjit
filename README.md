@@ -343,10 +343,14 @@ promptjit keeps the calls of each group in `~/.promptjit/calls.db` to train the 
 |---|---|
 | email addresses | addresses with letters such as ä in the domain |
 | phone numbers: 9 to 15 digits in one piece or split by spaces, hyphens or brackets | shorter numbers and numbers split by dots or slashes |
-| card numbers of 13 to 19 digits with a right check digit in the groups that cards use | card numbers with a typing error or in other groups |
+| card numbers with a right check digit in the groups that cards use | card numbers with a typing error or in other groups |
 | IBANs in capitals with a right check number | IBANs in small letters |
 
 It looks for patterns and does not understand the text. Names, street addresses, birth dates and passwords stay unless you add a pattern for them. It can miss a value that is written in an unusual way. Other long numbers such as an order number of 10 digits are taken for phone numbers and replaced too.
+
+Dates and times such as `2026-12-18 14:46:23`, `18-12-2026 14:30` or `18 Dec 2026` stay. A phone number next to a date is still found. When it starts or ends with digits that look like a part of the date a few of its digits can stay.
+
+Only text is redacted. A number in the request that is not text stays, such as a `user_id` of 5551234567 without quotes in `metadata`.
 
 **The big model still gets the original text.** Redaction is only for what promptjit keeps and for the small model.
 
@@ -365,9 +369,11 @@ ACCOUNT ACC-\d{9}
 
 `"redact": false` turns redaction off for new calls. `"built_in": false` next to `patterns` uses only your own patterns. `match` is looked for in the redacted system prompt.
 
-An answer in JSON that holds such a long number without quotes is no longer JSON after the redaction. A check for JSON then leaves it out of the training. If your answers are like that use only your own patterns.
+An answer in JSON that holds such a long number without quotes is no longer JSON after the redaction. The default check still accepts it. A `schema` or your own Python check may not and then leaves it out of the training. If your answers are like that use only your own patterns.
 
 Your own Python check sees the original text when your app calls and the redacted text when promptjit prepares a training. Calls that an older promptjit logged are not redacted. Remove them with `delete`.
+
+**After an update from a version without redaction** a group whose system prompt holds an email address, a long number or another value from the table gets a new id. It starts over as a new group and has to train and prove itself again. The old group stays in the log until you delete it. Other groups go on as before.
 
 **Private calls.** A call with the header `X-Promptjit-Private: 1` goes to the big model and promptjit keeps no text of it. The same holds for every call of a group with `"private": true`. They are never trained on. They count toward `spend_per_day` until promptjit restarts. `/status` shows their number since the start as `private_calls`. Calls that were logged before you made a group private stay until you delete them. `import` leaves out the calls of private groups. The header is not passed on to the big model.
 
@@ -393,6 +399,7 @@ These stay after `--before` or `--keep-days`:
 
 - A short hash of the words of each message. It lets promptjit count near copies once. It could confirm a guess of what a short message said.
 - The system prompt of each group after redaction.
+- The names of the fields in the JSON answers of the big model after redaction. The default check compares them.
 - The models that promptjit trained. A model keeps what it learned from calls that were removed later. `delete --group` and `delete --all` remove the models too.
 
 During a training the calls that it uses are in `~/.promptjit/training`. promptjit removes that folder when the training ends.
