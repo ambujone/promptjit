@@ -83,17 +83,21 @@ class Store:
         self.db.execute("UPDATE calls SET local_seconds = coalesce(local_seconds, 0) + ? WHERE id = ?", (seconds, call))
 
     def totals(self, group):
-        """What the group's calls used so far, in the form of savings.Costs."""
-        big = self.db.execute("SELECT count(*), coalesce(sum(prompt_tokens), 0), coalesce(sum(completion_tokens), 0), "
-                              "coalesce(sum(guessed), 0) FROM calls WHERE grp = ? AND served = 'big' AND prompt_tokens IS NOT NULL",
+        """What the group's calls used so far, in the form of savings.EMPTY."""
+        def sums(table):
+            return (f"count(*), coalesce(sum({table}.prompt_tokens), 0), coalesce(sum({table}.completion_tokens), 0), "
+                    f"coalesce(sum({table}.guessed), 0), coalesce(sum({table}.cost), 0.0), count({table}.cost), "
+                    f"coalesce(sum(CASE WHEN {table}.cost IS NULL THEN {table}.prompt_tokens END), 0), "
+                    f"coalesce(sum(CASE WHEN {table}.cost IS NULL THEN {table}.completion_tokens END), 0)")
+        names = ("calls", "in", "out", "guessed", "cost", "costed", "rest_in", "rest_out")
+        big = self.db.execute(f"SELECT {sums('calls')} FROM calls WHERE grp = ? AND served = 'big' AND prompt_tokens IS NOT NULL",
                               (group,)).fetchone()
         local = self.db.execute("SELECT coalesce(sum(served = 'local'), 0), coalesce(sum(local_seconds), 0) FROM calls WHERE grp = ?",
                                 (group,)).fetchone()
-        checks = self.db.execute("SELECT count(*), coalesce(sum(checks.prompt_tokens), 0), coalesce(sum(checks.completion_tokens), 0), "
-                                 "coalesce(sum(checks.guessed), 0) FROM checks JOIN calls ON calls.id = checks.call "
+        checks = self.db.execute(f"SELECT {sums('checks')} FROM checks JOIN calls ON calls.id = checks.call "
                                  "WHERE grp = ? AND served = 'local' AND checks.prompt_tokens IS NOT NULL", (group,)).fetchone()
-        return dict(zip(("big_calls", "big_in", "big_out", "big_guessed"), big), local_calls=local[0], local_seconds=local[1],
-                    **dict(zip(("check_calls", "check_in", "check_out", "check_guessed"), checks)))
+        return dict(local_calls=local[0], local_seconds=local[1], **{f"big_{k}": v for k, v in zip(names, big)},
+                    **{f"check_{k}": v for k, v in zip(names, checks)})
 
     def answers(self, group):
         """(key, request, answer) of each call that the big model answered, the oldest first. Checked local calls count too.

@@ -355,7 +355,10 @@ function savings(group) {
     }
   }
   const t = s.big_tokens;
-  $("savings-note").textContent = "These numbers are estimates from the price in your config. A local answer counts as an average call of this prompt at the big model." +
+  const priced = total && total.price, rest = t.calls - s.api_costs;
+  $("savings-note").textContent = "These numbers are estimates. A local answer counts as an average call of this prompt at the big model." +
+    (s.api_costs ? ` The API reported the cost of ${count(s.api_costs)} of ${count(t.calls)} big model calls.` : "") +
+    (s.api_costs && rest ? (priced ? " The others count at the price in your config." : " The others count as an average call with a cost.") : "") +
     (t.guessed ? ` The tokens of ${count(t.guessed)} of ${count(t.calls)} big model calls were counted from the length of the text because the reply had no count.` : "");
 }
 

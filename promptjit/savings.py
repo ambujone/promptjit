@@ -1,6 +1,7 @@
 """What the small model saves: the tokens of each call and an estimate of the money. Every number here is an estimate.
 
-The money comes from the price that the user set. A local answer saves what an average call of its group cost at the
+The money comes from the cost that the big model's API reports for a call, as OpenRouter does. For a call without one
+it comes from its tokens and the price that the user set. A local answer saves what an average call of its group cost at the
 big model. The checks of local answers are paid to the big model, so they are no savings. The machine costs its price
 for each hour that the small model worked on calls or trained.
 """
@@ -10,8 +11,10 @@ from . import prompts
 
 CHARS = 4      # characters for each token, about, in English text
 RATE_AFTER = 100  # calls since the last change of phase before the cost now is shown
-EMPTY = dict(big_calls=0, big_in=0, big_out=0, big_guessed=0, check_calls=0, check_in=0, check_out=0, check_guessed=0,
-             local_calls=0, local_seconds=0.0)
+# For the calls of the big model ("big") and its checks of local answers ("check"): the calls, their tokens, those of them
+# that were guessed, the dollars that the API reported and for how many calls, and the tokens of the calls without such a cost.
+EMPTY = dict(local_calls=0, local_seconds=0.0, **{f"{p}_{k}": 0 for p in ("big", "check") for k in
+                                                   ("calls", "in", "out", "guessed", "cost", "costed", "rest_in", "rest_out")})
 
 
 def guess(messages, answer):
@@ -46,13 +49,20 @@ def cost_of(usage):
     return cost + upstream if usage.get("is_byok") is True and dollars(upstream) else cost
 
 
-def add(costs, prefix, tokens):
+def add(costs, prefix, tokens, cost=None):
     """Counts one call of the big model. prefix: "big" for an answer and "check" for a check of a local answer."""
-    if tokens[0] is not None:
-        costs[prefix + "_calls"] += 1
-        costs[prefix + "_in"] += tokens[0]
-        costs[prefix + "_out"] += tokens[1]
-        costs[prefix + "_guessed"] += tokens[2]
+    if tokens[0] is None:
+        return
+    costs[prefix + "_calls"] += 1
+    costs[prefix + "_in"] += tokens[0]
+    costs[prefix + "_out"] += tokens[1]
+    costs[prefix + "_guessed"] += tokens[2]
+    if cost is None:
+        costs[prefix + "_rest_in"] += tokens[0]
+        costs[prefix + "_rest_out"] += tokens[1]
+    else:
+        costs[prefix + "_cost"] += cost
+        costs[prefix + "_costed"] += 1
 
 
 def dollars(value):
@@ -66,23 +76,32 @@ def verdict(moved, saved):
     return f"It saved about {dollars(saved)} so far." if saved >= 0 else f"It cost about {dollars(-saved)} more than it saved so far."
 
 
+SET_PRICE = "Set the price of your big model in the config to see what this saves."
+
+
 def estimate(costs, calls, since, phase, train_seconds, price, hourly):
     """The savings of one group so far.
 
     costs: the totals of its calls, as EMPTY. since: [call number, costs] at the last change of phase.
-    price: {"input", "output"} dollars for one million tokens, or None. hourly: dollars for an hour of the machine, or None.
+    price: {"input", "output"} dollars for one million tokens, or None. It is needed for calls whose API reported no cost.
+    hourly: dollars for an hour of the machine, or None.
     """
     tokens = dict(calls=costs["big_calls"] + costs["check_calls"], input=costs["big_in"] + costs["check_in"],
                   output=costs["big_out"] + costs["check_out"], guessed=costs["big_guessed"] + costs["check_guessed"])
-    found = dict(calls=calls, moved=costs["local_calls"], big_tokens=tokens, local_hours=costs["local_seconds"] / 3600,
+    costed = costs["big_costed"] + costs["check_costed"]
+    found = dict(calls=calls, moved=costs["local_calls"], big_tokens=tokens, api_costs=costed, local_hours=costs["local_seconds"] / 3600,
                  training_hours=train_seconds / 3600, money=None)
-    if price is None:
-        return dict(found, says="Set the price of your big model in the config to see what this saves.")
     if not tokens["calls"]:
         return dict(found, says="No answer of the big model is counted yet.")
+    if price is None and not costed:
+        return dict(found, says=SET_PRICE)
+    average = (costs["big_cost"] + costs["check_cost"]) / max(1, costed)
 
     def spent(c, prefix):
-        return (c[prefix + "_in"] * price["input"] + c[prefix + "_out"] * price["output"]) / 1e6
+        """The cost that the API reported. A call without one costs its tokens at the price, or else an average call with a cost."""
+        if price is None:
+            return c[prefix + "_cost"] + (c[prefix + "_calls"] - c[prefix + "_costed"]) * average
+        return c[prefix + "_cost"] + (c[prefix + "_rest_in"] * price["input"] + c[prefix + "_rest_out"] * price["output"]) / 1e6
 
     per_call = (spent(costs, "big") + spent(costs, "check")) / tokens["calls"]
     machine = (costs["local_seconds"] + train_seconds) / 3600 * (hourly or 0)
@@ -117,8 +136,8 @@ def total(groups, price, hourly):
     found = dict(calls=sum(g["calls"] for g in groups), moved=sum(g["moved"] for g in groups),
                  local_hours=sum(g["local_hours"] for g in groups), training_hours=sum(g["training_hours"] for g in groups), money=None)
     priced = [g["money"] for g in groups if g["money"]]
-    if price is None:
-        return dict(found, price=None, local_cost_per_hour=hourly, says="Set the price of your big model in the config to see what this saves.")
+    if price is None and not priced:
+        return dict(found, price=None, local_cost_per_hour=hourly, says=SET_PRICE)
     found["money"] = {k: sum(m[k] for m in priced) for k in ("big", "checks", "avoided", "machine", "saved")}
     says = verdict(found["moved"], found["money"]["saved"])
     if hourly is None:

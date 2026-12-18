@@ -54,15 +54,22 @@ class OldLog(unittest.TestCase):
             rows = store.db.execute("SELECT id, prompt_tokens, completion_tokens, guessed, local_seconds FROM calls ORDER BY id").fetchall()
             self.assertEqual(rows, [(1, 3, 3, 1, None), (2, None, None, None, None), (3, None, None, None, None), (4, 102, 0, 1, None)])
             self.assertEqual(store.db.execute("SELECT prompt_tokens, completion_tokens, guessed FROM checks").fetchall(), [(4, 3, 1)])
-            self.assertEqual(store.totals("g"), dict(big_calls=2, big_in=105, big_out=3, big_guessed=2, local_calls=1, local_seconds=0,
-                                                     check_calls=1, check_in=4, check_out=3, check_guessed=1))
+            self.assertEqual(store.totals("g"), dict(big_calls=2, big_in=105, big_out=3, big_guessed=2, big_cost=0.0, big_costed=0,
+                                                     big_rest_in=105, big_rest_out=3, local_calls=1, local_seconds=0, check_calls=1,
+                                                     check_in=4, check_out=3, check_guessed=1, check_cost=0.0, check_costed=0,
+                                                     check_rest_in=4, check_rest_out=3))
             new = store.call("g", "k", "big", "m", 200, request("y"), "z", tokens=(10, 2, 0), local_seconds=0.5)
             store.spent(new, 0.25)
             self.assertEqual(store.totals("g")["local_seconds"], 0.75)
+            store.call("g", "k", "big", "m", 200, request("y"), "z", tokens=(10, 2, 0), cost=0.25)
+            store.check(3, "a", "b", 0.1, 1, (5, 1, 0), 0.125)
+            totals = store.totals("g")
+            self.assertEqual([totals[k] for k in ("big_calls", "big_cost", "big_costed", "big_rest_in", "big_rest_out")], [4, 0.25, 1, 115, 5])
+            self.assertEqual([totals[k] for k in ("check_calls", "check_cost", "check_costed", "check_rest_in")], [2, 0.125, 1, 4])
             store.close()
 
             store = Store(state)  # opens again without counting again
-            self.assertEqual(store.totals("g")["big_in"], 115)
+            self.assertEqual(store.totals("g")["big_in"], 125)
             store.close()
 
     def test_a_log_with_tokens_but_no_cost_gets_the_column(self):
@@ -93,7 +100,12 @@ PRICE = dict(input=2.0, output=10.0)  # dollars for one million tokens, made up 
 
 
 def costs(**more):
-    return dict(savings.EMPTY, **more)
+    """Totals with no cost from the API unless one is given, so all tokens are priced."""
+    found = dict(savings.EMPTY, **more)
+    for p in ("big", "check"):
+        if f"{p}_costed" not in more:
+            found.update({f"{p}_rest_in": found[f"{p}_in"], f"{p}_rest_out": found[f"{p}_out"]})
+    return found
 
 
 class Estimate(unittest.TestCase):
@@ -158,6 +170,23 @@ class Estimate(unittest.TestCase):
         found = savings.estimate(costs(**self.BIG, local_calls=5), 1050, (1000, costs(**self.BIG)), "live", 0, PRICE, None)
         self.assertIsNone(found["money"]["per_1000_now"])
         self.assertTrue(found["says"].endswith("Your machine counts as free. Set local_cost_per_hour to count it."))
+
+    def test_the_cost_from_the_api_needs_no_price(self):
+        # OpenRouter says that each of the 1,000 calls cost $0.0011 and each of the 80 checks too
+        now = costs(**self.BIG, big_cost=1.1, big_costed=1000, check_calls=80, check_in=40_000, check_out=800, check_cost=0.088,
+                    check_costed=80, local_calls=800)
+        found = savings.estimate(now, 2000, (0, costs()), "live", 0, None, 0)
+        self.assertEqual(found["api_costs"], 1080)
+        self.assertAlmostEqual(found["money"]["big"], 1.1)
+        self.assertAlmostEqual(found["money"]["avoided"], 0.88)
+        self.assertAlmostEqual(found["money"]["saved"], 0.792)
+        self.assertEqual(found["says"], "It saved about $0.79 so far.")
+
+    def test_a_call_without_a_cost_uses_the_price_or_else_the_average(self):
+        # 500 calls with a cost of $0.002 each and 500 without, with 250,000 tokens in and 5,000 out
+        now = costs(**self.BIG, big_cost=1.0, big_costed=500, big_rest_in=250_000, big_rest_out=5_000)
+        self.assertAlmostEqual(savings.estimate(now, 1000, (0, costs()), "waiting", 0, PRICE, 0)["money"]["big"], 1.0 + 0.55)
+        self.assertAlmostEqual(savings.estimate(now, 1000, (0, costs()), "waiting", 0, None, 0)["money"]["big"], 2.0)
 
     def test_the_total_adds_the_groups(self):
         a = savings.estimate(costs(**self.BIG, local_calls=100), 1100, (0, costs()), "live", 0, PRICE, 1.0)

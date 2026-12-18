@@ -93,6 +93,8 @@ class Entry:
         self.costs = dict(costs or savings.EMPTY)
         self.train_seconds = (state or {}).get("train_seconds", 0.0)  # all trainings together
         self.since = (state or {}).get("since")  # the call number and the costs at the last change of phase
+        if self.since and set(self.since["costs"]) != set(savings.EMPTY):  # from an older promptjit, so the count starts again
+            self.since = None
         self.mark_phase()
 
     def mark_phase(self):
@@ -244,7 +246,7 @@ class Proxy:
         cost = savings.cost_of(usage) if status == 200 else None
         with self.lock:
             call = self.store.call(name, key, "big", model, status, body.decode("utf-8", "replace"), answer, note, tokens, seconds, cost)
-            savings.add(entry.costs, "big", tokens)
+            savings.add(entry.costs, "big", tokens, cost)
             if answer is not None:
                 entry.add_shape(answer)
                 if small is not None:  # both answers are known, so log them for training and replays
@@ -287,7 +289,7 @@ class Proxy:
                 entry.group.check(epoch, key, wrong)
                 tokens, cost = savings.tokens(usage, request["messages"], answer), savings.cost_of(usage)
                 self.store.check(call, small, answer, doubt, wrong, tokens, cost)
-                savings.add(entry.costs, "check", tokens)
+                savings.add(entry.costs, "check", tokens, cost)
                 self._answered(name, entry, key)
             self._save(name, entry)
 
