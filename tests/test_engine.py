@@ -151,6 +151,54 @@ class Live(unittest.TestCase):
         self.assertEqual(group.phase, "waiting")
 
 
+class NewAnswers(unittest.TestCase):
+    """The second CUSUM: answers that the small model never gave in its trial."""
+
+    def test_the_trial_counts_the_answers_after_the_threshold_is_picked(self):
+        group = shadowing()
+        for i in range(150):
+            group.shadow(group.epoch, f"a{i}", 0.1, False, "picked")
+        for i in range(150):
+            group.shadow(group.epoch, f"b{i}", 0.1, False, "ab"[i % 2])
+        self.assertEqual((group.phase, group.answers), ("live", {"a": 75, "b": 75}))
+        self.assertLess(group.new, 0.05)
+
+    def test_answers_it_never_gave_move_back(self):
+        group, calls = serving(), 0
+        group.go_live(0.5, 0.1, {"a": 300, "b": 300})
+        for _ in range(1000):
+            self.assertEqual(group.live(group.epoch, 0.1, SKIP, "ab"[calls % 2]), "local")
+            calls += 1
+        while group.phase == "live":
+            calls += 1
+            group.live(group.epoch, 0.1, SKIP, "c")
+        self.assertEqual(calls, 1003)
+        self.assertEqual(group.moves[-1][2], "moved back: too many answers that it never gave in its trial")
+
+    def test_long_or_unknown_answers_are_not_watched(self):
+        group = serving()
+        group.go_live(0.5, 0.1, {"a": 300, "b": 300})
+        for _ in range(100):
+            group.live(group.epoch, 0.1, SKIP)
+        self.assertEqual(group.phase, "live")
+
+    def test_free_text_turns_the_watch_off(self):
+        group = serving()
+        group.go_live(0.5, 0.1, {f"answer {i}": 1 for i in range(300)})
+        self.assertEqual((group.new, group.answers), (None, {}))
+        for i in range(100):
+            group.live(group.epoch, 0.1, SKIP, f"new answer {i}")
+        self.assertEqual(group.phase, "live")
+
+    def test_a_group_saved_before_the_watch_loads_with_it_off(self):
+        state = vars(serving())
+        for name in ("answers", "new", "new_score"):
+            del state[name]
+        group = Group.load(json.loads(json.dumps(state)))
+        self.assertIsNone(group.new)
+        self.assertEqual(group.live(group.epoch, 0.1, SKIP, "c"), "local")
+
+
 class SaveAndLoad(unittest.TestCase):
     def test_a_saved_group_decides_the_same(self):
         rows = [(f"m{i % 900}", random.Random(i).random() ** 4, i % 70 == 0) for i in range(3000)]
