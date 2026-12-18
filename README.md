@@ -199,7 +199,7 @@ Then start it on all addresses:
 python3 -m promptjit my-config.json --host 0.0.0.0
 ```
 
-- Each app sends its team key as its API key, as `Authorization: Bearer KEY`. Every route needs it: calls, `/status`, `/history` and `/train`. Only the dashboard page opens without one and asks for a key. `promptjit train` takes the key from `PROMPTJIT_KEY`.
+- Each app sends its team key as its API key, as `Authorization: Bearer KEY`. Every route needs it: calls, `/status`, `/history`, `/metrics` and `/train`. Only two open without one: the dashboard page, which asks for a key, and `/healthz`, which shows no data. `promptjit train` takes the key from `PROMPTJIT_KEY`.
 - With team keys the big model needs its own key in `key_env` or `key_file`. A team key never goes on to the big model.
 - The log notes the team of each call.
 - `calls_per_minute` is the most calls that one team may send in any minute. More get error 429 with `Retry-After`. Without team keys it counts all calls together.
@@ -365,6 +365,26 @@ Each group has:
 The total has the first five fields of `money` only. The cost of 1,000 calls and the pay back belong to each group alone.
 
 `rate` is the larger one of two: wrong calls out of all and wrong messages out of the separate ones. In the live phase the bound starts high because few answers are checked yet.
+
+`GET /healthz` answers 200 when promptjit can write its folder and 503 with the problem when it cannot. `GET /metrics` gives these numbers in the text format of Prometheus:
+
+| metric | meaning |
+|---|---|
+| `promptjit_calls_total` | logged calls by `route`: `small`, `big` or `fallback`. A fallback went to the big model in the live phase because the small model was unsure, failed the check or did not answer |
+| `promptjit_ungrouped_calls_total` | `ungrouped_calls` of `/status` |
+| `promptjit_big_model_errors_total` | logged calls that the big model answered with a status other than 200 or did not answer |
+| `promptjit_small_model_seconds` | a histogram of the seconds that the small model took for each answer that it served |
+| `promptjit_phase` | 1 for the `phase` of the group |
+| `promptjit_error_limit` | the `limit` |
+| `promptjit_checked_calls`, `promptjit_checked_error_rate`, `promptjit_checked_error_bound` | `calls`, `rate` and `bound` of `checked_error` |
+| `promptjit_unsure_share` | `unsure_share` |
+| `promptjit_moved_back_total` | how often all calls of the group went back to the big model |
+| `promptjit_training_state` | 1 for the `state` of the last training |
+| `promptjit_big_model_tokens_total` | the big model's tokens by `kind`: `input` or `output` |
+| `promptjit_big_model_spend_dollars` | `big` and `checks` of `money` by `kind`: `answers` or `checks` |
+| `promptjit_spend_avoided_dollars`, `promptjit_machine_dollars`, `promptjit_saved_dollars` | `avoided`, `machine` and `saved` of `money` |
+
+The numbers of a group have the labels `group` (its id) and `name` (from the config). There is no prompt text in them. The calls are counted from the log and so include those from before a restart. The dollars are only there with a price or a cost from the API. The time of the big model is not measured yet. With team keys Prometheus needs one of them as its bearer token. `/healthz` needs none.
 
 ## Try the rules without a model
 
