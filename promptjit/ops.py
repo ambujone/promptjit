@@ -12,7 +12,7 @@ from urllib.parse import quote
 
 KIND = "text/plain; version=0.0.4; charset=utf-8"
 BUCKETS = (0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10)  # seconds that the small model took for one answer
-PHASES = ("cold", "waiting", "shadow", "live")
+PHASES = ("cold", "waiting", "shadow", "pending", "live")
 TRAINING = ("collecting", "queued", "preparing", "training", "testing", "swapped in", "refused", "failed", "stopped")
 # The way of each logged call. A fallback is a call of the live phase that went to the big model because the small model
 # was unsure, failed the check or did not answer.
@@ -106,7 +106,7 @@ class Ops:
             out.sample("promptjit_small_model_seconds_count", calls.get((group, "small"), 0), **labels)
 
         groups = [(g, dict(group=g["id"], name=names.get(g["id"], ""))) for g in status["groups"]]
-        out.family("promptjit_phase", "gauge", "1 for the phase that the group is in: cold, waiting, shadow (the trial) or live.")
+        out.family("promptjit_phase", "gauge", "1 for the phase that the group is in: cold, waiting, shadow (the trial), pending (waits for approval) or live.")
         for g, labels in groups:
             for phase in PHASES:
                 out.sample("promptjit_phase", int(g["phase"] == phase), **labels, phase=phase)
