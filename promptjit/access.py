@@ -1,4 +1,4 @@
-"""Who may use a shared promptjit: team keys and calls a minute for each team."""
+"""Who may use a shared promptjit: team keys, calls a minute for each team and the big model's spend for each day."""
 import collections
 import hashlib
 import hmac
@@ -9,6 +9,7 @@ import threading
 import time
 
 SHORTEST = 16  # characters of a key, so that no one can guess one
+DAY = 86400
 
 
 def digest(key):
@@ -92,3 +93,31 @@ class Access:
                 found = team
         return found
 
+
+class Spend:
+    """The dollars paid to the big model in the current day (UTC) and the most that it may be."""
+
+    def __init__(self, most, spent, clock=time.time):
+        """spent: the dollars paid since the start of today."""
+        self.most, self.spent, self.clock = most, spent, clock
+        self.day = self.clock() // DAY
+
+    def _today(self):
+        if self.clock() // DAY != self.day:
+            self.day, self.spent = self.clock() // DAY, 0.0
+
+    def add(self, dollars):
+        self._today()
+        self.spent += dollars
+
+    def over(self):
+        self._today()
+        return self.spent >= self.most
+
+    def seconds_left(self):
+        """Until the next day starts."""
+        return math.ceil((self.day + 1) * DAY - self.clock())
+
+    @staticmethod
+    def start_of_today(now=None):
+        return (time.time() if now is None else now) // DAY * DAY

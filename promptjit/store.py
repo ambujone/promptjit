@@ -100,6 +100,13 @@ class Store:
         return dict(local_calls=local[0], local_seconds=local[1], **{f"big_{k}": v for k, v in zip(names, big)},
                     **{f"check_{k}": v for k, v in zip(names, checks)})
 
+    def spent_since(self, since, price):
+        """The dollars paid to the big model since a time: the cost that its API reported, or else the tokens at the price."""
+        dollars = "coalesce(sum(coalesce(cost, (prompt_tokens * ? + completion_tokens * ?) / 1e6)), 0)"
+        prices = (price["input"], price["output"], since)
+        return (self.db.execute(f"SELECT {dollars} FROM calls WHERE served = 'big' AND time >= ?", prices).fetchone()[0] +
+                self.db.execute(f"SELECT {dollars} FROM checks WHERE time >= ?", prices).fetchone()[0])
+
     def answers(self, group):
         """(key, request, answer) of each call that the big model answered, the oldest first. Checked local calls count too.
 
