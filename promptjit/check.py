@@ -50,18 +50,35 @@ def why_big(reasons):
     return ", ".join(parts[:-1]) + " and " + parts[-1] if len(parts) > 1 else parts[0]
 
 
-def check(calls, broken, paths, out=print):
-    """Prints which prompts in old calls repeat and if they have enough answers to train."""
+def priced(call, price):
+    """(dollars, guessed) of one call. The cost in the log comes first, then its tokens at the price.
+
+    A call without token counts is counted from its text and is guessed.
+    """
+    messages = call.request.get("messages")
+    if call.cost is not None or price is None or not isinstance(messages, list) or not all(isinstance(m, dict) for m in messages):
+        return call.cost, False
+    tokens = savings.tokens(call.usage, messages, call.answer)
+    return (tokens[0] * price["input"] + tokens[1] * price["output"]) / 1e6, bool(tokens[2])
+
+
+def check(calls, broken, paths, price=None, out=print):
+    """Prints which prompts in old calls repeat and if they have enough answers to train.
+
+    price: {"input", "output"} dollars for one million tokens, for calls whose log has no cost. Or None.
+    """
     groups, reasons, total = {}, collections.Counter(), dict(calls=0, tokens=0, cost=0.0)
     with_tokens = with_cost = False
+    guessed = 0
     for call, request, group, fixed, key in grouped(calls):
         tokens = sum(call.usage.values()) if call.usage else 0
-        cost = call.cost
+        cost, guess = priced(call, price)
         total["calls"] += 1
         total["tokens"] += tokens
         total["cost"] += cost or 0
         with_tokens |= call.usage is not None
         with_cost |= cost is not None
+        guessed += guess
         if group is None:
             reasons[fixed] += 1
             continue
@@ -96,7 +113,7 @@ def check(calls, broken, paths, out=print):
             text = " ".join(g["fixed"].split())
             text = (f"{g['model']}: " if models else "") + (text[:60] + "..." if len(text) > 60 else text)
             rows.append([f"{g['calls']:,}", f"{len(g['keys']):,}"] + [short(g["tokens"])] * with_tokens +
-                        [f"${g['cost']:,.2f}"] * with_cost + [can_train(len(g["keys"])), text])
+                        [savings.dollars(g["cost"])] * with_cost + [can_train(len(g["keys"])), text])
         widths = [max(len(row[i]) for row in [head] + rows) for i in range(len(head))]
         for row in [head] + rows:  # numbers to the right
             out("  " + "  ".join([c.rjust(w) for c, w in zip(row[:-2], widths)] + [row[-2].ljust(widths[-2]), row[-1]]))
@@ -124,10 +141,19 @@ def check(calls, broken, paths, out=print):
         line += f" and {share(sum(g['tokens'] for g in ready), total['tokens'])} of the tokens"
     out("")
     out(line + ".")
+    if price is not None:
+        out(f"Where the log has no cost the spend is an estimate at {price_text(price['input'])} for one million tokens in "
+            f"and {price_text(price['output'])} out.")
+    if guessed:
+        out(f"{count(guessed, 'call')} had no token counts in the log. {'Its' if guessed == 1 else 'Their'} tokens were counted from the text.")
     out("This cannot tell if a small model will be good enough for them. promptjit finds that out in a trial on new calls. "
         "Until the small model passes it the big model answers every call.")
     if ready:
         out("To train on these answers: python3 -m promptjit config.json import " + " ".join(paths))
+
+
+def price_text(dollars):
+    return f"${dollars:.2f}" if round(dollars, 2) == dollars else f"${dollars:g}"
 
 
 def short(n):

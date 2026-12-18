@@ -1,5 +1,5 @@
 """python3 -m promptjit config.json [train [group] | import FILE...]
-       python3 -m promptjit check FILE...
+       python3 -m promptjit check [--price IN OUT] FILE...
 """
 import http.client
 import json
@@ -130,6 +130,21 @@ def import_logs(config, folder, paths):
     print("The small model still has to pass the trial on new calls before it answers any.")
 
 
+def check_logs(args):
+    """check [--price IN OUT] FILE...: IN and OUT are the dollars for one million tokens."""
+    price = None
+    if args[:1] == ["--price"]:
+        try:
+            price = dict(input=float(args[1]), output=float(args[2]))
+        except (IndexError, ValueError):
+            raise ValueError("--price needs two numbers: the dollars for one million tokens in and out") from None
+        price, args = {k: money(v, "--price") for k, v in price.items()}, args[3:]
+    if not args:
+        raise ValueError("give the log files to check")
+    broken = []
+    check.check(read(args, broken), broken, args, price)
+
+
 def ask_to_train(port, group):
     """Tells the running promptjit to start a training."""
     connection = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
@@ -151,8 +166,7 @@ def main():
         sys.exit(f"usage: {__doc__}")
     try:
         if args[0] == "check":
-            broken = []
-            return check.check(read(args[1:], broken), broken, args[1:])
+            return check_logs(args[1:])
         with open(args[0]) as f:
             config = json.load(f)
         folder = os.path.dirname(os.path.abspath(args[0]))
