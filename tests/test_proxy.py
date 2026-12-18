@@ -92,6 +92,7 @@ class ProxyTest(unittest.TestCase):
         os.mkdir(self.model)
         self.write_model("1")
         self.process = None
+        self.key = None  # the team key that each request carries
 
     def tearDown(self):
         if self.process:
@@ -115,12 +116,13 @@ class ProxyTest(unittest.TestCase):
             json.dump(dict(config, **more), f)
         return path
 
-    def start(self, wait=True, **more):
+    def start(self, wait=True, args=(), **more):
+        """args: the options after the config."""
         path = self.write_config(**more)
-        self.process = subprocess.Popen([sys.executable, "-m", "promptjit", path], cwd=os.path.dirname(HERE), stdout=subprocess.PIPE,
+        self.process = subprocess.Popen([sys.executable, "-m", "promptjit", path, *args], cwd=os.path.dirname(HERE), stdout=subprocess.PIPE,
                                         env=dict(os.environ, BIG_KEY=KEY), text=True)
         line = self.process.stdout.readline()
-        self.port = int(line.split("127.0.0.1:")[1].split("/")[0])
+        self.port = int(line.split("/v1")[0].rsplit(":", 1)[1])
         if wait:
             self.wait(self.small_runs)
 
@@ -143,7 +145,8 @@ class ProxyTest(unittest.TestCase):
     def http(self, method, path, body=None, headers=None):
         connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
         try:
-            connection.request(method, path, body, dict({"Content-Type": "application/json"}, **(headers or {})))
+            sent = {"Content-Type": "application/json", **({"Authorization": f"Bearer {self.key}"} if self.key else {})}
+            connection.request(method, path, body, dict(sent, **(headers or {})))
             reply = connection.getresponse()
             return reply.status, dict(reply.headers), reply.read()
         finally:

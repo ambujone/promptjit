@@ -17,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
 from . import prompts, savings
+from .access import Access
 from .big import NOT_PASSED, answer_of
 from .engine import Group
 from .guard import shape
@@ -434,9 +435,14 @@ class Proxy:
         return dict(status, replay=None)
 
 
+# The routes that need no key. The page holds no data: it asks for it with the key that the user types in.
+OPEN = {("GET", "/")}
+
+
 class Handler(BaseHTTPRequestHandler):
-    """One HTTP request. The server sets `proxy` on a subclass."""
+    """One HTTP request. The server sets `proxy` and `access` on a subclass."""
     proxy = None
+    access = Access()
     protocol_version = "HTTP/1.1"
     timeout = 120
 
@@ -450,18 +456,27 @@ class Handler(BaseHTTPRequestHandler):
         self._handle("POST")
 
     def _handle(self, method):
-        # A web page in the user's browser must not reach the proxy, since it spends the user's key.
-        hosts = [urlsplit(f"//{self.headers.get('Host', '')}").hostname]
-        if self.headers.get("Origin"):
-            hosts.append(urlsplit(self.headers["Origin"]).hostname)
-        if not set(hosts) <= {"127.0.0.1", "localhost", "::1"}:
-            return self.error(403, "promptjit answers programs on this computer only")
+        path, team = urlsplit(self.path).path, None
+        if self.access.keys is None:
+            # A web page in the user's browser must not reach the proxy, since it spends the user's key.
+            host = urlsplit(f"//{self.headers.get('Host', '')}").hostname
+            origin = urlsplit(self.headers["Origin"]).hostname if self.headers.get("Origin") else host
+            if self.access.local and not {host, origin} <= {"127.0.0.1", "localhost", "::1"}:
+                return self.error(403, "promptjit answers programs on this computer only")
+            if not self.access.local and origin != host:
+                return self.error(403, "promptjit answers no web pages of other sites")
+        elif (method, path) not in OPEN:
+            # A web page cannot send the key without asking first, and promptjit never says yes to that.
+            team = self.access.team(self.headers.get("Authorization"))
+            if team is None:
+                self.close_connection = True
+                return self.error(401, "this promptjit needs a team key. Send it as the header Authorization: Bearer KEY",
+                                  "invalid_request_error", "invalid_api_key", {"WWW-Authenticate": "Bearer"})
         length = self.headers.get("Content-Length", "0")
         if self.headers.get("Transfer-Encoding") or not length.isdigit():
             self.close_connection = True
             return self.error(411, "send the request with a Content-Length")
         body = self.rfile.read(int(length)) or None
-        path = urlsplit(self.path).path
         try:
             if (method, path) == ("GET", "/"):
                 self.page()
@@ -491,18 +506,21 @@ class Handler(BaseHTTPRequestHandler):
         with open(PAGE, "rb") as f:
             self.send(200, "text/html; charset=utf-8", f.read())
 
-    def reply(self, status, value):
-        self.send(status, "application/json", json.dumps(value).encode())
+    def reply(self, status, value, headers=None):
+        self.send(status, "application/json", json.dumps(value).encode(), headers)
 
-    def send(self, status, kind, data):
+    def send(self, status, kind, data, headers=None):
         self.send_response(status)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(data)))
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(data)
 
-    def error(self, status, message):
-        self.reply(status, {"error": {"message": message, "type": "promptjit_error", "code": status}})
+    def error(self, status, message, kind="promptjit_error", code=None, headers=None):
+        """An error in the shape of OpenAI's, so that the app's client reads it."""
+        self.reply(status, {"error": {"message": message, "type": kind, "param": None, "code": code or status}}, headers)
 
     def forward(self, method, path, body):
         """Passes the request to the big model and its reply back unchanged. Returns (status, answer, model, usage)."""
@@ -576,9 +594,10 @@ class LocalServer(ThreadingHTTPServer):
         self.server_name, self.server_port = self.server_address[:2]
 
 
-def serve(proxy, port):
-    """An HTTP server on 127.0.0.1, not started yet. Port 0 picks a free one."""
+def serve(proxy, port, host="127.0.0.1", access=None):
+    """An HTTP server, not started yet. Port 0 picks a free one. access: who may use it, or None for programs on this computer."""
     class Server(LocalServer):
+        address_family = socket.AF_INET6 if ":" in host else socket.AF_INET
         daemon_threads = True
         request_queue_size = 128
-    return Server(("127.0.0.1", port), type("BoundHandler", (Handler,), {"proxy": proxy}))
+    return Server((host, port), type("BoundHandler", (Handler,), {"proxy": proxy, "access": access or Access()}))

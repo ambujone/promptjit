@@ -1,4 +1,4 @@
-"""python3 -m promptjit config.json [train [group] | import FILE...]
+"""python3 -m promptjit config.json [--host HOST] [--no-auth] [train [group] | import FILE...]
        python3 -m promptjit check [--price IN OUT] FILE...
 """
 import http.client
@@ -9,6 +9,7 @@ import signal
 import sys
 
 from . import check
+from .access import Access, loopback, read_keys
 from .big import Big, read_key
 from .guard import Guard
 from .local import Local, stop_leftovers
@@ -17,7 +18,8 @@ from .proxy import Proxy, Settings, serve
 from .store import Store
 from .train import AFTER, LATEST, Trainer
 
-KEYS = {"port", "state_dir", "big_model", "frugl", "frugl_args", "local_timeout", "hot_after", "limit", "groups", "train", "local_cost_per_hour"}
+KEYS = {"port", "state_dir", "big_model", "frugl", "frugl_args", "local_timeout", "hot_after", "limit", "groups", "train", "local_cost_per_hour",
+        "team_keys"}
 BIG_KEYS = {"base_url", "model", "key_env", "key_file", "timeout", "price"}
 GROUP_KEYS = {"name", "match", "model", "limit", "check", "small_system"}
 TRAIN_KEYS = {"base", "after", "again_after", "args"}
@@ -64,6 +66,8 @@ def build(config, folder):
     hourly = config.get("local_cost_per_hour")
     hourly = hourly if hourly is None else money(hourly, "local_cost_per_hour")
     key = read_key(key_env, path(big["key_file"]) if big.get("key_file") else None)
+    if config.get("team_keys") and not key:
+        raise ValueError("team_keys needs the big model's key in key_env or key_file, so that no team key goes on to the big model")
     state_dir, limit = state_dir_of(config, folder), limit_of(config.get("limit", 0.05))
     frugl, settings = config.get("frugl", "frugl"), []
     if os.sep in frugl:
@@ -96,6 +100,18 @@ def build(config, folder):
     upstream = Big(big["base_url"], key, big.get("timeout", 120))
     return Proxy(upstream, store, settings, Settings(None, "", limit, Guard(), None, None), new_local, config.get("hot_after", 50),
                  big["model"], trainer, (train.get("after", AFTER), train.get("again_after", 500)) if train else None, price=price, hourly=hourly)
+
+
+def access_of(config, folder, host, no_auth):
+    """Who may use promptjit. Beyond this computer it needs team keys or --no-auth."""
+    keys = config.get("team_keys")
+    if keys and no_auth:
+        raise ValueError("--no-auth lets anyone in and does not go with team_keys")
+    if not keys and not no_auth and not loopback(host):
+        raise ValueError(f"--host {host} lets other computers in. Set team_keys in the config so that each call needs a key. "
+                         "Or add --no-auth to let anyone who reaches it spend your big model")
+    keys = keys and read_keys(os.path.join(folder, os.path.expanduser(keys)))
+    return Access(keys or None, loopback(host) and not keys)
 
 
 def state_dir_of(config, folder):
@@ -145,21 +161,43 @@ def check_logs(args):
     check.check(read(args, broken), broken, args, price)
 
 
-def ask_to_train(port, group):
-    """Tells the running promptjit to start a training."""
-    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+def ask_to_train(host, port, group):
+    """Tells the running promptjit to start a training. A promptjit with team keys needs one in PROMPTJIT_KEY."""
+    host = "127.0.0.1" if host in ("0.0.0.0", "::") else host
+    connection = http.client.HTTPConnection(host, port, timeout=10)
+    key = os.environ.get("PROMPTJIT_KEY")
     try:
-        connection.request("POST", "/train", json.dumps(dict(group=group)))
+        connection.request("POST", "/train", json.dumps(dict(group=group)), {"Authorization": f"Bearer {key}"} if key else {})
         reply = json.loads(connection.getresponse().read())
     except OSError:
         sys.exit(f"promptjit: nothing runs on port {port}, start promptjit first")
+    if reply.get("error", {}).get("code") == "invalid_api_key":
+        sys.exit("promptjit: this promptjit needs a team key. Put one in the environment as PROMPTJIT_KEY")
     if "error" in reply:
         sys.exit(f"promptjit: {reply['error']['message']}")
     print(f"training of group {reply['group']} is queued, see /status")
 
 
+def options(args):
+    """Takes --host HOST and --no-auth out of the arguments. Returns (args, host, no_auth)."""
+    rest, host, no_auth = [], "127.0.0.1", False
+    it = iter(args)
+    for arg in it:
+        if arg == "--host":
+            host = next(it, None)
+            if not host:
+                sys.exit("promptjit: --host needs an address, such as 0.0.0.0 for all")
+        elif arg == "--no-auth":
+            no_auth = True
+        else:
+            rest.append(arg)
+    return rest, host, no_auth
+
+
 def main():
-    args = sys.argv[1:]
+    args, host, no_auth = sys.argv[1:], "127.0.0.1", False
+    if args[:1] != ["check"]:
+        args, host, no_auth = options(args)
     command = "check" if args[:1] == ["check"] else (args[1:2] or [None])[0]
     fits = {None: len(args) == 1, "train": len(args) <= 3, "import": len(args) >= 3, "check": len(args) >= 2}
     if not args or args[0].startswith("-") or not fits.get(command):
@@ -173,12 +211,13 @@ def main():
         if command == "import":
             return import_logs(config, folder, args[2:])
         if command == "train":
-            return ask_to_train(config.get("port", 8400), (args[2:] or [None])[0])
+            return ask_to_train(host, config.get("port", 8400), (args[2:] or [None])[0])
+        access = access_of(config, folder, host, no_auth)
         proxy = build(config, folder)
     except (OSError, ValueError, KeyError) as e:
         sys.exit(f"promptjit: {e if not isinstance(e, KeyError) else f'the config has no {e}'}")
     try:
-        server = serve(proxy, config.get("port", 8400))
+        server = serve(proxy, config.get("port", 8400), host, access)
     except OSError as e:
         proxy.close()
         sys.exit(f"promptjit: {e}")
@@ -186,7 +225,10 @@ def main():
     def stop(*_):
         raise KeyboardInterrupt
     signal.signal(signal.SIGTERM, stop)
-    print(f"promptjit at http://127.0.0.1:{server.server_port}/v1, state at /status, Ctrl-C stops it", flush=True)
+    where = f"[{host}]" if ":" in host else host
+    print(f"promptjit at http://{where}:{server.server_port}/v1, state at /status, Ctrl-C stops it", flush=True)
+    if access.keys:
+        print(f"Each call needs the key of one of the {len(access.keys)} teams in {config['team_keys']}", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
