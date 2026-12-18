@@ -1,0 +1,76 @@
+# Security
+
+## Report a problem
+
+Report security problems in private and not in a public issue. Use [Report a vulnerability](https://github.com/ambujone/promptjit/security/advisories/new) on the Security tab of this repository. Say what you ran and what happened. You will get a reply within a week.
+
+Fixes go to the main branch. The reporter is named in the fix unless they ask not to be.
+
+A way to make promptjit store, send or answer more than this page says is a problem worth reporting.
+
+## What promptjit stores and where
+
+promptjit keeps everything in one folder on your disk. It is `~/.promptjit` unless the config sets `state_dir`. In the Docker image it is the volume at `/home/promptjit/.promptjit`.
+
+| file | what it holds |
+|---|---|
+| `calls.db` | Every call that promptjit logged: the whole request with its prompts, the answer, the model that answered, the team whose key it carried, the status, the token counts and the cost. Both answers of each comparison of the small and the big model. The state of each group and the points of the dashboard's charts. |
+| `calls.db-wal`, `calls.db-shm` | SQLite's working files of the same log. They hold the latest calls too. |
+| `models/` | The small models that promptjit trained. They learned from your prompts and answers. Deleting calls from the log does not remove what a model learned from them. |
+| `training/` | The prompts and answers of a training while it runs. It is removed when the training ends and at the next start. |
+| `lock`, `frugl-*.pid` | The lock that stops a second promptjit on the same folder and the process ids of the frugl programs that promptjit started. |
+
+promptjit creates the folder so that only your user can open it and the log so that only your user can read it. If the folder exists already promptjit does not change who can open it.
+
+Your API key for the big model is never written to the folder. promptjit reads it from the environment variable in `key_env` or from `key_file`. It sends it only to the big model. The frugl programs that it starts do not get it.
+
+Team keys are in the file that `team_keys` names. promptjit does not copy them to its folder and keeps only a hash of each in memory. It does not check who can read that file.
+
+## What leaves the machine
+
+- The calls that promptjit passes on to the big model at `base_url`. Your key and the other headers that your app sent go with them. A team key does not.
+- About 10% of the answers of the small model, as a copy of the app's call to the big model to check them. After a wrong answer the next 20 are checked.
+
+Nothing else. promptjit sends no usage data and does not look for updates. The small model runs on this machine through `frugl serve`, which listens on 127.0.0.1 only. Training runs on this machine too. The dashboard links to the promptjit and frugl web pages but loads nothing from them.
+
+You download frugl and the base model yourself once. See [the offline guide](docs/offline.md) for a machine with no internet.
+
+## What the routes show
+
+| route | holds |
+|---|---|
+| `/v1/...` | The answers to your app. |
+| `/` | The dashboard page. It loads its numbers from `/history`. |
+| `/status`, `/history` | Counts, error rates, spend and the name of each group. A group without a name in the config is named by the first 80 characters of its system prompt. |
+| `/metrics` | Counts, error rates and spend for each group. A group is named by its id and by its name from the config. No prompt text. |
+| `/healthz` | Whether promptjit can write its folder. No other data. |
+
+By default promptjit listens on 127.0.0.1 and has no password. Every program on the computer can use all routes. It listens to other computers only with `--host` and then needs `team_keys` or `--no-auth`.
+
+With team keys every route needs one except the dashboard page and `/healthz`. The page holds no data and asks for a key. There is one kind of key. Each team can read the numbers of all groups and start a training. See [Share it with a team](README.md#share-it-with-a-team).
+
+## Your duties
+
+promptjit is software that you run yourself. There is no promptjit service and so no SOC 2, ISO 27001 or HIPAA report for it. These parts are up to you:
+
+| what | why | how |
+|---|---|---|
+| TLS | promptjit speaks plain HTTP. | Put a proxy with TLS in front when apps on other computers have to reach it. nginx, Caddy and Envoy can do it. Keep promptjit itself where only that proxy can reach it. |
+| Disk encryption | The log and the models hold your prompts and answers in plain files. | Keep the folder on an encrypted disk or volume. FileVault, LUKS and encrypted cloud volumes work. |
+| Backups | The log is the training data and the proof of each model. | Stop promptjit and copy the whole folder. A backup holds the same prompts. Protect it in the same way. |
+| The key | Whoever has it can spend money at the big model. | Keep it in the environment or in a `key_file` that only your user can read. |
+| Team keys | Whoever has one can spend through promptjit and read `/status`. | Use long random keys and let only promptjit's user read the file. After a change restart promptjit. Do not use `--no-auth` on a network. Set `calls_per_minute` and `spend_per_day`. |
+| Terms of your big model | Training on its answers may not be allowed. | See below. |
+| Data protection law | The log may hold personal data of your users. | Decide what may be sent through promptjit and how long the folder is kept. |
+
+## Terms of the big model
+
+promptjit trains a small model on the answers of your big model. The terms of some providers limit how you may use their output to train other models. The terms differ by provider and by plan and they change. Read the ones that apply to your account before you turn on training:
+
+- OpenAI: [Services Agreement](https://openai.com/policies/services-agreement/) and [Terms of Use](https://openai.com/policies/terms-of-use/)
+- Anthropic: [Commercial Terms](https://www.anthropic.com/legal/commercial-terms) and [Consumer Terms](https://www.anthropic.com/legal/consumer-terms)
+- Google: [Gemini API Additional Terms](https://ai.google.dev/gemini-api/terms) and [Google Cloud Service Terms](https://cloud.google.com/terms/service-terms) for Vertex AI
+
+Ask your provider or a lawyer when you are not sure. This page is not legal advice.
+
+Without a `train` part in the config promptjit trains nothing. It still logs the calls and can use a small model that you bring.

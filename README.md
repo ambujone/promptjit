@@ -450,6 +450,8 @@ The alarm levels were picked on these same messages with another model. Expect o
 - Without team keys promptjit has no password. Every program on your computer can use it. See [Share it with a team](#share-it-with-a-team).
 - A new key file takes effect at the next start.
 
+[SECURITY.md](SECURITY.md) says what promptjit stores, what leaves your machine and what is up to you.
+
 ## Prior work
 
 frugl is a small language and compiler for training and running models, by the same author. promptjit uses it to train and run the small model. The trained model behind the recorded answers and the alarm levels come from a test made on 2026-12-15, before this repository.
