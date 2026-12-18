@@ -9,12 +9,14 @@ import collections
 import hashlib
 import json
 
-from . import prompts
+from . import prompts, savings
 from .train import AFTER, LATEST
 
 SHOWN = 15  # prompts in the table
-WHY = {"tools": "use tools", "several answers": "ask for several answers", "token probabilities": "ask for token probabilities",
-       "images or audio": "send images or audio", "no fixed prompt": "have no fixed prompt", "not a chat": "are not chat calls"}
+WHY = {"tools": ("uses tools", "use tools"), "several answers": ("asks for several answers", "ask for several answers"),
+       "token probabilities": ("asks for token probabilities", "ask for token probabilities"),
+       "images or audio": ("sends images or audio", "send images or audio"), "no fixed prompt": ("has no fixed prompt", "have no fixed prompt"),
+       "not a chat": ("is not a chat call", "are not chat calls")}
 
 
 def grouped(calls, model=None):
@@ -44,7 +46,7 @@ def share(part, whole):
 
 def why_big(reasons):
     """'80 use tools and 3 have no fixed prompt'"""
-    parts = [f"{n:,} {WHY[reason]}" for reason, n in reasons.most_common()]
+    parts = [f"{n:,} {WHY[reason][n != 1]}" for reason, n in reasons.most_common()]
     return ", ".join(parts[:-1]) + " and " + parts[-1] if len(parts) > 1 else parts[0]
 
 
@@ -53,18 +55,20 @@ def check(calls, broken, paths, out=print):
     groups, reasons, total = {}, collections.Counter(), dict(calls=0, tokens=0, cost=0.0)
     with_tokens = with_cost = False
     for call, request, group, fixed, key in grouped(calls):
+        tokens = sum(call.usage.values()) if call.usage else 0
+        cost = call.cost
         total["calls"] += 1
-        total["tokens"] += call.tokens or 0
-        total["cost"] += call.cost or 0
-        with_tokens |= call.tokens is not None
-        with_cost |= call.cost is not None
+        total["tokens"] += tokens
+        total["cost"] += cost or 0
+        with_tokens |= call.usage is not None
+        with_cost |= cost is not None
         if group is None:
             reasons[fixed] += 1
             continue
         g = groups.setdefault(group, dict(fixed=fixed, model=request.get("model"), calls=0, keys=set(), tokens=0, cost=0.0, missing=0))
         g["calls"] += 1
-        g["tokens"] += call.tokens or 0
-        g["cost"] += call.cost or 0
+        g["tokens"] += tokens
+        g["cost"] += cost or 0
         if call.answer is None:
             g["missing"] += 1
         else:
@@ -91,7 +95,7 @@ def check(calls, broken, paths, out=print):
         for g in repeat[:SHOWN]:
             text = " ".join(g["fixed"].split())
             text = (f"{g['model']}: " if models else "") + (text[:60] + "..." if len(text) > 60 else text)
-            rows.append([f"{g['calls']:,}", f"{len(g['keys']):,}"] + [tokens(g["tokens"])] * with_tokens +
+            rows.append([f"{g['calls']:,}", f"{len(g['keys']):,}"] + [short(g["tokens"])] * with_tokens +
                         [f"${g['cost']:,.2f}"] * with_cost + [can_train(len(g["keys"])), text])
         widths = [max(len(row[i]) for row in [head] + rows) for i in range(len(head))]
         for row in [head] + rows:  # numbers to the right
@@ -126,7 +130,7 @@ def check(calls, broken, paths, out=print):
         out("To train on these answers: python3 -m promptjit config.json import " + " ".join(paths))
 
 
-def tokens(n):
+def short(n):
     return f"{n / 1e6:.1f}M" if n >= 1e6 else f"{n / 1e3:.1f}K" if n >= 1e4 else f"{n:,}"
 
 
@@ -151,7 +155,8 @@ def load(store, calls, model, name_of, after, out=print):
             copies += 1
             continue
         marks.add(mark)
-        store.call(group, key, "imported", request.get("model"), 200, text, call.answer, mark)
+        tokens = savings.tokens(call.usage, request["messages"], call.answer)
+        store.call(group, key, "imported", request.get("model"), 200, text, call.answer, mark, tokens)
         added[group] += 1
         fixed_of.setdefault(group, fixed)
 

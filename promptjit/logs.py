@@ -14,8 +14,9 @@ import json
 
 from .big import answer_of
 
-# request: the call as the app sent it. answer: the whole text answer or None. tokens and cost: None if the log has none.
-Call = collections.namedtuple("Call", "request answer tokens cost")
+# request: the call as the app sent it. answer: the whole text answer or None.
+# usage: {"prompt_tokens", "completion_tokens"} and cost: dollars. Each is None if the log has none.
+Call = collections.namedtuple("Call", "request answer usage cost")
 
 
 def read(paths, broken):
@@ -50,7 +51,7 @@ def read(paths, broken):
     for custom_id, record in batch.items():
         response = answers.pop(custom_id, ({}, None))[0].get("response")
         body = response.get("body") if isinstance(response, dict) and response.get("status_code") == 200 else None
-        yield Call(record["body"] if isinstance(record["body"], dict) else {}, _answer(body), _tokens(body), None)
+        yield Call(record["body"] if isinstance(record["body"], dict) else {}, _answer(body), _usage(body), None)
     for _, where in answers.values():
         broken.append(f"{where}: a batch answer without its request. Give the batch input file too")
 
@@ -62,23 +63,22 @@ def _call(record):
     if "response_cost" in record and "messages" in record:  # LiteLLM
         parameters = record.get("model_parameters") if isinstance(record.get("model_parameters"), dict) else {}
         request = dict(parameters, model=record.get("model"), messages=record["messages"])
-        tokens = [record.get(k) for k in ("prompt_tokens", "completion_tokens")]
         cost = record["response_cost"] if isinstance(record["response_cost"], (int, float)) else None
         answer = _answer(record.get("response")) if record.get("status", "success") == "success" else None
-        return Call(request, answer, sum(tokens) if all(isinstance(t, int) for t in tokens) else None, cost)
+        return Call(request, answer, _usage(dict(usage=record)), cost)  # its token counts are at the top
     if isinstance(record.get("request"), dict):
-        return Call(record["request"], _answer(record.get("response")), _tokens(record.get("response")), None)
+        return Call(record["request"], _answer(record.get("response")), _usage(record.get("response")), None)
     messages = record.get("messages")
     if not isinstance(messages, list) or not messages:
         return None
     request = {k: v for k, v in record.items() if k not in ("response", "usage")}
     if "response" in record:
-        return Call(request, _answer(record["response"]), _tokens(record["response"]), None)
+        return Call(request, _answer(record["response"]), _usage(record["response"]), None)
     last = messages[-1]
     if not isinstance(last, dict) or last.get("role") != "assistant":
-        return Call(request, None, _tokens(record), None)
+        return Call(request, None, _usage(record), None)
     answer = last.get("content") if isinstance(last.get("content"), str) and not last.get("tool_calls") else None
-    return Call(dict(request, messages=messages[:-1]), answer, _tokens(record), None)
+    return Call(dict(request, messages=messages[:-1]), answer, _usage(record), None)
 
 
 def _answer(response):
@@ -87,8 +87,8 @@ def _answer(response):
     return answer if isinstance(answer, str) else None
 
 
-def _tokens(response):
-    """The tokens in and out of a reply or a line with OpenAI's usage, or None."""
+def _usage(response):
+    """The prompt and completion tokens in the usage of a reply, or None."""
     usage = response.get("usage") if isinstance(response, dict) else None
-    tokens = [usage.get(k) for k in ("prompt_tokens", "completion_tokens")] if isinstance(usage, dict) else [None]
-    return sum(tokens) if all(isinstance(t, int) for t in tokens) else None
+    tokens = {k: usage.get(k) for k in ("prompt_tokens", "completion_tokens")} if isinstance(usage, dict) else {}
+    return tokens if tokens and all(type(n) is int and n >= 0 for n in tokens.values()) else None
