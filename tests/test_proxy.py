@@ -85,6 +85,7 @@ class ProxyTest(unittest.TestCase):
     def setUp(self):
         self.big = LocalServer(("127.0.0.1", 0), BigHandler)
         self.big.daemon_threads = True
+        self.big.socket.listen(128)  # by default only 5 calls may wait and a busy computer turns the rest away
         self.big.seen, self.big.cost = [], None
         threading.Thread(target=self.big.serve_forever, daemon=True).start()
         self.folder = tempfile.TemporaryDirectory()
