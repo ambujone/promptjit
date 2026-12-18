@@ -12,11 +12,13 @@ import threading
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from unittest import mock
 
+from promptjit import demo
 from promptjit.__main__ import build
 from promptjit.big import answer_of
 from promptjit.guard import Guard
-from promptjit.proxy import Entry, Proxy, Settings
+from promptjit.proxy import Entry, Proxy, Settings, serve
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KEY = "secret-key-123"
@@ -743,6 +745,14 @@ class FullDisk(unittest.TestCase):
                 proxy.chat(body, {}, App)
             next(iter(proxy.entries.values())).group.go_live(0.5, 0.1)
         self.assertEqual(App.answered, 2)
+
+
+class Servers(unittest.TestCase):
+    def test_the_servers_start_without_looking_up_a_host_name(self):
+        with mock.patch("socket.getfqdn", side_effect=AssertionError("looked up a host name")):
+            for server in (serve(None, 0), demo.serve(0)):
+                server.server_close()
+                self.assertEqual(server.server_name, "127.0.0.1")
 
 
 def alive(pid):

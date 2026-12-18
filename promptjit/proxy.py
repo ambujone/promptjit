@@ -7,6 +7,7 @@ import os
 import random
 import re
 import socket
+import socketserver
 import sqlite3
 import threading
 import time
@@ -563,9 +564,21 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(b"data: [DONE]\n\n")
 
 
+class LocalServer(ThreadingHTTPServer):
+    """An HTTP server for 127.0.0.1 that keeps the address as its name.
+
+    HTTPServer looks up the host name of the address. On some Macs, such as GitHub's runners, that goes to multicast
+    DNS and takes 35 seconds.
+    """
+
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 def serve(proxy, port):
     """An HTTP server on 127.0.0.1, not started yet. Port 0 picks a free one."""
-    class Server(ThreadingHTTPServer):
+    class Server(LocalServer):
         daemon_threads = True
         request_queue_size = 128
     return Server(("127.0.0.1", port), type("BoundHandler", (Handler,), {"proxy": proxy}))
