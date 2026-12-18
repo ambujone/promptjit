@@ -65,7 +65,9 @@ An error of the big model, such as 429, comes back through promptjit unchanged. 
 
 - Streaming works on both routes. LiteLLM puts its own model name in each reply. An answer of the small model keeps the id `promptjit-N`.
 - promptjit is one more route to LiteLLM, so nothing else in your LiteLLM config changes. promptjit never writes the key that LiteLLM sends to disk.
-- promptjit answers programs on its own computer only. Run LiteLLM on the same machine. In Docker that needs the host network.
+- By default promptjit answers programs on its own computer only. For a LiteLLM on another machine or in Docker [share it with team keys](../../README.md#share-it-with-a-team).
+- With `team_keys` on LiteLLM must send a team key. Put it in `api_key` of the `order: 1` route. promptjit then needs the big model's key in its own `key_env`.
+- LiteLLM can use the second route when promptjit refuses a call. So `spend_per_day` and `calls_per_minute` of promptjit do not stop the calls on that route. Set those limits in LiteLLM.
 - promptjit calls the big model itself, so the big model needs an API in OpenAI's chat format.
 - This was tested with LiteLLM 1.114.0. That release does not start without the package `a2a-sdk` ([LiteLLM #59330](https://github.com/BerriAI/litellm/issues/59330)). Install it with `pip install a2a-sdk`.
 

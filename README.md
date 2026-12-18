@@ -188,7 +188,7 @@ model_list:
       order: 2
 ```
 
-In the promptjit config set `"key_env": null`. promptjit then passes on the key that LiteLLM sends. When promptjit is down LiteLLM sends the calls on the second route as before. [integrations/litellm](integrations/litellm) has the details and a callback that takes the moved calls out of LiteLLM's spend.
+In the promptjit config set `"key_env": null`. promptjit then passes on the key that LiteLLM sends. With [team keys](#share-it-with-a-team) `api_key` of the first route must be a team key and `key_env` stays set. When promptjit is down LiteLLM sends the calls on the second route as before. [integrations/litellm](integrations/litellm) has the details and a callback that takes the moved calls out of LiteLLM's spend.
 
 Check the terms of your big model before you train on its answers. Some do not allow it.
 
