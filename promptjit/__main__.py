@@ -15,7 +15,7 @@ import time
 
 from . import check, prompts
 from .access import Access, loopback, read_keys
-from .audit import verify
+from .audit import Audit, verify
 from .big import Big, read_key
 from .guard import Guard
 from .local import Local, stop_leftovers
@@ -227,8 +227,9 @@ def kept(calls, redactor, is_private, private):
 def delete(config, folder, args):
     """delete --all, or delete --group G and --before YYYY-MM-DD, one or both.
 
-    A date removes the text of the calls before it and keeps their counts. A group alone removes all of it and the models that
-    promptjit trained for it. --all removes all calls, groups and trained models.
+    A date removes the text of the calls before it and keeps their counts. A group alone removes all of it, every version of the
+    model that promptjit trained for it and their reports. --all removes all calls, groups, trained models and reports.
+    The audit log stays and gets a line first, so nothing is deleted without one.
     """
     options = dict(zip(args[::2], args[1::2]))
     if args == ["--all"]:
@@ -248,6 +249,7 @@ def delete(config, folder, args):
         raise ValueError(f"{e}. Stop it first and then delete") from None
     try:
         groups = None if "--group" not in options else groups_of(store, config, options["--group"])
+        Audit(os.path.join(state_dir, "audit.jsonl")).write("delete", groups=groups and sorted(groups), before=options.get("--before"))
         if before is not None:
             found = store.forget(before, groups)
             print(f"Removed the text of {check.count(found, 'call')} from before {options['--before']}. Their counts stay.")
@@ -256,19 +258,35 @@ def delete(config, folder, args):
         found = store.delete(groups)
     finally:
         store.close()
-    models = os.path.join(state_dir, "models")
-    names = None if groups is None else {re.sub(r"\W+", "-", n) for n in groups.values()}
-    folders = [os.path.join(models, f) for f in (os.listdir(models) if os.path.isdir(models) else [])
-               if names is None or re.sub(r"-\d{8}-\d{6}(\.part)?$", "", f) in names]
-    trained = {name: state.get("trained") for name, state in states.items()}
-    folders += [t for name, t in trained.items() if (groups is None or name in groups) and t and os.path.dirname(t) == models]
-    used = {t for name, t in trained.items() if groups is not None and name not in groups}  # by groups that stay
-    folders = sorted(f for f in set(folders) - used if os.path.isdir(f))
+    folders = trained_folders(config, os.path.join(state_dir, "models"), groups, states)
     for path in [os.path.join(state_dir, "training")] + folders:
         if os.path.isdir(path):
             shutil.rmtree(path)
+    reports = os.path.join(state_dir, "reports")  # of the models from the config. The others have theirs in their folder
+    for file in os.listdir(reports) if os.path.isdir(reports) else []:
+        if groups is None or file.rpartition("-v")[0] in groups:
+            os.remove(os.path.join(reports, file))
     what = "all groups" if groups is None else f"{check.count(len(groups), 'group')}"
     print(f"Deleted {check.count(found, 'call')} of {what} and {check.count(len(folders), 'trained model')}.")
+
+
+def trained_folders(config, models, groups, states):
+    """The folders in `models` of all versions that promptjit trained for these groups. None stands for all groups."""
+    found = os.listdir(models) if os.path.isdir(models) else []
+    if groups is None:
+        return sorted(os.path.join(models, f) for f in found if os.path.isdir(os.path.join(models, f)))
+    slug = lambda name: re.sub(r"\W+", "-", name)
+    names = {slug(n) for n in groups.values()}
+    others = {slug(g["name"]) for g in config.get("groups", []) if g.get("name")} - names
+    folders, used = set(), set()  # used: by groups that stay
+    for name, state in states.items():
+        known = {state.get("trained")} | {v["folder"] for v in state.get("versions", [])}
+        (folders if name in groups else used).update(f for f in known if f and os.path.dirname(f) == models)
+    for f in found:  # a folder that no state names, such as one of a training that failed
+        name = re.sub(r"-\d{8}-\d{6}(\.part)?$", "", f)  # older promptjits gave the folder no version
+        if name in names or name not in others and re.sub(r"-v\d+$", "", name) in names:
+            folders.add(os.path.join(models, f))
+    return sorted(f for f in folders - used if os.path.isdir(f))
 
 
 def groups_of(store, config, wanted):
