@@ -36,6 +36,41 @@ Open http://127.0.0.1:8401. It replays the recorded test below through the real 
 
 ![The dashboard in the middle of the replay](docs/dashboard.png)
 
+## Check your old logs
+
+If you keep logs of your calls to a big model you can see what promptjit would move before you set anything up. It needs no GPU and no config. Nothing is sent anywhere.
+
+```
+python3 -m promptjit check calls.jsonl
+```
+
+```
+Read 2,910 calls from 1 file.
+
+Prompts that repeat with the busiest first. A message counts once with its near copies.
+  calls  messages  tokens   spend  can train  prompt
+  2,300     2,229   98.9K  $11.50  yes        You sort messages from bank customers into one intent.
+    400       400   88.0K   $8.00  by hand    Pull the total and the date out of this receipt as JSON.
+...
+Only the big model can answer 210 calls (7%): 150 use tools and 60 have no fixed prompt.
+
+Prompts that could train hold 93% of the calls and 81% of the spend.
+```
+
+That is a made-up log to show the output.
+
+It reads OpenAI's chat format, OpenAI batch files (give the input and the output file) and the standard logging payload of LiteLLM. It groups the calls as the proxy does. For each prompt that repeats it shows the calls, the separate messages and whether there are enough answers to train. Tokens and spend are shown when the log has them. It also counts the calls that only the big model can answer because they use tools or images.
+
+It cannot tell if a small model will be good enough. Only the trial on new calls shows that.
+
+To train on these answers load them with your config while promptjit is stopped:
+
+```
+python3 -m promptjit my-config.json import calls.jsonl
+```
+
+The first training then does not wait for 2,000 new messages. Imported answers are only training data. They never count in the trial and the small model still has to prove itself on new calls. A call that is imported twice is kept once.
+
 ## Result of a real run
 
 One run on 2026-12-16 on a rented NVIDIA L4 GPU. The task was to sort messages from bank customers into 77 categories with a limit of 5%. The big model was Qwen3.6-35B. Its answers were made before the test and played back. The small model was Qwen3-0.6B, trained with frugl during the run. "Wrong" means different from the big model.
@@ -126,7 +161,7 @@ If you have a small model already start from `examples/bank.json`. Its `model` i
 
 ## How it trains
 
-The training starts by itself when a group is hot, no model may try and the big model has answered `after` separate messages (2,000). You can also start it with 300 or more:
+The training starts by itself when a group is hot, no model may try and the big model has answered `after` separate messages (2,000). Messages from `import` count too. You can also start it with 300 or more:
 
 ```
 python3 -m promptjit my-config.json train "bank messages"
@@ -134,8 +169,8 @@ python3 -m promptjit my-config.json train "bank messages"
 
 The command talks to the promptjit that is running. These are the steps:
 
-1. It takes the logged calls with the big model's answers. Answers that fail your check are left out.
-2. It holds out every other one of the latest 300 new messages. Near-identical copies of a message stay on one side.
+1. It takes the logged calls with the big model's answers and the imported ones. Answers that fail your check are left out.
+2. It holds out every other one of the latest 300 new messages. Imported calls count as older than the live ones. Near-identical copies of a message stay on one side.
 3. frugl trains on the rest for three rounds (LoRA with rank 16). The longest 1% of the calls are left out because they make every step slower.
 4. The new model goes to a new folder in `~/.promptjit/models`. It answers the 150 held-out messages and these pick the threshold. If no threshold fits the model is refused and nothing changes.
 5. The new model starts next to the old one and takes its place. The old server stops after the calls that it is answering. Then the shadow phase tests the new model on new messages.
@@ -166,7 +201,7 @@ The Python file may define `check(messages, answer)` and `same(messages, small, 
 
 - The tokens' probabilities say how sure the small model is. 150 messages pick a threshold for that. Calls below it stay with the big model. A model that promptjit trained has its threshold from the held-out messages and skips this step.
 - New messages then test the threshold after 150, 300, 600 and 1,200 of them. The small model takes over when the upper bound of its error is under the limit. The 5% risk of a wrong takeover is split over the four tests. Each new model gets its own 5%.
-- Near-identical messages count once. They match after removing case, numbers, names and punctuation. Messages from the training or the held-out ones are no proof when they come again.
+- Near-identical messages count once. They match after removing case, numbers, names and punctuation. Messages from the training, the held-out ones and imported ones are no proof when they come again.
 
 **Live phase.** The small model answers the calls it is sure about. A random 10% of them also go to the big model to compare. All calls move back when one of these happens:
 
@@ -238,7 +273,7 @@ Each group has:
 | field | meaning |
 |---|---|
 | `state` | `collecting`, `queued`, `preparing`, `training`, `testing` (the held-out messages), `swapped in`, `refused`, `failed` or `stopped` |
-| `answers`, `need` | separate messages that the big model answered and how many start the next training. `need` is null while one runs and after an error |
+| `answers`, `need` | separate messages that the big model answered (imported ones count) and how many start the next training. `need` is null while one runs and after an error |
 | `started`, `ended` | times of the last training |
 | `examples`, `context` | calls it trains on and the tokens that each may have |
 | `step`, `steps`, `loss` | progress. frugl reports it about 20 times |
