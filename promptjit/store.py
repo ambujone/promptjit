@@ -17,9 +17,10 @@ CREATE INDEX IF NOT EXISTS points_of ON points (grp);
 """
 # Added later, so an old file gets them too. The tokens of a call are those of the model that answered it. In checks they are
 # the big model's tokens of a check of a local answer. `guessed` is 1 when they were counted from the text. local_seconds is
-# the time that the small model spent on the call, also when its answer was not used.
-COLUMNS = {"calls": ("prompt_tokens INTEGER", "completion_tokens INTEGER", "guessed INTEGER", "local_seconds REAL"),
-           "checks": ("prompt_tokens INTEGER", "completion_tokens INTEGER", "guessed INTEGER")}
+# the time that the small model spent on the call, also when its answer was not used. cost is the dollars that the big
+# model's API reported for the call, as OpenRouter does, or null.
+COLUMNS = {"calls": ("prompt_tokens INTEGER", "completion_tokens INTEGER", "guessed INTEGER", "local_seconds REAL", "cost REAL"),
+           "checks": ("prompt_tokens INTEGER", "completion_tokens INTEGER", "guessed INTEGER", "cost REAL")}
 
 
 class Store:
@@ -44,15 +45,16 @@ class Store:
         self._add_columns()
 
     def _add_columns(self):
-        """Adds the token columns to a file of an older promptjit. Its tokens are counted from the text, once."""
-        added = False
+        """Adds the new columns to a file of an older promptjit. Its tokens are counted from the text, once."""
+        added = set()
         for table, columns in COLUMNS.items():
             have = {row[1] for row in self.db.execute(f"PRAGMA table_info({table})")}
             for column in columns:
                 if column.split()[0] not in have:
                     self.db.execute(f"ALTER TABLE {table} ADD COLUMN {column}")
-                    added = True
-        if not added:
+                    added.add(column.split()[0])
+        self.db.commit()
+        if "prompt_tokens" not in added:
             return
         old = self.db.execute("SELECT id, request, answer FROM calls WHERE served = 'big' AND status = 200 AND prompt_tokens IS NULL")
         self.db.executemany("UPDATE calls SET prompt_tokens = ?, completion_tokens = ?, guessed = 1 WHERE id = ?",
@@ -63,17 +65,18 @@ class Store:
                             [(*guess(json.loads(request)["messages"], big), id) for id, request, big in old.fetchall()])
         self.db.commit()
 
-    def call(self, group, key, served, model, status, request, answer, note=None, tokens=(None, None, None), local_seconds=None):
-        """tokens: (prompt, completion, guessed) of the model that answered."""
-        row = (time.time(), group, key, served, model, status, request, answer, note, *tokens, local_seconds)
+    def call(self, group, key, served, model, status, request, answer, note=None, tokens=(None, None, None), local_seconds=None, cost=None):
+        """tokens: (prompt, completion, guessed) of the model that answered. cost: the dollars that its API reported, or None."""
+        row = (time.time(), group, key, served, model, status, request, answer, note, *tokens, local_seconds, cost)
         return self.db.execute("INSERT INTO calls (time, grp, key, served, model, status, request, answer, note, prompt_tokens, "
-                               "completion_tokens, guessed, local_seconds) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", row).lastrowid
+                               "completion_tokens, guessed, local_seconds, cost) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                               row).lastrowid
 
-    def check(self, call, small, big, doubt, wrong, tokens=(None, None, None)):
-        """tokens: those of the big model when it was asked only to check a local answer."""
+    def check(self, call, small, big, doubt, wrong, tokens=(None, None, None), cost=None):
+        """tokens and cost: those of the big model when it was asked only to check a local answer."""
         doubt = None if doubt == float("inf") else doubt
-        self.db.execute("INSERT INTO checks (call, time, small, big, doubt, wrong, prompt_tokens, completion_tokens, guessed) "
-                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", (call, time.time(), small, big, doubt, wrong, *tokens))
+        self.db.execute("INSERT INTO checks (call, time, small, big, doubt, wrong, prompt_tokens, completion_tokens, guessed, cost) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (call, time.time(), small, big, doubt, wrong, *tokens, cost))
 
     def spent(self, call, seconds):
         """Adds the time that the small model spent on a call after it was logged."""

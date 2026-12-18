@@ -31,6 +31,21 @@ def tokens(usage, messages, answer):
     return (*guess(messages, answer), 1)
 
 
+def cost_of(usage):
+    """The dollars that the API charged for one call, from usage.cost as OpenRouter sends it, or None.
+
+    With your own provider key (BYOK) cost is only OpenRouter's fee. The provider's cost is then upstream_inference_cost.
+    """
+    def dollars(value):
+        return type(value) in (int, float) and 0 <= value < math.inf
+    cost = usage.get("cost") if isinstance(usage, dict) else None
+    if not dollars(cost):
+        return None
+    details = usage.get("cost_details") if isinstance(usage.get("cost_details"), dict) else {}
+    upstream = details.get("upstream_inference_cost")
+    return cost + upstream if usage.get("is_byok") is True and dollars(upstream) else cost
+
+
 def add(costs, prefix, tokens):
     """Counts one call of the big model. prefix: "big" for an answer and "check" for a check of a local answer."""
     if tokens[0] is not None:

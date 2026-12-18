@@ -241,8 +241,9 @@ class Proxy:
         status, answer, model, usage = app.forward("POST", "/chat/completions", body)
         wrong = None not in (small, answer) and not guard.same(request["messages"], small, answer)
         tokens = savings.tokens(usage, request["messages"], answer) if status == 200 else (None, None, None)
+        cost = savings.cost_of(usage) if status == 200 else None
         with self.lock:
-            call = self.store.call(name, key, "big", model, status, body.decode("utf-8", "replace"), answer, note, tokens, seconds)
+            call = self.store.call(name, key, "big", model, status, body.decode("utf-8", "replace"), answer, note, tokens, seconds, cost)
             savings.add(entry.costs, "big", tokens)
             if answer is not None:
                 entry.add_shape(answer)
@@ -284,8 +285,8 @@ class Proxy:
                 entry.group.check_failed(epoch)
             else:
                 entry.group.check(epoch, key, wrong)
-                tokens = savings.tokens(usage, request["messages"], answer)
-                self.store.check(call, small, answer, doubt, wrong, tokens)
+                tokens, cost = savings.tokens(usage, request["messages"], answer), savings.cost_of(usage)
+                self.store.check(call, small, answer, doubt, wrong, tokens, cost)
                 savings.add(entry.costs, "check", tokens)
                 self._answered(name, entry, key)
             self._save(name, entry)

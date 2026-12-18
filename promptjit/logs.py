@@ -6,6 +6,7 @@ These kinds of line are read, in any mix:
   OpenAI batch        the input file {"custom_id", "method", "url", "body"} and the output file
                       {"custom_id", "response": {"status_code", "body"}}, matched on custom_id
   LiteLLM             the standard logging payload {"messages", "response", "response_cost", "model", ...}
+The cost of a call is LiteLLM's response_cost or the usage.cost that OpenRouter puts in each reply.
 A file that ends with .gz is read as gzip.
 """
 import collections
@@ -13,6 +14,7 @@ import gzip
 import json
 
 from .big import answer_of
+from .savings import cost_of
 
 # request: the call as the app sent it. answer: the whole text answer or None.
 # usage: {"prompt_tokens", "completion_tokens"} and cost: dollars. Each is None if the log has none.
@@ -51,7 +53,7 @@ def read(paths, broken):
     for custom_id, record in batch.items():
         response = answers.pop(custom_id, ({}, None))[0].get("response")
         body = response.get("body") if isinstance(response, dict) and response.get("status_code") == 200 else None
-        yield Call(record["body"] if isinstance(record["body"], dict) else {}, _answer(body), _usage(body), None)
+        yield Call(record["body"] if isinstance(record["body"], dict) else {}, _answer(body), _usage(body), _cost(body))
     for _, where in answers.values():
         broken.append(f"{where}: a batch answer without its request. Give the batch input file too")
 
@@ -67,24 +69,29 @@ def _call(record):
         answer = _answer(record.get("response")) if record.get("status", "success") == "success" else None
         return Call(request, answer, _usage(dict(usage=record)), cost)  # its token counts are at the top
     if isinstance(record.get("request"), dict):
-        return Call(record["request"], _answer(record.get("response")), _usage(record.get("response")), None)
+        return Call(record["request"], _answer(record.get("response")), _usage(record.get("response")), _cost(record.get("response")))
     messages = record.get("messages")
     if not isinstance(messages, list) or not messages:
         return None
     request = {k: v for k, v in record.items() if k not in ("response", "usage")}
     if "response" in record:
-        return Call(request, _answer(record["response"]), _usage(record["response"]), None)
+        return Call(request, _answer(record["response"]), _usage(record["response"]), _cost(record["response"]))
     last = messages[-1]
     if not isinstance(last, dict) or last.get("role") != "assistant":
-        return Call(request, None, _usage(record), None)
+        return Call(request, None, _usage(record), _cost(record))
     answer = last.get("content") if isinstance(last.get("content"), str) and not last.get("tool_calls") else None
-    return Call(dict(request, messages=messages[:-1]), answer, _usage(record), None)
+    return Call(dict(request, messages=messages[:-1]), answer, _usage(record), _cost(record))
 
 
 def _answer(response):
     """The whole text answer of a chat completion, or None."""
     answer = answer_of(json.dumps(response), False)[0] if isinstance(response, dict) else None
     return answer if isinstance(answer, str) else None
+
+
+def _cost(response):
+    """The dollars in the usage of a reply, as OpenRouter reports them, or None."""
+    return cost_of(response.get("usage")) if isinstance(response, dict) else None
 
 
 def _usage(response):

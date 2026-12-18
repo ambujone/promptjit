@@ -182,7 +182,7 @@ def load(store, calls, model, name_of, after, out=print):
             continue
         marks.add(mark)
         tokens = savings.tokens(call.usage, request["messages"], call.answer)
-        store.call(group, key, "imported", request.get("model"), 200, text, call.answer, mark, tokens)
+        store.call(group, key, "imported", request.get("model"), 200, text, call.answer, mark, tokens, cost=call.cost)
         added[group] += 1
         fixed_of.setdefault(group, fixed)
 
