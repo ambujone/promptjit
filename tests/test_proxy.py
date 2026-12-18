@@ -4,6 +4,7 @@ import http.client
 import http.server
 import json
 import os
+import shutil
 import signal
 import sqlite3
 import subprocess
@@ -881,6 +882,13 @@ class Control(ProxyTest):
                 if self.group()["phase"] == "pending":
                     return i + 1
         self.fail(f"no trial passed: {self.status()}")
+
+    def test_a_group_whose_model_folder_is_gone_still_gets_its_answers(self):
+        self.start()
+        shutil.rmtree(self.model)
+        for i in range(8):
+            self.assertEqual(self.answer(self.word(i)), (self.word(i).split()[0], False))
+        self.assertEqual((self.group()["phase"], self.group()["model"], self.group()["version"]), ("waiting", None, None))
 
     def test_a_model_that_passed_waits_for_approval(self):
         self.start(args=["--approve", "manual"])
