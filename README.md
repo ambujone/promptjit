@@ -175,6 +175,46 @@ On Linux set `"frugl_args": ["--backend", "cuda", "--context", "1024"]` and add 
 
 If you have a small model already start from `examples/bank.json`. Its `model` is the folder of your model and nothing is trained. Without a `groups` entry promptjit passes calls on, logs them and shows which prompts repeat.
 
+## Share it with a team
+
+By default promptjit listens on 127.0.0.1 and needs no key. To share one promptjit give each team its own key in a file:
+
+```
+# team key
+search  pj-search-replace-with-a-long-random-key
+support pj-support-replace-with-a-long-random-key
+```
+
+A key needs at least 16 characters. This prints a good one: `python3 -c "import secrets; print(secrets.token_urlsafe(24))"`. The file can also be JSON: `{"search": "pj-...", "support": "pj-..."}`. promptjit keeps only a hash of each key. Add the file and the limits to the config:
+
+```
+"team_keys": "teams.txt",
+"calls_per_minute": 600,
+"spend_per_day": 50
+```
+
+Then start it on all addresses:
+
+```
+python3 -m promptjit my-config.json --host 0.0.0.0
+```
+
+- Each app sends its team key as its API key, as `Authorization: Bearer KEY`. Every route needs it: calls, `/status`, `/history` and `/train`. Only the dashboard page opens without one and asks for a key. `promptjit train` takes the key from `PROMPTJIT_KEY`.
+- With team keys the big model needs its own key in `key_env` or `key_file`. A team key never goes on to the big model.
+- The log notes the team of each call.
+- `calls_per_minute` is the most calls that one team may send in any minute. More get error 429 with `Retry-After`. Without team keys it counts all calls together.
+- `spend_per_day` is the most dollars for the big model in one day (UTC). It needs the `price` of the big model for calls whose API reports no cost. Once it is reached a small model that serves still answers the calls that it is sure of. Every other call gets error 429 with the code `daily_spend_limit` until midnight UTC. Chat calls and their checks count toward it. Other calls to the big model are not counted but stop too. Calls that run when it is reached can pass it by a little.
+- promptjit refuses `--host` beyond this computer without team keys. Add `--no-auth` only if anyone who reaches it may spend your big model.
+- promptjit speaks plain HTTP. Put a server with TLS in front of it, such as [Caddy](https://caddyserver.com) with this Caddyfile:
+
+```
+promptjit.example.com {
+    reverse_proxy 127.0.0.1:8400
+}
+```
+
+With nginx it is `proxy_pass http://127.0.0.1:8400;` in a `location /` block of a server with TLS. Behind such a server promptjit can stay on 127.0.0.1 with team keys. Set `proxy_buffering off;` in nginx so that streamed answers are not held back.
+
 ## How it trains
 
 The training starts by itself when a group is hot, no model may try and the big model has answered `after` separate messages (2,000). Messages from `import` count too. You can also start it with 300 or more:
@@ -357,7 +397,8 @@ The alarm levels were picked on these same messages with another model. Expect o
 - If nearly all messages repeat those from the training the shadow phase takes long or does not end, because it waits for new ones.
 - When the right answers change promptjit still trains on the old ones too. Only an identical call gets its latest answer.
 - The log in `~/.promptjit/calls.db` holds your prompts and answers. Only your user can read the file. Your API key is never written there and never sent to the small model.
-- promptjit listens on 127.0.0.1 and has no password. Every program on your computer can use it.
+- Without team keys promptjit has no password. Every program on your computer can use it. See [Share it with a team](#share-it-with-a-team).
+- A new key file takes effect at the next start.
 
 ## Prior work
 
