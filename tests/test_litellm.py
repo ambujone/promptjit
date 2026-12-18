@@ -14,7 +14,7 @@ import time
 import unittest
 
 from promptjit.proxy import Handler
-from tests.test_proxy import SYSTEM, ProxyTest
+from tests.test_proxy import KEY, SYSTEM, ProxyTest
 
 INTEGRATION = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "integrations", "litellm")
 HAS_LITELLM = importlib.util.find_spec("litellm") is not None
@@ -88,13 +88,14 @@ class ThroughLiteLLM(ProxyTest):
             self.litellm.stdout.close()
         super().tearDown()
 
-    def start_litellm(self):
+    def start_litellm(self, key=LITELLM_KEY):
+        """key: what LiteLLM sends to promptjit. The direct route always has LITELLM_KEY."""
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             self.litellm_port = s.getsockname()[1]
         route = dict(model="openai/gpt-4o-mini", api_key=LITELLM_KEY)
         config = dict(model_list=[
-            dict(model_name="gpt-4o-mini", litellm_params=dict(route, api_base=f"http://127.0.0.1:{self.port}/v1", order=1)),
+            dict(model_name="gpt-4o-mini", litellm_params=dict(route, api_key=key, api_base=f"http://127.0.0.1:{self.port}/v1", order=1)),
             dict(model_name="gpt-4o-mini", litellm_params=dict(route, api_base=f"http://127.0.0.1:{self.big.server_port}/v1", order=2)),
         ], litellm_settings=dict(callbacks=["promptjit_litellm.spend", "spy.spy"]))
         folder = self.folder.name
@@ -105,8 +106,8 @@ class ThroughLiteLLM(ProxyTest):
         self.master_key = "sk-" + secrets.token_hex(32)
         env = dict(os.environ, PYTHONPATH=os.pathsep.join([INTEGRATION, folder]), LITELLM_MASTER_KEY=self.master_key,
                    LITELLM_LOCAL_MODEL_COST_MAP="True", LITELLM_TELEMETRY="False")
-        self.litellm = subprocess.Popen([sys.executable, "-m", "litellm.proxy.proxy_cli", "--config", "litellm.yaml", "--port", str(self.litellm_port)],
-                                        cwd=folder, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        command = [sys.executable, "-m", "litellm.proxy.proxy_cli", "--config", "litellm.yaml", "--port", str(self.litellm_port)]
+        self.litellm = subprocess.Popen(command, cwd=folder, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         end = time.time() + 180
         while not self.up():
             if self.litellm.poll() is not None or time.time() > end:
@@ -149,8 +150,7 @@ class ThroughLiteLLM(ProxyTest):
         self.start(big_model=dict(base_url=f"http://127.0.0.1:{self.big.server_port}/v1", model="auto", key_env=None, timeout=1))
         self.start_litellm()
         calls = self.take_over()
-        keys = {v for _, headers, _ in self.big.seen for k, v in headers.items() if k.lower() == "authorization"}
-        self.assertEqual(keys, {f"Bearer {LITELLM_KEY}"})
+        self.assertEqual(self.keys_seen(), {f"Bearer {LITELLM_KEY}"})
         self.assertEqual(self.answer("mine"), ("mine", True))
 
         status, _, body = self.ask("streamed", stream=True)
@@ -171,3 +171,24 @@ class ThroughLiteLLM(ProxyTest):
         self.assertEqual(self.answer("after"), ("after", False))
         self.assertEqual(self.ask("streamed again", stream=True)[0], 200)
         self.assertEqual(len(self.big.seen), seen + 2)
+
+    def keys_seen(self):
+        """The keys that reached the big model."""
+        return {v for _, headers, _ in self.big.seen for k, v in headers.items() if k.lower() == "authorization"}
+
+    def test_with_team_keys_litellm_sends_a_team_key(self):
+        team_key = "team-key-" + secrets.token_hex(16)
+        with open(os.path.join(self.folder.name, "teams.txt"), "w") as f:
+            f.write(f"search {team_key}\n")
+        self.start(wait=False, team_keys="teams.txt")
+        self.start_litellm(team_key)
+        self.assertEqual(self.answer("hello"), ("hello", False))
+        self.assertEqual(self.keys_seen(), {f"Bearer {KEY}"})  # promptjit's own key, so the call did not take the direct route
+
+    def test_without_the_team_key_calls_take_the_direct_route(self):
+        with open(os.path.join(self.folder.name, "teams.txt"), "w") as f:
+            f.write(f"search team-key-{secrets.token_hex(16)}\n")
+        self.start(wait=False, team_keys="teams.txt")
+        self.start_litellm()
+        self.assertEqual(self.answer("hello"), ("hello", False))
+        self.assertEqual(self.keys_seen(), {f"Bearer {LITELLM_KEY}"})
