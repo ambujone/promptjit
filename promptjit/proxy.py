@@ -472,6 +472,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.close_connection = True
                 return self.error(401, "this promptjit needs a team key. Send it as the header Authorization: Bearer KEY",
                                   "invalid_request_error", "invalid_api_key", {"WWW-Authenticate": "Bearer"})
+        if self.access.rate and path.startswith("/v1/"):
+            wait = self.access.rate.wait(team)
+            if wait:
+                self.close_connection = True
+                who = f"team {team}" if team else "promptjit"
+                return self.error(429, f"{who} sent {self.access.rate.most} calls in the last minute, the most it may. Try again in {wait} seconds",
+                                  "requests", "rate_limit_exceeded", {"Retry-After": str(wait)})
         length = self.headers.get("Content-Length", "0")
         if self.headers.get("Transfer-Encoding") or not length.isdigit():
             self.close_connection = True

@@ -1,8 +1,12 @@
-"""Who may use a shared promptjit: team keys and where it listens."""
+"""Who may use a shared promptjit: team keys and calls a minute for each team."""
+import collections
 import hashlib
 import hmac
 import ipaddress
 import json
+import math
+import threading
+import time
 
 SHORTEST = 16  # characters of a key, so that no one can guess one
 
@@ -51,11 +55,31 @@ def loopback(host):
         return host == "localhost"
 
 
+class Rate:
+    """At most `most` calls of each team in any minute."""
+
+    def __init__(self, most, clock=time.monotonic):
+        self.most, self.clock, self.lock = most, clock, threading.Lock()
+        self.calls = collections.defaultdict(collections.deque)
+
+    def wait(self, team):
+        """0 when the call may go. Else the seconds until the team may call again."""
+        with self.lock:
+            now, calls = self.clock(), self.calls[team]
+            while calls and calls[0] <= now - 60:
+                calls.popleft()
+            if len(calls) >= self.most:
+                return max(1, math.ceil(calls[0] + 60 - now))
+            calls.append(now)
+            return 0
+
+
 class Access:
     """keys: from read_keys, or None when anyone may call. local: True when promptjit listens on this computer only."""
 
-    def __init__(self, keys=None, local=True):
+    def __init__(self, keys=None, local=True, calls_per_minute=None):
         self.keys, self.local = keys, local
+        self.rate = Rate(calls_per_minute) if calls_per_minute else None
 
     def team(self, authorization):
         """The team of an Authorization header, or None. Each key is compared in the same time. So the time tells nothing about a key."""

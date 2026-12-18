@@ -19,7 +19,7 @@ from .store import Store
 from .train import AFTER, LATEST, Trainer
 
 KEYS = {"port", "state_dir", "big_model", "frugl", "frugl_args", "local_timeout", "hot_after", "limit", "groups", "train", "local_cost_per_hour",
-        "team_keys"}
+        "team_keys", "calls_per_minute"}
 BIG_KEYS = {"base_url", "model", "key_env", "key_file", "timeout", "price"}
 GROUP_KEYS = {"name", "match", "model", "limit", "check", "small_system"}
 TRAIN_KEYS = {"base", "after", "again_after", "args"}
@@ -104,14 +104,16 @@ def build(config, folder):
 
 def access_of(config, folder, host, no_auth):
     """Who may use promptjit. Beyond this computer it needs team keys or --no-auth."""
-    keys = config.get("team_keys")
+    keys, rate = config.get("team_keys"), config.get("calls_per_minute")
+    if rate is not None and (type(rate) is not int or rate < 1):
+        raise ValueError("calls_per_minute must be a whole number, 1 or more")
     if keys and no_auth:
         raise ValueError("--no-auth lets anyone in and does not go with team_keys")
     if not keys and not no_auth and not loopback(host):
         raise ValueError(f"--host {host} lets other computers in. Set team_keys in the config so that each call needs a key. "
                          "Or add --no-auth to let anyone who reaches it spend your big model")
     keys = keys and read_keys(os.path.join(folder, os.path.expanduser(keys)))
-    return Access(keys or None, loopback(host) and not keys)
+    return Access(keys or None, loopback(host) and not keys, rate)
 
 
 def state_dir_of(config, folder):
