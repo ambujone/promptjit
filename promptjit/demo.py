@@ -9,10 +9,9 @@ import json
 import math
 import os
 import sys
-from http.server import ThreadingHTTPServer
 
 from .engine import Group
-from .proxy import Handler
+from .proxy import Handler, LocalServer
 
 FILE = os.path.join(os.path.dirname(__file__), "demo.jsonl")
 
@@ -75,7 +74,7 @@ class Page(Handler):
 
 def serve(port):
     Page.history = play()
-    return ThreadingHTTPServer(("127.0.0.1", port), Page)
+    return LocalServer(("127.0.0.1", port), Page)
 
 
 def main():
