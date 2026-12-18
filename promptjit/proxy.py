@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
-from . import prompts
+from . import prompts, savings
 from .big import NOT_PASSED, answer_of
 from .engine import Group
 from .guard import shape
@@ -183,16 +183,20 @@ class Proxy:
             phase, epoch, shapes = group.arrive(), group.epoch, list(entry.shapes)
 
         def ask_small():
-            return self._ask_small(entry.settings, local, request, shapes)
+            """(answer, doubt, usage, seconds). The seconds are those that the small model worked."""
+            started = time.monotonic()
+            return (*self._ask_small(entry.settings, local, request, shapes), time.monotonic() - started)
 
-        small = note = None
+        small = note = seconds = None
         if phase == "live":
             try:
-                small, doubt, usage = ask_small()
+                small, doubt, usage, seconds = ask_small()
                 with self.lock:
                     where = group.live(epoch, doubt, self.rng)
                     if where != "big":
-                        call = self.store.call(name, key, "local", local.model, 200, body.decode("utf-8", "replace"), small)
+                        tokens = savings.tokens(usage, request["messages"], small)
+                        call = self.store.call(name, key, "local", local.model, 200, body.decode("utf-8", "replace"), small,
+                                               tokens=tokens, local_seconds=seconds)
                     self._save(name, entry)
                 if where == "check":
                     _run(self.checks, self._check, name, entry, epoch, key, call, request, headers, small, doubt)
@@ -202,10 +206,11 @@ class Proxy:
             except (LocalError, sqlite3.Error) as e:
                 note = str(e)
 
-        status, answer, model = app.forward("POST", "/chat/completions", body)
+        status, answer, model, usage = app.forward("POST", "/chat/completions", body)
         wrong = None not in (small, answer) and not guard.same(request["messages"], small, answer)
+        tokens = savings.tokens(usage, request["messages"], answer) if status == 200 else (None, None, None)
         with self.lock:
-            call = self.store.call(name, key, "big", model, status, body.decode("utf-8", "replace"), answer, note)
+            call = self.store.call(name, key, "big", model, status, body.decode("utf-8", "replace"), answer, note, tokens, seconds)
             if answer is not None:
                 if shape(answer) not in entry.shapes and len(entry.shapes) < MAX_SHAPES:
                     entry.shapes.append(shape(answer))
@@ -225,7 +230,7 @@ class Proxy:
 
     def _shadow(self, name, entry, epoch, key, call, request, answer, ask_small):
         try:
-            small, doubt, _ = ask_small()
+            small, doubt, _, seconds = ask_small()
             wrong = not entry.settings.guard.same(request["messages"], small, answer)
         except LocalError:
             return
@@ -235,17 +240,18 @@ class Proxy:
         with self.lock:
             entry.group.shadow(epoch, key, doubt, wrong)
             self.store.check(call, small, answer, doubt, wrong)
+            self.store.spent(call, seconds)
             self._save(name, entry)
 
     def _check(self, name, entry, epoch, key, call, request, headers, small, doubt):
-        answer, _ = self.big.ask(request, headers)
+        answer, _, usage = self.big.ask(request, headers)
         wrong = answer is not None and not entry.settings.guard.same(request["messages"], small, answer)
         with self.lock:
             if answer is None:
                 entry.group.check_failed(epoch)
             else:
                 entry.group.check(epoch, key, wrong)
-                self.store.check(call, small, answer, doubt, wrong)
+                self.store.check(call, small, answer, doubt, wrong, savings.tokens(usage, request["messages"], answer))
                 self._answered(name, entry, key)
             self._save(name, entry)
 
@@ -451,19 +457,19 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(status, {"error": {"message": message, "type": "promptjit_error", "code": status}})
 
     def forward(self, method, path, body):
-        """Passes the request to the big model and its reply back unchanged. Returns (status, answer, model)."""
+        """Passes the request to the big model and its reply back unchanged. Returns (status, answer, model, usage)."""
         try:
             reply = self.proxy.big.open(method, path, body, dict(self.headers))
         except socket.timeout:
-            return self.error(504, "the big model did not answer in time") or (504, None, None)
+            return self.error(504, "the big model did not answer in time") or (504, None, None, None)
         except (OSError, http.client.HTTPException) as e:
-            return self.error(502, f"the big model cannot be reached: {type(e).__name__}") or (502, None, None)
+            return self.error(502, f"the big model cannot be reached: {type(e).__name__}") or (502, None, None, None)
         stream = "text/event-stream" in reply.headers.get("Content-Type", "")
         try:
             try:
                 data = b"" if stream else reply.read()
             except (OSError, http.client.HTTPException):
-                return self.error(502, "the big model's reply broke off") or (502, None, None)
+                return self.error(502, "the big model's reply broke off") or (502, None, None, None)
             self.send_response(reply.status)
             for name, value in reply.headers.items():
                 if name.lower() not in NOT_PASSED | {"date", "server"}:
@@ -487,8 +493,7 @@ class Handler(BaseHTTPRequestHandler):
                 data += part
         finally:
             reply.connection.close()
-        answer, model = answer_of(data, stream) if reply.status == 200 else (None, None)
-        return reply.status, answer, model
+        return (reply.status, *answer_of(data, stream)) if reply.status == 200 else (reply.status, None, None, None)
 
     def answer(self, request, call, text, usage):
         """Sends a local answer in the form the app asked for."""
