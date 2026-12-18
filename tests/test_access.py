@@ -1,4 +1,4 @@
-"""Sharing one promptjit with a team: team keys, --host and calls a minute."""
+"""Sharing one promptjit with a team: team keys, --host, calls a minute and the big model's spend for each day."""
 import json
 import os
 import socket
@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 from promptjit.__main__ import access_of, build
-from promptjit.access import Access, Rate, digest, loopback, read_keys
+from promptjit.access import DAY, Access, Rate, Spend, digest, loopback, read_keys
 
 from .test_proxy import HERE, KEY, ProxyTest
 
@@ -61,6 +61,17 @@ class Limits(unittest.TestCase):
         now[0] += 0.5
         self.assertEqual([rate.wait("a"), rate.wait("a"), rate.wait("a")], [0, 0, 60])
 
+    def test_the_spend_starts_again_each_day(self):
+        now = [3 * DAY + 100]
+        spend = Spend(1.0, 0.75, lambda: now[0])
+        self.assertFalse(spend.over())
+        spend.add(0.25)
+        self.assertTrue(spend.over())
+        self.assertEqual(spend.seconds_left(), DAY - 100)
+        now[0] = 4 * DAY
+        self.assertFalse(spend.over())
+        self.assertEqual(Spend.start_of_today(4 * DAY + 5), 4 * DAY)
+
     def test_loopback_addresses(self):
         self.assertEqual([loopback(h) for h in ("127.0.0.1", "127.0.0.2", "::1", "localhost", "0.0.0.0", "::", "10.0.0.5", "example.com")],
                          [True, True, True, True, False, False, False, False])
@@ -88,10 +99,17 @@ class Config(unittest.TestCase):
             with self.subTest(rate), self.assertRaisesRegex(ValueError, "calls_per_minute must be a whole number"):
                 access_of(dict(calls_per_minute=rate), self.folder.name, "127.0.0.1", False)
 
-    def test_team_keys_need_the_big_models_own_key(self):
+    def test_team_keys_need_the_big_models_own_key_and_a_spend_cap_needs_a_price(self):
         big = dict(base_url="http://127.0.0.1:1/v1", model="m", key_env=None)
         with self.assertRaisesRegex(ValueError, "team_keys needs the big model's key"):
             build(dict(state_dir="state", big_model=big, team_keys="teams.txt"), self.folder.name)
+        priced = dict(big, price=dict(input=1, output=1))
+        for wrong, message in ((dict(spend_per_day=5), "spend_per_day needs big_model.price"),
+                               (dict(spend_per_day=0, big_model=priced), "spend_per_day must be a number of dollars"),
+                               (dict(spend_per_day="5", big_model=priced), "spend_per_day must be a number of dollars")):
+            with self.subTest(wrong), self.assertRaisesRegex(ValueError, message):
+                build(dict(dict(state_dir="state", big_model=big), **wrong), self.folder.name)
+
 
 class Shared(ProxyTest):
     """promptjit with team keys, over real sockets."""
@@ -218,6 +236,42 @@ class Shared(ProxyTest):
         self.key = SUPPORT
         self.assertEqual(self.http("POST", "/v1/chat/completions", self.chat_body("word4"))[0], 200)
         self.assertEqual(len(self.big.seen), 3)
+
+    def test_the_daily_spend_stops_the_big_model_and_lasts_over_a_restart(self):
+        # Each call of the big model has 7 tokens in and 1 out, so it costs $0.008 at this price
+        cap = dict(spend_per_day=0.01, big_model=dict(self.write_config_big(), price=dict(input=1000, output=1000)))
+        self.start(**cap)
+        self.key = SEARCH
+        self.assertEqual([self.http("POST", "/v1/chat/completions", self.chat_body(f"word{i}"))[0] for i in range(2)], [200, 200])
+        status, headers, reply = self.http("POST", "/v1/chat/completions", self.chat_body("word3"))
+        error = json.loads(reply)["error"]
+        self.assertEqual((status, error["type"], error["code"]), (429, "insufficient_quota", "daily_spend_limit"))
+        self.assertIn("$0.01 for the big model today", error["message"])
+        self.assertLessEqual(int(headers["Retry-After"]), DAY)
+        self.assertEqual(self.http("POST", "/v1/responses", self.chat_body())[0], 429)
+        self.assertEqual(self.http("GET", "/v1/models")[0], 200)  # lists cost nothing
+        self.stop()
+        self.start(**cap)
+        self.assertEqual(self.http("POST", "/v1/chat/completions", self.chat_body("word4"))[0], 429)
+        self.assertEqual(len(self.big.seen), 2)
+
+    def write_config_big(self):
+        return dict(base_url=f"http://127.0.0.1:{self.big.server_port}/inference/v1", model="auto", key_env="BIG_KEY", timeout=1)
+
+    def test_over_the_daily_spend_the_small_model_answers_where_it_is_sure(self):
+        self.key = SEARCH
+        self.start(wait=True)
+        self.take_over()
+        self.stop()
+        self.start(wait=True, spend_per_day=0.01, big_model=dict(self.write_config_big(), price=dict(input=1000, output=1000)))
+        before = len(self.big.seen)
+        answers = [self.answer(self.word(i)) for i in range(3000, 3040)]
+        self.assertEqual(answers, [(self.word(i).split()[0], True) for i in range(3000, 3040)])
+        self.assertEqual(self.ask("word unsure")[0], 429)
+        self.assertEqual(self.http("POST", "/v1/chat/completions", self.chat_body("word", system="Another prompt"))[0], 429)
+        self.assertEqual(len(self.big.seen), before)  # no check of a local answer either
+        self.stop()
+        self.assertEqual({team for served, team in self.team_of_calls() if served == "local"}, {"search"})
 
 
 if __name__ == "__main__":

@@ -19,7 +19,7 @@ from .store import Store
 from .train import AFTER, LATEST, Trainer
 
 KEYS = {"port", "state_dir", "big_model", "frugl", "frugl_args", "local_timeout", "hot_after", "limit", "groups", "train", "local_cost_per_hour",
-        "team_keys", "calls_per_minute"}
+        "team_keys", "calls_per_minute", "spend_per_day"}
 BIG_KEYS = {"base_url", "model", "key_env", "key_file", "timeout", "price"}
 GROUP_KEYS = {"name", "match", "model", "limit", "check", "small_system"}
 TRAIN_KEYS = {"base", "after", "again_after", "args"}
@@ -68,6 +68,11 @@ def build(config, folder):
     key = read_key(key_env, path(big["key_file"]) if big.get("key_file") else None)
     if config.get("team_keys") and not key:
         raise ValueError("team_keys needs the big model's key in key_env or key_file, so that no team key goes on to the big model")
+    spend = config.get("spend_per_day")
+    if spend is not None and (type(spend) not in (int, float) or spend <= 0):
+        raise ValueError("spend_per_day must be a number of dollars, more than 0")
+    if spend is not None and price is None:
+        raise ValueError("spend_per_day needs big_model.price for the calls whose API reports no cost")
     state_dir, limit = state_dir_of(config, folder), limit_of(config.get("limit", 0.05))
     frugl, settings = config.get("frugl", "frugl"), []
     if os.sep in frugl:
@@ -99,7 +104,8 @@ def build(config, folder):
         return Local(frugl, folder, config.get("frugl_args", metal), state_dir, config.get("local_timeout", 20), [key_env or ""])
     upstream = Big(big["base_url"], key, big.get("timeout", 120))
     return Proxy(upstream, store, settings, Settings(None, "", limit, Guard(), None, None), new_local, config.get("hot_after", 50),
-                 big["model"], trainer, (train.get("after", AFTER), train.get("again_after", 500)) if train else None, price=price, hourly=hourly)
+                 big["model"], trainer, (train.get("after", AFTER), train.get("again_after", 500)) if train else None, price=price, hourly=hourly,
+                 spend_per_day=spend)
 
 
 def access_of(config, folder, host, no_auth):

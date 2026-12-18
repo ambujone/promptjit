@@ -17,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
 from . import prompts, savings
-from .access import Access
+from .access import Access, Spend
 from .big import NOT_PASSED, answer_of
 from .engine import Group
 from .guard import shape
@@ -133,10 +133,11 @@ class Entry:
 
 class Proxy:
     def __init__(self, big, store, settings, default, new_local, hot_after=50, model=None, trainer=None, train_after=(2000, 500), seed=None,
-                 price=None, hourly=None):
+                 price=None, hourly=None, spend_per_day=None):
         """settings: a list of Settings. default: the Settings of all other groups. new_local: folder -> Local.
 
         price: the big model's {"input", "output"} dollars for one million tokens, or None. hourly: the dollars that an hour of the small model costs, or None.
+        spend_per_day: the most dollars for the big model in one day (UTC), or None. It needs the price.
         """
         self.big, self.store, self.settings, self.default = big, store, settings, default
         self.price, self.hourly = price, hourly
@@ -147,6 +148,7 @@ class Proxy:
         self.new_local, self.locals = new_local, {}  # the running local servers by model folder
         self.trainer, self.train_after = trainer, train_after
         self.closing = threading.Event()
+        self.spend = None if spend_per_day is None else Spend(spend_per_day, store.spent_since(Spend.start_of_today(), price))
         self.entries = {}
         found = {name: (state["fixed"], state) for name, state in store.groups().items()}
         found.update({name: (prompts.split(json.loads(request))[0], None) for name, request in store.imported_groups().items()})
@@ -190,14 +192,27 @@ class Proxy:
         with self.lock:
             self.store.close()
 
+    def over_spend(self):
+        """True when the big model got all the dollars of today."""
+        with self.lock:
+            return self._over()
+
+    def _over(self):
+        return self.spend is not None and self.spend.over()
+
+    def _paid(self, tokens, cost):
+        """Counts what one call of the big model cost toward today's spend. Call it under the lock."""
+        if self.spend is not None and tokens[0] is not None:
+            self.spend.add(cost if cost is not None else (tokens[0] * self.price["input"] + tokens[1] * self.price["output"]) / 1e6)
+
     def chat(self, body, headers, app, team=None):
-        """Answers one chat call. `app` has answer() and forward(). team: the team whose key the call carried."""
+        """Answers one chat call. `app` has answer(), forward() and over_spend(). team: the team whose key the call carried."""
         try:
             request = json.loads(body)
         except ValueError:
             request = None
-        if not isinstance(request, dict):
-            return app.forward("POST", "/chat/completions", body)  # the big model's API explains what is wrong
+        if not isinstance(request, dict):  # the big model's API explains what is wrong
+            return app.over_spend() if self.over_spend() else app.forward("POST", "/chat/completions", body)
         if "model" not in request:
             request["model"] = self.model
             body = json.dumps(request).encode()
@@ -205,7 +220,7 @@ class Proxy:
         if parts is None:
             with self.lock:
                 self.ungrouped += 1
-            return app.forward("POST", "/chat/completions", body)
+            return app.over_spend() if self.over_spend() else app.forward("POST", "/chat/completions", body)
 
         fixed, message = parts
         name, key = prompts.group_id(request, fixed), prompts.message_key(message)
@@ -213,8 +228,13 @@ class Proxy:
             entry = self.entries.get(name)
             if entry is None:
                 entry = self.entries[name] = Entry(self._settings(fixed), fixed, self.hot_after, self._local)
-            group, guard, local = entry.group, entry.settings.guard, entry.local
-            phase, epoch, shapes = group.arrive(), group.epoch, list(entry.shapes)
+            # Over the day's spend only a small model that serves may answer
+            refused = self._over() and entry.group.phase != "live"
+            if not refused:
+                group, guard, local = entry.group, entry.settings.guard, entry.local
+                phase, epoch, shapes = group.arrive(), group.epoch, list(entry.shapes)
+        if refused:
+            return app.over_spend()
 
         def ask_small():
             """(answer, doubt, usage, seconds). The seconds are those that the small model worked."""
@@ -227,6 +247,9 @@ class Proxy:
                 small, doubt, usage, seconds = ask_small()
                 with self.lock:
                     where = group.live(epoch, doubt, self.rng)
+                    if where == "check" and self._over():  # the next local answer is checked instead
+                        group.check_failed(epoch)
+                        where = "local"
                     if where != "big":
                         tokens = savings.tokens(usage, request["messages"], small)
                         call = self.store.call(name, key, "local", local.model, 200, body.decode("utf-8", "replace"), small,
@@ -242,6 +265,8 @@ class Proxy:
             except (LocalError, sqlite3.Error) as e:
                 note = str(e)
 
+        if self.over_spend():
+            return app.over_spend()
         status, answer, model, usage = app.forward("POST", "/chat/completions", body)
         wrong = None not in (small, answer) and not guard.same(request["messages"], small, answer)
         tokens = savings.tokens(usage, request["messages"], answer) if status == 200 else (None, None, None)
@@ -249,6 +274,7 @@ class Proxy:
         with self.lock:
             call = self.store.call(name, key, "big", model, status, body.decode("utf-8", "replace"), answer, note, tokens, seconds, cost, team)
             savings.add(entry.costs, "big", tokens, cost)
+            self._paid(tokens, cost)
             if answer is not None:
                 entry.add_shape(answer)
                 if small is not None:  # both answers are known, so log them for training and replays
@@ -292,6 +318,7 @@ class Proxy:
                 tokens, cost = savings.tokens(usage, request["messages"], answer), savings.cost_of(usage)
                 self.store.check(call, small, answer, doubt, wrong, tokens, cost)
                 savings.add(entry.costs, "check", tokens, cost)
+                self._paid(tokens, cost)
                 self._answered(name, entry, key)
             self._save(name, entry)
 
@@ -495,6 +522,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.proxy.chat(body or b"", dict(self.headers), self, team)
             elif (method, path) == ("POST", "/train"):
                 self.train(body)
+            elif self.path.startswith("/v1/") and method == "POST" and self.proxy.over_spend():
+                self.over_spend()
             elif self.path.startswith("/v1/"):
                 self.forward(method, self.path[3:], body)
             else:
@@ -528,6 +557,13 @@ class Handler(BaseHTTPRequestHandler):
     def error(self, status, message, kind="promptjit_error", code=None, headers=None):
         """An error in the shape of OpenAI's, so that the app's client reads it."""
         self.reply(status, {"error": {"message": message, "type": kind, "param": None, "code": code or status}}, headers)
+
+    def over_spend(self):
+        spend = self.proxy.spend
+        wait = spend.seconds_left()
+        self.error(429, f"promptjit spent its ${spend.most:,.2f} for the big model today. It calls the big model again at 00:00 UTC "
+                        f"in {wait} seconds. Until then only a small model that serves answers the calls that it is sure of",
+                   "insufficient_quota", "daily_spend_limit", {"Retry-After": str(wait)})
 
     def forward(self, method, path, body):
         """Passes the request to the big model and its reply back unchanged. Returns (status, answer, model, usage)."""
