@@ -5,6 +5,7 @@ import re
 
 # With any of these the request needs more than one plain text answer, so only the big model gets it.
 BIG_ONLY = ("tools", "functions", "logprobs", "top_logprobs", "audio", "modalities")
+ROLES = ("system", "developer", "user", "assistant")
 
 
 def text_of(message):
@@ -28,14 +29,24 @@ def split(request):
     The fixed part is the system prompt. A template in the user message counts too: its first line
     when that line ends with a colon, or any first line of a longer message without a system prompt.
     """
+    parts = _parts(request)
+    return parts if isinstance(parts, tuple) else None
+
+
+def big_only(request):
+    """Why only the big model can answer a request, in a few words, or None when split() takes it."""
+    parts = _parts(request)
+    return None if isinstance(parts, tuple) else parts
+
+
+def _parts(request):
+    """(fixed, message) as split() returns it, or the reason why there is none."""
     messages = request.get("messages")
     if not isinstance(messages, list) or not messages or not all(isinstance(m, dict) for m in messages):
-        return None
-    if request.get("n") not in (None, 1) or any(request.get(k) for k in BIG_ONLY):
-        return None
-    texts = [text_of(m) for m in messages]
-    if None in texts or any(m.get("role") not in ("system", "developer", "user", "assistant") for m in messages):
-        return None
+        return "not a chat"
+    texts, big = [text_of(m) for m in messages], [k for k in BIG_ONLY if request.get(k)]
+    if request.get("n") not in (None, 1) or big or None in texts or any(m.get("role") not in ROLES for m in messages):
+        return _reason(request, messages, texts, big)
     system = [t for m, t in zip(messages, texts) if m["role"] in ("system", "developer")]
     rest = [t for m, t in zip(messages, texts) if m["role"] not in ("system", "developer")]
     first, line, more = rest[0].partition("\n") if rest else ("", "", "")
@@ -43,7 +54,17 @@ def split(request):
         system.append(first)
         rest[0] = more
     fixed = "\n".join(system).strip()
-    return (fixed, "\n".join(rest)) if fixed else None
+    return (fixed, "\n".join(rest)) if fixed else "no fixed prompt"
+
+
+def _reason(request, messages, texts, big):
+    if {"tools", "functions"} & set(big) or any(m.get("role") in ("tool", "function") or m.get("tool_calls") for m in messages):
+        return "tools"
+    if request.get("n") not in (None, 1):
+        return "several answers"
+    if big and set(big) <= {"logprobs", "top_logprobs"}:
+        return "token probabilities"
+    return "images or audio" if big or None in texts else "not a chat"
 
 
 def group_id(request, fixed):

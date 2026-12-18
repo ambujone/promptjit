@@ -3,7 +3,7 @@ import tempfile
 import unittest
 
 from promptjit.guard import Guard, same, shape
-from promptjit.prompts import group_id, message_key, split
+from promptjit.prompts import big_only, group_id, message_key, split
 
 
 def ask(*messages, **more):
@@ -72,11 +72,17 @@ class Prompts(unittest.TestCase):
 
     def test_calls_only_the_big_model_can_answer(self):
         system = ("system", "s")
-        self.assertIsNone(split(ask(system, ("user", "x"), tools=[{}])))
-        self.assertIsNone(split(ask(system, ("user", "x"), n=2)))
-        self.assertIsNone(split(ask(system, ("user", [{"type": "image_url", "image_url": {}}]))))
-        self.assertIsNone(split({"messages": "x"}))
-        self.assertEqual(split(ask(system, ("user", [{"type": "text", "text": "x"}]))), ("s", "x"))
+        for request, reason in ((ask(system, ("user", "x"), tools=[{}]), "tools"),
+                                (ask(system, ("user", "x"), ("tool", "42")), "tools"),
+                                (ask(system, ("user", "x"), n=2), "several answers"),
+                                (ask(system, ("user", "x"), logprobs=True), "token probabilities"),
+                                (ask(system, ("user", [{"type": "image_url", "image_url": {}}])), "images or audio"),
+                                (ask(("user", "hello")), "no fixed prompt"),
+                                ({"messages": "x"}, "not a chat")):
+            self.assertIsNone(split(request))
+            self.assertEqual(big_only(request), reason)
+        request = ask(system, ("user", [{"type": "text", "text": "x"}]))
+        self.assertEqual((split(request), big_only(request)), (("s", "x"), None))
 
     def test_near_identical_messages(self):
         key = message_key("Hi, I am Anna Smith. Where is card 1234?")
