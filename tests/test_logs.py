@@ -58,6 +58,17 @@ class Reading(Files):
         self.assertEqual([(c.request, c.answer, c.usage and c.usage["prompt_tokens"]) for c in calls],
                          [(request, "a", 7), (request, "b", 10), (request, None, 10), (request, None, None)])
 
+    def test_the_cost_that_openrouter_reports(self):
+        byok = dict(prompt_tokens=7, completion_tokens=1, cost=0.0001, is_byok=True, cost_details=dict(upstream_inference_cost=0.002))
+        request = dict(model="m", messages=chat("x")["messages"][:2])
+        calls, _ = self.read(self.write("chat.jsonl", [
+            dict(request, response=dict(completion("a"), usage=dict(prompt_tokens=7, completion_tokens=1, cost=0.003))),
+            dict(request=request, response=dict(completion("a"), usage=byok)),
+            chat("x", usage=dict(prompt_tokens=7, completion_tokens=1, cost=0.004)),
+            chat("x", usage=dict(prompt_tokens=7, completion_tokens=1)),
+        ]))
+        self.assertEqual([c.cost for c in calls], [0.003, 0.0021, 0.004, None])
+
     def test_openai_batch_files_in_any_order(self):
         inputs = [dict(custom_id=f"r{i}", method="POST", url="/v1/chat/completions", body=dict(model="m", messages=[dict(role="user", content=str(i))]))
                   for i in range(4)]
@@ -139,7 +150,7 @@ class Importing(Files):
         store = Store(os.path.join(self.folder.name, "state"))
         try:
             added = load(store, read([path], []), model, lambda fixed: "sorting", 2000, printed.append)
-            rows = store.db.execute("SELECT served, note, model, prompt_tokens, completion_tokens, guessed FROM calls").fetchall()
+            rows = store.db.execute("SELECT served, note, model, prompt_tokens, completion_tokens, guessed, cost FROM calls").fetchall()
             return added, rows, printed
         finally:
             store.close()
@@ -157,7 +168,13 @@ class Importing(Files):
 
     def test_the_tokens_come_from_the_log_or_are_counted(self):
         _, rows, _ = self.load([dict(chat("x"), usage=dict(prompt_tokens=50, completion_tokens=5)), chat("y")])
-        self.assertEqual([row[3:] for row in rows], [(50, 5, 0), (5, 1, 1)])
+        self.assertEqual([row[3:6] for row in rows], [(50, 5, 0), (5, 1, 1)])
+
+    def test_the_cost_in_the_log_is_kept(self):
+        litellm = dict(model="m", messages=chat("y")["messages"][:2], response=completion("a"), response_cost=0.01, status="success",
+                       prompt_tokens=30, completion_tokens=2)
+        _, rows, _ = self.load([dict(chat("x"), usage=dict(prompt_tokens=50, completion_tokens=5, cost=0.02)), litellm, chat("z")])
+        self.assertEqual([row[6] for row in rows], [0.02, 0.01, None])
 
     def test_only_whole_answers_of_grouped_calls_are_imported(self):
         added, rows, printed = self.load([chat("x", tools=[{}]), dict(chat("y"), response=completion("a", end="length")), chat("z")])

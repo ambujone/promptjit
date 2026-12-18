@@ -20,6 +20,18 @@ def request(text):
     return json.dumps(dict(model="m", messages=[dict(role="system", content="Sort it."), dict(role="user", content=text)]))
 
 
+class Cost(unittest.TestCase):
+    def test_the_cost_that_openrouter_reports(self):
+        self.assertEqual(savings.cost_of(dict(cost=0.002, is_byok=False, cost_details=dict(upstream_inference_cost=None))), 0.002)
+        # Some replies without your own key name the same cost twice, so it is added only with your own key
+        self.assertEqual(savings.cost_of(dict(cost=0.002, cost_details=dict(upstream_inference_cost=0.002))), 0.002)
+        self.assertEqual(savings.cost_of(dict(cost=0.0001, is_byok=True, cost_details=dict(upstream_inference_cost=0.002))), 0.0021)
+        self.assertEqual(savings.cost_of(dict(cost=0.0001, is_byok=True, cost_details=dict(upstream_inference_cost=None))), 0.0001)
+        self.assertEqual(savings.cost_of(dict(cost=0)), 0)
+        for usage in (None, {}, dict(prompt_tokens=3), dict(cost="0.1"), dict(cost=True), dict(cost=-1), dict(cost=float("nan"))):
+            self.assertIsNone(savings.cost_of(usage))
+
+
 class OldLog(unittest.TestCase):
     """A calls.db of promptjit before the token columns."""
 
@@ -51,6 +63,28 @@ class OldLog(unittest.TestCase):
 
             store = Store(state)  # opens again without counting again
             self.assertEqual(store.totals("g")["big_in"], 115)
+            store.close()
+
+    def test_a_log_with_tokens_but_no_cost_gets_the_column(self):
+        with tempfile.TemporaryDirectory() as folder:
+            state = os.path.join(folder, "state")
+            os.mkdir(state)
+            db = sqlite3.connect(os.path.join(state, "calls.db"))
+            db.executescript(OLD)
+            for table, columns in (("calls", ("prompt_tokens INTEGER", "completion_tokens INTEGER", "guessed INTEGER", "local_seconds REAL")),
+                                   ("checks", ("prompt_tokens INTEGER", "completion_tokens INTEGER", "guessed INTEGER"))):
+                for column in columns:
+                    db.execute(f"ALTER TABLE {table} ADD COLUMN {column}")
+            db.execute("INSERT INTO calls (id, grp, served, status, request, answer, prompt_tokens) VALUES (1, 'g', 'big', 200, ?, 'a', 9)",
+                       (request("abcd"),))
+            db.execute("INSERT INTO calls (id, grp, served, status, request, answer) VALUES (2, 'g', 'big', 200, ?, 'a')", (request("abcd"),))
+            db.commit()
+            db.close()
+            store = Store(state)
+            rows = store.db.execute("SELECT prompt_tokens, guessed, cost FROM calls ORDER BY id").fetchall()
+            self.assertEqual(rows, [(9, None, None), (None, None, None)])  # nothing is counted again
+            store.check(1, "a", "a", 0.1, 0, (3, 1, 0), 0.5)
+            self.assertEqual(store.db.execute("SELECT cost FROM checks").fetchall(), [(0.5,)])
             store.close()
 
 
