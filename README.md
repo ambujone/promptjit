@@ -333,6 +333,70 @@ A log of an older promptjit has no token counts. They are counted from the text 
 
 The replay of the recorded test shows no savings. The test has no prices and no token counts. Most of its calls were there to collect training data.
 
+## What promptjit keeps
+
+promptjit keeps the calls of each group in `~/.promptjit/calls.db` to train the small model and to show the numbers. Only your user can read the file. Your API key is never written there.
+
+**Redaction.** Before a call is written promptjit replaces these with placeholders such as `[EMAIL_1]`. This is on by default.
+
+| found | not found |
+|---|---|
+| email addresses | addresses with letters such as ä in the domain |
+| phone numbers: 9 to 15 digits in one piece or split by spaces, hyphens or brackets | shorter numbers and numbers split by dots or slashes |
+| card numbers of 13 to 19 digits with a right check digit in the groups that cards use | card numbers with a typing error or in other groups |
+| IBANs in capitals with a right check number | IBANs in small letters |
+
+It looks for patterns and does not understand the text. Names, street addresses, birth dates and passwords stay unless you add a pattern for them. It can miss a value that is written in an unusual way. Other long numbers such as an order number of 10 digits are taken for phone numbers and replaced too.
+
+**The big model still gets the original text.** Redaction is only for what promptjit keeps and for the small model.
+
+The small model learns from the redacted calls. It also gets each new call redacted. So it sees the same kind of text that it learned from. When its answer holds a placeholder promptjit puts back the value from that call before your app gets it.
+
+You can add your own patterns. Write a name in capitals and a regular expression on each line of a file:
+
+```
+# our customer numbers
+ACCOUNT ACC-\d{9}
+```
+
+```
+"redact": {"patterns": "redact.txt"}
+```
+
+`"redact": false` turns redaction off for new calls. `"built_in": false` next to `patterns` uses only your own patterns. `match` is looked for in the redacted system prompt.
+
+An answer in JSON that holds such a long number without quotes is no longer JSON after the redaction. A check for JSON then leaves it out of the training. If your answers are like that use only your own patterns.
+
+Your own Python check sees the original text when your app calls and the redacted text when promptjit prepares a training. Calls that an older promptjit logged are not redacted. Remove them with `delete`.
+
+**Private calls.** A call with the header `X-Promptjit-Private: 1` goes to the big model and promptjit keeps no text of it. The same holds for every call of a group with `"private": true`. They are never trained on. They count toward `spend_per_day` until promptjit restarts. `/status` shows their number since the start as `private_calls`. Calls that were logged before you made a group private stay until you delete them. `import` leaves out the calls of private groups. The header is not passed on to the big model.
+
+**Old calls.** With `--keep-days 30` the text of calls older than 30 days is removed at the start and then once a day. Their counts, tokens, costs and team names stay. So the savings do not change. `"keep_days": 30` in the config does the same.
+
+```
+python3 -m promptjit my-config.json --keep-days 30
+```
+
+**Delete.** Stop promptjit first.
+
+```
+python3 -m promptjit my-config.json delete --before 2026-12-01       # the text of the calls before that day
+python3 -m promptjit my-config.json delete --group "bank messages"   # all of one group and the models trained for it
+python3 -m promptjit my-config.json delete --all                     # all calls, groups and trained models
+```
+
+`--group` and `--before` together remove the text of one group's calls before that day. A group is named as in the config or by its id from `/status`. Calls of today that you delete with `--group` or `--all` no longer count toward `spend_per_day`.
+
+promptjit overwrites the removed text in the file. It empties the SQLite journal too. If another program reads the file at that time the journal can keep the text and promptjit says so. promptjit cannot remove copies in backups or disk snapshots.
+
+These stay after `--before` or `--keep-days`:
+
+- A short hash of the words of each message. It lets promptjit count near copies once. It could confirm a guess of what a short message said.
+- The system prompt of each group after redaction.
+- The models that promptjit trained. A model keeps what it learned from calls that were removed later. `delete --group` and `delete --all` remove the models too.
+
+During a training the calls that it uses are in `~/.promptjit/training`. promptjit removes that folder when the training ends.
+
 ## Status
 
 The dashboard is at http://127.0.0.1:8400. `GET /status` returns the same state as JSON. Read it as often as you like. `GET /history` adds the points of the charts.
@@ -341,6 +405,7 @@ The dashboard is at http://127.0.0.1:8400. `GET /status` returns the same state 
 |---|---|
 | `time`, `hot_after` | the time now and the calls that make a group hot |
 | `ungrouped_calls` | calls since the start that have no fixed prompt or need tools, images or several answers. They always go to the big model |
+| `private_calls` | calls since the start that were private. They always go to the big model and nothing else of them is kept |
 | `local_servers` | for each model folder: `running` and the `last_line` that frugl printed |
 | `groups` | one entry for each prompt, the busiest at the top |
 | `savings` | the estimate for all groups together, with the `price` and `local_cost_per_hour` from the config. See below |
@@ -453,7 +518,7 @@ The alarm levels were picked on these same messages with another model. Expect o
 - Each trained group runs its own `frugl serve`. Many groups need much memory.
 - If nearly all messages repeat those from the training the shadow phase takes long or does not end, because it waits for new ones.
 - When the right answers change promptjit still trains on the old ones too. Only an identical call gets its latest answer.
-- The log in `~/.promptjit/calls.db` holds your prompts and answers. Only your user can read the file. Your API key is never written there and never sent to the small model.
+- The log in `~/.promptjit/calls.db` holds your prompts and answers after redaction. See [What promptjit keeps](#what-promptjit-keeps). Your API key is never sent to the small model.
 - Without team keys promptjit has no password. Every program on your computer can use it. See [Share it with a team](#share-it-with-a-team).
 - A new key file takes effect at the next start.
 
