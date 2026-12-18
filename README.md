@@ -497,6 +497,10 @@ The replay on the dashboard comes from [Banking77](https://github.com/PolyAI-LDN
 
 The older recorded results come from [Banking77](https://github.com/PolyAI-LDN/task-specific-datasets) (CC BY 4.0), the Qwen3-30B answers published by [Mikan](https://huggingface.co/datasets/mikan-research/banking77-distill) (CC BY 4.0) and [CLINC150](https://github.com/clinc/oos-eval) (CC BY 3.0). The messages are left out and 120 were translated to Spanish.
 
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to run the tests and what a pull request needs. Questions go in [Discussions](https://github.com/ambujone/promptjit/discussions). Report security problems as [SECURITY.md](SECURITY.md) says.
+
 ## License
 
 MIT or Apache-2.0, at your option. The same as frugl.
