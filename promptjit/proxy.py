@@ -71,7 +71,8 @@ class Settings:
 class Entry:
     """One prompt group: the engine's state, the shapes of the big model's answers, its training and the user's settings."""
 
-    def __init__(self, settings, fixed, hot_after, new_local, state=None, answered=()):
+    def __init__(self, settings, fixed, hot_after, new_local, state=None, answered=(), costs=None):
+        """costs: the totals of the group's logged calls, as savings.EMPTY."""
         self.settings, self.fixed = settings, fixed
         self.group = Group.load(state["group"]) if state else Group(settings.limit, hot_after)
         self.shapes = state["shapes"] if state else []
@@ -89,13 +90,26 @@ class Entry:
         if self.group.model != settings.model_id(self.local):
             self.group.new_model(settings.model_id(self.local))
         self.marked = self.group.mark()
+        self.costs = dict(costs or savings.EMPTY)
+        self.train_seconds = (state or {}).get("train_seconds", 0.0)  # all trainings together
+        self.since = (state or {}).get("since")  # the call number and the costs at the last change of phase
+        self.mark_phase()
+
+    def mark_phase(self):
+        """Notes the costs at a change of phase, so that the cost now counts the calls after it."""
+        if (self.since or {}).get("epoch") != self.group.epoch:
+            self.since = dict(epoch=self.group.epoch, call=self.group.calls, costs=dict(self.costs))
+
+    def savings(self, price, hourly):
+        return savings.estimate(self.costs, self.group.calls, (self.since["call"], self.since["costs"]), self.group.phase,
+                                self.train_seconds, price, hourly)
 
     def state(self):
         for move in self.group.moves:
             if len(move) == 3:  # the engine has no clock
                 move.append(time.time())
         return dict(fixed=self.fixed, shapes=self.shapes, group=vars(self.group), trained=self.trained, training=self.training,
-                    before_wait=self.before_wait)
+                    before_wait=self.before_wait, train_seconds=self.train_seconds, since=self.since)
 
     def train_at(self, after, again_after):
         """How many separate messages start the next training by themselves, or None if only the user can."""
@@ -127,7 +141,7 @@ class Proxy:
         self.entries = {}
         for name, state in store.groups().items():
             answered = {key for key, _, _ in store.answers(name)} if trainer else ()
-            self.entries[name] = Entry(self._settings(state["fixed"]), state["fixed"], hot_after, self._local, state, answered)
+            self.entries[name] = Entry(self._settings(state["fixed"]), state["fixed"], hot_after, self._local, state, answered, store.totals(name))
             store.save(name, self.entries[name].state())
         for s in settings:
             if s.model and self._unused(s):
@@ -144,6 +158,7 @@ class Proxy:
         return self.locals[folder]
 
     def _save(self, name, entry):
+        entry.mark_phase()
         if entry.group.mark() != entry.marked:
             entry.marked = entry.group.mark()
             self.store.point(name, entry.group.point())
@@ -202,6 +217,8 @@ class Proxy:
                         tokens = savings.tokens(usage, request["messages"], small)
                         call = self.store.call(name, key, "local", local.model, 200, body.decode("utf-8", "replace"), small,
                                                tokens=tokens, local_seconds=seconds)
+                        entry.costs["local_calls"] += 1
+                    entry.costs["local_seconds"] += seconds
                     self._save(name, entry)
                 if where == "check":
                     _run(self.checks, self._check, name, entry, epoch, key, call, request, headers, small, doubt)
@@ -216,6 +233,7 @@ class Proxy:
         tokens = savings.tokens(usage, request["messages"], answer) if status == 200 else (None, None, None)
         with self.lock:
             call = self.store.call(name, key, "big", model, status, body.decode("utf-8", "replace"), answer, note, tokens, seconds)
+            savings.add(entry.costs, "big", tokens)
             if answer is not None:
                 if shape(answer) not in entry.shapes and len(entry.shapes) < MAX_SHAPES:
                     entry.shapes.append(shape(answer))
@@ -246,6 +264,7 @@ class Proxy:
             entry.group.shadow(epoch, key, doubt, wrong)
             self.store.check(call, small, answer, doubt, wrong)
             self.store.spent(call, seconds)
+            entry.costs["local_seconds"] += seconds
             self._save(name, entry)
 
     def _check(self, name, entry, epoch, key, call, request, headers, small, doubt):
@@ -256,7 +275,9 @@ class Proxy:
                 entry.group.check_failed(epoch)
             else:
                 entry.group.check(epoch, key, wrong)
-                self.store.check(call, small, answer, doubt, wrong, savings.tokens(usage, request["messages"], answer))
+                tokens = savings.tokens(usage, request["messages"], answer)
+                self.store.check(call, small, answer, doubt, wrong, tokens)
+                savings.add(entry.costs, "check", tokens)
                 self._answered(name, entry, key)
             self._save(name, entry)
 
@@ -297,6 +318,7 @@ class Proxy:
             with self.lock:
                 entry.training.update(now)
                 self._save(name, entry)
+        started = time.monotonic()
         try:
             report(**self._compile(name, entry, report), ended=time.time())
         except TrainError as e:
@@ -304,6 +326,10 @@ class Proxy:
         except Exception as e:
             report(state="failed", error=f"{type(e).__name__}: {e}", ended=time.time())
             raise
+        finally:
+            with self.lock:
+                entry.train_seconds += time.monotonic() - started
+                self._save(name, entry)
 
     def _compile(self, name, entry, report):
         """Trains a new model, tries it on the held-out calls and swaps it in. Returns how it ended."""
@@ -376,10 +402,12 @@ class Proxy:
                     wrong_means=entry.settings.guard.wrong_means,
                     model=local and local.model,
                     training=training,
-                    moves=[dict(call=c, phase=p, reason=r, time=t) for c, p, r, t in entry.state()["group"]["moves"]]))
+                    moves=[dict(call=c, phase=p, reason=r, time=t) for c, p, r, t in entry.state()["group"]["moves"]],
+                    savings=entry.savings(self.price, self.hourly)))
             groups.sort(key=lambda g: -g["calls"])
             servers = {l.model: dict(running=l.port is not None, last_line=l.last_line) for l in self.locals.values()}
-            return dict(time=time.time(), hot_after=self.hot_after, ungrouped_calls=self.ungrouped, local_servers=servers, groups=groups)
+            return dict(time=time.time(), hot_after=self.hot_after, ungrouped_calls=self.ungrouped, local_servers=servers, groups=groups,
+                        savings=savings.total([g["savings"] for g in groups], self.price, self.hourly))
 
 
     def history(self):

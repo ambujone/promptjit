@@ -267,7 +267,7 @@ class Compiling(ProxyTest):
         status = self.status()
         group = status["groups"][0]
         self.assertEqual(set(group), {"id", "name", "phase", "limit", "calls", "local", "big", "unsure_share", "checked_error", "takeover_proof",
-                                      "shadow_progress", "wrong_means", "model", "training", "moves"})
+                                      "shadow_progress", "wrong_means", "model", "training", "moves", "savings"})
         self.assertIsNone(group["training"])
         self.assertEqual((group["name"], group["phase"], group["limit"]), ("sorting", "live", 0.05))
         self.assertEqual((group["local"], group["big"]), (1, group["calls"] - 1))
@@ -376,6 +376,28 @@ class Tokens(ProxyTest):
         checks = db.execute("SELECT DISTINCT checks.prompt_tokens, checks.completion_tokens, checks.guessed FROM checks "
                             "JOIN calls ON calls.id = checks.call WHERE served = 'local'").fetchall()
         self.assertEqual(checks, [(7, 1, 0)])
+
+    def test_the_savings_count_the_same_after_a_restart(self):
+        big = dict(base_url=f"http://127.0.0.1:{self.big.server_port}/inference/v1", model="auto", key_env="BIG_KEY", timeout=1)
+        self.start(big_model=dict(big, price=dict(input=1, output=1)), local_cost_per_hour=3.6)
+        self.assertEqual(self.status()["savings"]["says"], "Nothing saved yet. The big model answers all calls.")
+        self.take_over()
+        for i in range(3000, 3300):
+            self.answer(self.word(i))
+        self.wait(lambda: self.group()["checked_error"]["calls"] > 0)
+        found = self.group()["savings"]
+        money = found["money"]
+        self.assertEqual((found["moved"], money["now_since"]), (self.group()["local"], self.group()["moves"][-1]["call"]))
+        self.assertAlmostEqual(money["per_1000_before"], 1000 * 8 / 1e6)  # every big call has 7 + 1 tokens
+        self.assertAlmostEqual(money["avoided"], found["moved"] * 8 / 1e6)
+        self.assertAlmostEqual(money["checks"], self.group()["checked_error"]["calls"] * 8 / 1e6)
+        self.assertGreater(money["machine"], 0)  # a second costs $0.001 here
+        self.assertLess(money["per_1000_now"], money["per_1000_before"])
+        self.assertEqual(self.status()["savings"]["moved"], found["moved"])
+        self.stop()
+        self.start(big_model=dict(big, price=dict(input=1, output=1)), local_cost_per_hour=3.6)
+        after = self.group()["savings"]
+        self.assertEqual({k: round(v, 9) for k, v in after["money"].items()}, {k: round(v, 9) for k, v in money.items()})
 
 
 class Training(ProxyTest):
