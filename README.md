@@ -116,6 +116,8 @@ Any API in OpenAI's chat format can be the big model, in the cloud or on your ow
 | `model` | the model for calls that name none |
 | `key_env` | the environment variable with your key. With null the key that your app sends is passed on |
 
+Add the price of your big model to see what promptjit saves. See [What it saves](#what-it-saves).
+
 Check the terms of your big model before you train on its answers. Some do not allow it.
 
 On Linux set `"frugl_args": ["--backend", "cuda", "--context", "1024"]` and add `"args": ["--backend", "cuda"]` to `train`.
@@ -176,6 +178,32 @@ A model that was moved back or refused does not try again. With a `train` part p
 
 The limit holds on average over checked calls and not for each answer.
 
+## What it saves
+
+Set the price of your big model and the dashboard shows an estimate of the money that promptjit saves. Without a price it shows the calls and tokens only. There are no default prices.
+
+```
+"big_model": {"base_url": "...", "model": "...", "key_env": "...", "price": {"input": 2.5, "output": 10}},
+"local_cost_per_hour": 0.4
+```
+
+`price` is in dollars for one million tokens. If your provider gives a discount for cached prompts enter the average price that you pay. One price applies to all calls. `local_cost_per_hour` is what an hour of the small model costs you, such as the rent of a GPU or the power of your computer. Without it your machine counts as free and the dashboard says so.
+
+This is how it counts:
+
+- promptjit logs the tokens of every call from the model's `usage`. A stream has them only when your app asks for them with `stream_options`. Else they are counted from the text at about four characters for each token and marked as guessed.
+- A local answer saves what an average call of the same prompt cost at the big model.
+- The checks of local answers go to the big model. They count as spending and not as savings.
+- Your machine costs its price for each hour that the small model answered calls, answered next to the big model in the trial or trained. Hours without calls are not counted. If you rent a GPU for promptjit alone you pay for those hours too.
+- The cost of 1,000 calls now counts the calls since the last change of phase, after 100 of them. A training is paid once and is left out of it.
+- The pay back is the number of calls at the current rate until the savings cover all costs so far.
+
+If it saves nothing or loses money the dashboard says so. Every number is an estimate.
+
+A log of an older promptjit has no token counts. They are counted from the text once when this version opens it. The time of the small model for those calls is not known and counts as zero.
+
+The replay of the recorded test shows no savings. The test has no prices and no token counts. Most of its calls were there to collect training data.
+
 ## Status
 
 The dashboard is at http://127.0.0.1:8400. `GET /status` returns the same state as JSON. Read it as often as you like. `GET /history` adds the points of the charts.
@@ -186,6 +214,7 @@ The dashboard is at http://127.0.0.1:8400. `GET /status` returns the same state 
 | `ungrouped_calls` | calls since the start that have no fixed prompt or need tools, images or several answers. They always go to the big model |
 | `local_servers` | for each model folder: `running` and the `last_line` that frugl printed |
 | `groups` | one entry for each prompt, the busiest at the top |
+| `savings` | the estimate for all groups together, with the `price` and `local_cost_per_hour` from the config. See below |
 
 Each group has:
 
@@ -202,6 +231,7 @@ Each group has:
 | `wrong_means` | what counts as wrong for this group |
 | `training` | null without a `train` part. Else see the table below |
 | `moves` | each change of phase with `time`, `call` number, `phase` and `reason` |
+| `savings` | the estimate for this group. See below |
 
 `training` has these fields. Those that do not apply yet are null:
 
@@ -217,6 +247,29 @@ Each group has:
 | `error` | why it failed |
 
 `POST /train` with `{"group": "name or id"}` does the same as the command.
+
+`savings` has these fields. Each one is an estimate:
+
+| field | meaning |
+|---|---|
+| `calls`, `moved` | all calls and those that the small model answered |
+| `big_tokens` | the big model's `calls` with their `input` and `output` tokens, checks included. Those of `guessed` calls were counted from the text. Not in the total |
+| `local_hours`, `training_hours` | the hours that the small model answered calls and trained |
+| `money` | null without a price. Else the fields below, in dollars |
+| `says` | the result in one sentence |
+
+| `money` field | meaning |
+|---|---|
+| `big` | paid to the big model for its answers |
+| `checks` | paid to the big model for checks of local answers |
+| `avoided` | what the local answers would have cost at the big model |
+| `machine` | the cost of your machine for answers and training |
+| `saved` | `avoided` minus `checks` and `machine`. Below 0 it lost money |
+| `per_1000_before` | the cost of 1,000 calls with the big model alone |
+| `per_1000_now` | the cost of 1,000 calls since call `now_since`, the last change of phase. Null before 100 of them |
+| `calls_to_pay_back` | the calls at the current rate until `saved` reaches 0. It is 0 when it has and null when the current rate saves nothing |
+
+The total has the first five fields of `money` only. The cost of 1,000 calls and the pay back belong to each group alone.
 
 `rate` is the larger one of two: wrong calls out of all and wrong messages out of the separate ones. In the live phase the bound starts high because few answers are checked yet.
 
