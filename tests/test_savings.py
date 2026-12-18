@@ -4,6 +4,7 @@ import sqlite3
 import tempfile
 import unittest
 
+from promptjit import savings
 from promptjit.store import Store
 
 OLD = """
@@ -51,6 +52,86 @@ class OldLog(unittest.TestCase):
             store = Store(state)  # opens again without counting again
             self.assertEqual(store.totals("g")["big_in"], 115)
             store.close()
+
+
+
+PRICE = dict(input=2.0, output=10.0)  # dollars for one million tokens, made up for the tests
+
+
+def costs(**more):
+    return dict(savings.EMPTY, **more)
+
+
+class Estimate(unittest.TestCase):
+    # 1,000 answers of the big model with 500 tokens in and 10 out: $0.0011 each
+    BIG = dict(big_calls=1000, big_in=500_000, big_out=10_000)
+
+    def test_without_a_price_it_says_what_to_set(self):
+        found = savings.estimate(costs(**self.BIG, local_calls=300), 1300, (0, costs()), "live", 0, None, None)
+        self.assertIsNone(found["money"])
+        self.assertEqual((found["moved"], found["big_tokens"]["input"]), (300, 500_000))
+        self.assertIn("Set the price of your big model", found["says"])
+
+    def test_nothing_moved_and_no_cost(self):
+        found = savings.estimate(costs(**self.BIG), 1000, (0, costs()), "waiting", 0, PRICE, 0)
+        self.assertEqual(found["money"]["saved"], 0)
+        self.assertEqual(found["says"], "Nothing saved yet. The big model answers all calls.")
+
+    def test_a_trial_and_a_training_that_moved_nothing_are_a_loss(self):
+        found = savings.estimate(costs(**self.BIG, local_seconds=1800), 1000, (0, costs()), "shadow", 1800, PRICE, 2.0)
+        self.assertAlmostEqual(found["money"]["saved"], -2.0)
+        self.assertEqual(found["says"], "Nothing saved yet. Trials and training cost about $2.00 so far.")
+
+    def test_it_saves(self):
+        # Then 1,000 live calls: 800 local, 80 of them checked, 200 to the big model, 0.1 hours of the machine at $1
+        since = (1000, costs(**self.BIG))
+        now = costs(big_calls=1200, big_in=600_000, big_out=12_000, check_calls=80, check_in=40_000, check_out=800,
+                    local_calls=800, local_seconds=360)
+        found = savings.estimate(now, 2000, since, "live", 0, PRICE, 1.0)
+        money = found["money"]
+        self.assertAlmostEqual(money["per_1000_before"], 1.1)
+        self.assertAlmostEqual(money["avoided"], 0.88)
+        self.assertAlmostEqual(money["checks"], 0.088)
+        self.assertAlmostEqual(money["machine"], 0.1)
+        self.assertAlmostEqual(money["saved"], 0.692)
+        self.assertAlmostEqual(money["per_1000_now"], 0.22 + 0.088 + 0.1)
+        self.assertEqual((money["calls_to_pay_back"], money["now_since"]), (0, 1000))
+        self.assertEqual(found["says"], "It saved about $0.69 so far.")
+
+    def test_it_loses_money_and_says_so(self):
+        # The same calls with a machine that costs $20 an hour
+        since = (1000, costs(**self.BIG))
+        now = costs(big_calls=1200, big_in=600_000, big_out=12_000, check_calls=80, check_in=40_000, check_out=800,
+                    local_calls=800, local_seconds=360)
+        found = savings.estimate(now, 2000, since, "live", 600, PRICE, 20.0)
+        self.assertAlmostEqual(found["money"]["saved"], 0.88 - 0.088 - (360 + 600) / 3600 * 20)
+        self.assertGreater(found["money"]["per_1000_now"], found["money"]["per_1000_before"])
+        self.assertIsNone(found["money"]["calls_to_pay_back"])
+        self.assertEqual(found["says"], "It cost about $4.54 more than it saved so far. It loses money now: the checks and your machine "
+                                        "cost more than the big model calls that it replaces.")
+
+    def test_a_training_pays_back_at_the_current_rate(self):
+        since = (1000, costs(**self.BIG))
+        now = costs(big_calls=1200, big_in=600_000, big_out=12_000, check_calls=80, check_in=40_000, check_out=800, local_calls=800)
+        found = savings.estimate(now, 2000, since, "live", 3600, PRICE, 1.0)  # an hour of training
+        money = found["money"]
+        rate = (money["per_1000_before"] - money["per_1000_now"]) / 1000
+        self.assertAlmostEqual(money["saved"], 0.792 - 1.0)
+        self.assertEqual(money["calls_to_pay_back"], -(-0.208 // rate))
+        self.assertIn(f"pays back after about {money['calls_to_pay_back']:,} more calls", found["says"])
+
+    def test_the_cost_now_waits_for_enough_calls(self):
+        found = savings.estimate(costs(**self.BIG, local_calls=5), 1050, (1000, costs(**self.BIG)), "live", 0, PRICE, None)
+        self.assertIsNone(found["money"]["per_1000_now"])
+        self.assertTrue(found["says"].endswith("Your machine counts as free. Set local_cost_per_hour to count it."))
+
+    def test_the_total_adds_the_groups(self):
+        a = savings.estimate(costs(**self.BIG, local_calls=100), 1100, (0, costs()), "live", 0, PRICE, 1.0)
+        b = savings.estimate(costs(**self.BIG, local_seconds=3600), 1000, (0, costs()), "shadow", 0, PRICE, 1.0)
+        found = savings.total([a, b], PRICE, 1.0)
+        self.assertEqual((found["calls"], found["moved"]), (2100, 100))
+        self.assertAlmostEqual(found["money"]["saved"], 0.11 - 1.0)
+        self.assertEqual(found["says"], "It cost about $0.89 more than it saved so far.")
 
 
 if __name__ == "__main__":
