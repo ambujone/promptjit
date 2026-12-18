@@ -2,6 +2,7 @@
 import json
 import os
 import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -105,6 +106,13 @@ class Shared(ProxyTest):
     def chat_body(self, text="hello there", system="Sort the message."):
         return json.dumps(dict(model="auto", messages=[dict(role="system", content=system), dict(role="user", content=text)]))
 
+    def team_of_calls(self):
+        db = sqlite3.connect(os.path.join(self.folder.name, "state", "calls.db"))
+        try:
+            return db.execute("SELECT served, team FROM calls ORDER BY id").fetchall()
+        finally:
+            db.close()
+
     def test_the_page_needs_no_key_and_holds_no_data(self):
         self.start()
         status, headers, page = self.http("GET", "/")
@@ -131,6 +139,8 @@ class Shared(ProxyTest):
         self.assertEqual([headers["Authorization"] for _, headers, _ in self.big.seen], [f"Bearer {KEY}"])
         self.key = SUPPORT
         self.assertEqual(self.http("POST", "/v1/chat/completions", self.chat_body("again"))[0], 200)
+        self.stop()
+        self.assertEqual(self.team_of_calls(), [("big", "search"), ("big", "support")])
 
     def test_other_calls_to_the_big_model_need_a_key(self):
         status, reply = self.needs_key("GET", "/v1/models")

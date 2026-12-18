@@ -190,8 +190,8 @@ class Proxy:
         with self.lock:
             self.store.close()
 
-    def chat(self, body, headers, app):
-        """Answers one chat call. `app` has answer() and forward()."""
+    def chat(self, body, headers, app, team=None):
+        """Answers one chat call. `app` has answer() and forward(). team: the team whose key the call carried."""
         try:
             request = json.loads(body)
         except ValueError:
@@ -230,7 +230,7 @@ class Proxy:
                     if where != "big":
                         tokens = savings.tokens(usage, request["messages"], small)
                         call = self.store.call(name, key, "local", local.model, 200, body.decode("utf-8", "replace"), small,
-                                               tokens=tokens, local_seconds=seconds)
+                                               tokens=tokens, local_seconds=seconds, team=team)
                         entry.costs["local_calls"] += 1
                     entry.costs["local_seconds"] += seconds
                     self._save(name, entry)
@@ -247,7 +247,7 @@ class Proxy:
         tokens = savings.tokens(usage, request["messages"], answer) if status == 200 else (None, None, None)
         cost = savings.cost_of(usage) if status == 200 else None
         with self.lock:
-            call = self.store.call(name, key, "big", model, status, body.decode("utf-8", "replace"), answer, note, tokens, seconds, cost)
+            call = self.store.call(name, key, "big", model, status, body.decode("utf-8", "replace"), answer, note, tokens, seconds, cost, team)
             savings.add(entry.costs, "big", tokens, cost)
             if answer is not None:
                 entry.add_shape(answer)
@@ -485,7 +485,7 @@ class Handler(BaseHTTPRequestHandler):
             elif (method, path) == ("GET", "/history"):
                 self.reply(200, self.proxy.history())
             elif (method, path) == ("POST", CHAT):
-                self.proxy.chat(body or b"", dict(self.headers), self)
+                self.proxy.chat(body or b"", dict(self.headers), self, team)
             elif (method, path) == ("POST", "/train"):
                 self.train(body)
             elif self.path.startswith("/v1/"):
