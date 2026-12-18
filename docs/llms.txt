@@ -1,0 +1,24 @@
+# promptjit
+
+> promptjit is an add-on for frugl. It sits between your app and a big AI and moves the work that repeats to a small AI that you own. You set how many mistakes are okay.
+
+In one test on messages from bank customers the tiny AI took 86% of the work from an AI 60 times its size. When something new came up it handed the work back. This is one test and other work will give other numbers.
+
+It learns from the big AI's answers and frugl trains a small model on them. The small model answers new messages next to the big one until a test shows that its error is under your limit. Calls that it is not sure about go to the big model and some of its other answers are checked. If too many are unsure or wrong all calls go back.
+
+It needs Python 3.9 or newer and frugl. Training needs a Mac with Apple silicon or Linux with an NVIDIA GPU. OpenRouter can be the big model. It can read logs from OpenAI and LiteLLM to show which prompts repeat. MIT or Apache-2.0.
+
+## Docs
+
+- [promptjit on GitHub](https://github.com/ambujone/promptjit): the README has the setup, the rules, all results and the limits
+- [Result of a real run](https://github.com/ambujone/promptjit#result-of-a-real-run): one run on bank messages and what it does not show
+- [Use it with your app](https://github.com/ambujone/promptjit#use-it-with-your-app): install frugl, download the base model and set up the config
+
+## Demos
+
+- [Recorded test](https://ambujone.github.io/promptjit/): play the recorded run in your browser
+- [Dashboard](https://ambujone.github.io/promptjit/dashboard/): a replay of the same run on the dashboard that promptjit shows while it works
+
+## Optional
+
+- [frugl](https://ambujone.github.io/frugl/): the open-source language and compiler that trains and runs the small model
