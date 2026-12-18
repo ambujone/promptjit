@@ -169,6 +169,27 @@ Add the price of your big model to see what promptjit saves. See [What it saves]
 
 `model` is the id of a model on OpenRouter. OpenRouter puts the cost of each call in its reply. promptjit uses that cost for the savings and needs no `price`. With your own provider key (BYOK) OpenRouter's fee and the provider's cost are added. promptjit was not tried with a real OpenRouter key yet.
 
+### Use it with LiteLLM
+
+If your app calls a [LiteLLM](https://github.com/BerriAI/litellm) proxy you change only its `config.yaml`. Give the model a first route through promptjit and keep the direct one as the second:
+
+```yaml
+model_list:
+  - model_name: gpt-4o-mini
+    litellm_params:
+      model: openai/gpt-4o-mini
+      api_base: http://127.0.0.1:8400/v1
+      api_key: os.environ/OPENAI_API_KEY
+      order: 1
+  - model_name: gpt-4o-mini
+    litellm_params:
+      model: openai/gpt-4o-mini
+      api_key: os.environ/OPENAI_API_KEY
+      order: 2
+```
+
+In the promptjit config set `"key_env": null`. promptjit then passes on the key that LiteLLM sends. When promptjit is down LiteLLM sends the calls on the second route as before. [integrations/litellm](integrations/litellm) has the details and a callback that keeps LiteLLM's spend right.
+
 Check the terms of your big model before you train on its answers. Some do not allow it.
 
 On Linux set `"frugl_args": ["--backend", "cuda", "--context", "1024"]` and add `"args": ["--backend", "cuda"]` to `train`.
