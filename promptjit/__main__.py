@@ -8,7 +8,7 @@ import shutil
 import signal
 import sys
 
-from . import check
+from . import check, prompts
 from .access import Access, loopback, read_keys
 from .big import Big, read_key
 from .guard import Guard
@@ -22,7 +22,7 @@ from .train import AFTER, LATEST, Trainer
 KEYS = {"port", "state_dir", "big_model", "frugl", "frugl_args", "local_timeout", "hot_after", "limit", "groups", "train", "local_cost_per_hour",
         "team_keys", "calls_per_minute", "spend_per_day", "redact"}
 BIG_KEYS = {"base_url", "model", "key_env", "key_file", "timeout", "price"}
-GROUP_KEYS = {"name", "match", "model", "limit", "check", "small_system"}
+GROUP_KEYS = {"name", "match", "model", "limit", "check", "small_system", "private"}
 TRAIN_KEYS = {"base", "after", "again_after", "args"}
 
 
@@ -52,6 +52,13 @@ def price_of(big):
     if not isinstance(price, dict) or set(price) != {"input", "output"}:
         raise ValueError('big_model.price needs "input" and "output", the dollars for one million tokens')
     return {k: money(v, f"big_model.price.{k}") for k, v in price.items()}
+
+
+def private_of(group):
+    """True for a group whose calls are not logged."""
+    if type(group.get("private", False)) is not bool:
+        raise ValueError("private of a group must be true or false")
+    return group.get("private", False)
 
 
 def redactor_of(config, folder):
@@ -104,7 +111,7 @@ def build(config, folder):
         if model and not os.path.isdir(path(model)):
             raise ValueError(f"no model folder {path(model)}")
         settings.append(Settings(group.get("name"), group["match"], limit_of(group.get("limit", limit)), Guard(check),
-                                 model and os.path.realpath(path(model)), check, group.get("small_system")))
+                                 model and os.path.realpath(path(model)), check, group.get("small_system"), private_of(group)))
     train, trainer = config.get("train"), None
     if train is not None:
         known(train, TRAIN_KEYS, "train")
@@ -144,19 +151,22 @@ def import_logs(config, folder, paths):
     """Loads the answers in old logs into the call log, so that the first training can use them."""
     known(config, KEYS, "the config")
     groups = config.get("groups", [])
-    name_of = lambda fixed: next((g.get("name") for g in groups if g.get("match", "") in fixed), None)
-    broken, train, redactor = [], config.get("train"), redactor_of(config, folder)
+    group_of = lambda fixed: next((g for g in groups if g.get("match", "") in fixed), {})
+    broken, private, train, redactor = [], [0], config.get("train"), redactor_of(config, folder)
     try:
         store = Store(state_dir_of(config, folder))
     except ValueError as e:
         raise ValueError(f"{e}. Stop it first and then import") from None
     try:
-        added = check.load(store, redacted(read(paths, broken), redactor), config.get("big_model", {}).get("model"), name_of,
+        calls = kept(read(paths, broken), redactor, lambda fixed: private_of(group_of(fixed)), private)
+        added = check.load(store, calls, config.get("big_model", {}).get("model"), lambda fixed: group_of(fixed).get("name"),
                            (train or {}).get("after", AFTER))
     finally:
         store.close()
     for line in broken:
         print(f"could not read {line}")
+    if private[0]:
+        print(f"Left out {check.count(private[0], 'call')} of private groups.")
     if not added:
         return
     if train is None:
@@ -168,11 +178,16 @@ def import_logs(config, folder, paths):
     print("The small model still has to pass the trial on new calls before it answers any.")
 
 
-def redacted(calls, redactor):
-    """The calls with their requests and answers redacted, as the proxy keeps them."""
+def kept(calls, redactor, is_private, private):
+    """The calls redacted as the proxy keeps them. Those of private groups are left out and counted in private[0]."""
     for call in calls:
         hidden = redactor.start()
-        yield Call(hidden.request(call.request), hidden.text(call.answer), call.usage, call.cost)
+        request = hidden.request(call.request)
+        parts = prompts.split(request)
+        if parts and is_private(parts[0]):
+            private[0] += 1
+            continue
+        yield Call(request, hidden.text(call.answer), call.usage, call.cost)
 
 
 def check_logs(args):

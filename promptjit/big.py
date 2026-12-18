@@ -4,9 +4,10 @@ import json
 import os
 from urllib.parse import urlsplit
 
-# Headers that belong to one connection, or that promptjit sets itself.
+PRIVATE = "x-promptjit-private"  # a call with this header is not logged
+# Headers that belong to one connection, that promptjit sets itself or that are meant for promptjit.
 NOT_PASSED = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding",
-              "upgrade", "host", "content-length", "accept-encoding", "expect"}
+              "upgrade", "host", "content-length", "accept-encoding", "expect", PRIVATE}
 CUT = ("length", "content_filter")  # the ends of an answer that broke off
 
 
