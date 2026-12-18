@@ -23,7 +23,7 @@ from .store import Store
 from .train import AFTER, LATEST, Trainer
 
 KEYS = {"port", "state_dir", "big_model", "frugl", "frugl_args", "local_timeout", "hot_after", "limit", "groups", "train", "local_cost_per_hour",
-        "team_keys", "calls_per_minute", "spend_per_day", "redact", "keep_days"}
+        "team_keys", "calls_per_minute", "spend_per_day", "redact", "keep_days", "approve"}
 BIG_KEYS = {"base_url", "model", "key_env", "key_file", "timeout", "price"}
 GROUP_KEYS = {"name", "match", "model", "limit", "check", "small_system", "private"}
 TRAIN_KEYS = {"base", "after", "again_after", "args"}
@@ -83,6 +83,24 @@ def redactor_of(config, folder):
     return Redactor(patterns, bool(value.get("built_in", True)))
 
 
+def approve_of(config):
+    """True when a model that passed its trial waits for `approve`."""
+    mode = config.get("approve", "auto")
+    if mode not in ("auto", "manual"):
+        raise ValueError('approve must be "auto" or "manual"')
+    return mode == "manual"
+
+
+def policy(config, manual):
+    """The settings that decide which model serves and who may call, for the audit log. They hold no key."""
+    big = config.get("big_model", {})
+    return dict(approve="manual" if manual else "auto", limit=config.get("limit", 0.05), hot_after=config.get("hot_after", 50),
+                **{k: config.get(k) for k in ("team_keys", "calls_per_minute", "spend_per_day", "redact", "keep_days")},
+                big_model={k: big.get(k) for k in ("base_url", "model")},
+                groups=[{k: g.get(k) for k in sorted(GROUP_KEYS)} for g in config.get("groups", [])],
+                train={k: v for k, v in (config.get("train") or {}).items() if k != "args"} or None)
+
+
 def build(config, folder):
     """Returns the proxy with its local servers started. Paths in the config are relative to `folder`."""
     path = lambda p: os.path.join(folder, os.path.expanduser(p))
@@ -105,7 +123,7 @@ def build(config, folder):
         raise ValueError("spend_per_day needs big_model.price for the calls whose API reports no cost")
     redactor, keep_days = redactor_of(config, folder), config.get("keep_days")
     keep_days = keep_days if keep_days is None else days_of(keep_days)
-    state_dir, limit = state_dir_of(config, folder), limit_of(config.get("limit", 0.05))
+    state_dir, limit, manual = state_dir_of(config, folder), limit_of(config.get("limit", 0.05)), approve_of(config)
     frugl, settings = config.get("frugl", "frugl"), []
     if os.sep in frugl:
         frugl = path(frugl)
@@ -135,9 +153,11 @@ def build(config, folder):
     def new_local(folder):
         return Local(frugl, folder, config.get("frugl_args", metal), state_dir, config.get("local_timeout", 20), [key_env or ""])
     upstream = Big(big["base_url"], key, big.get("timeout", 120))
-    return Proxy(upstream, store, settings, Settings(None, "", limit, Guard(), None, None), new_local, config.get("hot_after", 50),
-                 big["model"], trainer, (train.get("after", AFTER), train.get("again_after", 500)) if train else None, price=price, hourly=hourly,
-                 spend_per_day=spend, redactor=redactor, keep_days=keep_days)
+    proxy = Proxy(upstream, store, settings, Settings(None, "", limit, Guard(), None, None), new_local, config.get("hot_after", 50),
+                  big["model"], trainer, (train.get("after", AFTER), train.get("again_after", 500)) if train else None, price=price, hourly=hourly,
+                  spend_per_day=spend, redactor=redactor, keep_days=keep_days, state_dir=state_dir, manual=manual)
+    proxy.note_settings(policy(config, manual))
+    return proxy
 
 
 def access_of(config, folder, host, no_auth):

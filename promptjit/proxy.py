@@ -16,8 +16,9 @@ from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
-from . import ops, prompts, savings
+from . import ops, prompts, savings, versions
 from .access import Access, Spend
+from .audit import Audit
 from .big import NOT_PASSED, PRIVATE, answer_of
 from .engine import Group
 from .guard import label, shape, unnumbered
@@ -103,6 +104,9 @@ class Entry:
         self.marked = self.group.mark()
         self.costs = dict(costs or savings.EMPTY)
         self.train_seconds = (state or {}).get("train_seconds", 0.0)  # all trainings together
+        self.versions = (state or {}).get("versions", [])  # see versions.py
+        self.held = (state or {}).get("held", False)  # moved back to the big model by hand, so the next model waits for approval
+        self.audited = (state or {}).get("audited", self.group.epoch)  # the epoch whose moves are in the audit log and the versions
         self.since = (state or {}).get("since")  # the call number and the costs at the last change of phase
         if self.since and set(self.since["costs"]) != set(savings.EMPTY):  # from an older promptjit, so the count starts again
             self.since = None
@@ -128,7 +132,15 @@ class Entry:
             if len(move) == 3:  # the engine has no clock
                 move.append(time.time())
         return dict(fixed=self.fixed, shapes=self.shapes, group=vars(self.group), trained=self.trained, training=self.training,
-                    before_wait=self.before_wait, train_seconds=self.train_seconds, since=self.since)
+                    before_wait=self.before_wait, train_seconds=self.train_seconds, since=self.since, versions=self.versions, held=self.held,
+                    audited=self.audited)
+
+    def current(self):
+        """The version of the model that may try or serve, or None. A model whose files are gone has none."""
+        try:
+            return versions.find(self.versions, self.local.version()) if self.local else None
+        except OSError:
+            return None
 
     def train_at(self, after, again_after):
         """How many separate messages start the next training by themselves, or None if only the user can."""
@@ -143,14 +155,19 @@ class Entry:
 
 class Proxy:
     def __init__(self, big, store, settings, default, new_local, hot_after=50, model=None, trainer=None, train_after=(2000, 500), seed=None,
-                 price=None, hourly=None, spend_per_day=None, redactor=None, keep_days=None):
+                 price=None, hourly=None, spend_per_day=None, redactor=None, keep_days=None, state_dir=None,
+                 manual=False):
         """settings: a list of Settings. default: the Settings of all other groups. new_local: folder -> Local.
 
         price: the big model's {"input", "output"} dollars for one million tokens, or None. hourly: the dollars that an hour of the small model costs, or None.
         spend_per_day: the most dollars for the big model in one day (UTC), or None. It needs the price.
         redactor: what it takes out of the text that it keeps. The built-in rules by default.
         keep_days: the text of older calls is removed at the start and once a day. None keeps it.
+        state_dir: the folder of the audit log and of the reports on models from the config. Without it neither is written.
+        manual: a model that passes its trial waits for approve() instead of serving.
         """
+        self.audit = Audit(os.path.join(state_dir, "audit.jsonl")) if state_dir else None
+        self.reports, self.manual = state_dir and os.path.join(state_dir, "reports"), manual
         self.big, self.store, self.settings, self.default = big, store, settings, default
         self.redactor = redactor or Redactor()
         self.price, self.hourly = price, hourly
@@ -170,7 +187,7 @@ class Proxy:
         found.update({name: (prompts.split(json.loads(request))[0], None) for name, request in store.imported_groups().items()})
         for name, (fixed, state) in found.items():
             answered = {key for key, _, _ in store.answers(name)} if trainer else ()
-            self.entries[name] = Entry(self._settings(fixed), fixed, hot_after, self._local, state, answered, store.totals(name))
+            self.entries[name] = self._entry(name, fixed, state, answered, store.totals(name))
         for entry in self.entries.values():  # an older promptjit kept the keys and labels as they were
             entry.shapes = list(dict.fromkeys(unnumbered(self.redactor.start().text(s)) for s in entry.shapes))
             labels, entry.group.answers = entry.group.answers, {}
@@ -203,6 +220,41 @@ class Proxy:
     def _settings(self, fixed):
         return next((s for s in self.settings if s.match in fixed), self.default)
 
+    def _entry(self, name, fixed, state=None, answered=(), costs=None):
+        """A group as it was saved, or a new one. Its model gets a version if it has none."""
+        entry = Entry(self._settings(fixed), fixed, self.hot_after, self._local, state, answered, costs)
+        entry.group.approval = self.manual or entry.held
+        if entry.local and not entry.current():
+            number, source = versions.next_number(entry.versions), "trained" if entry.trained else "config"
+            report = os.path.join(entry.local.model, "report") if entry.trained else self.reports and os.path.join(self.reports, f"{name}-v{number}")
+            version = versions.add(entry.versions, number, entry.local.model, entry.local.version(), source, report)
+            if entry.group.phase in ("pending", "live"):  # from a promptjit that kept no versions
+                versions.moved(version, entry.group.phase, "shadow", "it served before promptjit kept versions", entry.group, time.time())
+            self._write(name, entry, version)
+        for version in entry.versions:  # the files in the folder changed while promptjit was stopped
+            if version["status"] == "serving" and version is not entry.current():
+                versions.stop(version, "replaced", "another model took its place", entry.group, time.time())
+                self._write(name, entry, version)
+        if entry.group.epoch != entry.audited:
+            self._moved(name, entry, {})
+        return entry
+
+    def _write(self, name, entry, version):
+        versions.write(version, name, entry.settings.name or entry.fixed[:80])
+
+    def _audit(self, event, **fields):
+        if self.audit:
+            self.audit.write(event, **fields)
+
+    def note_settings(self, settings):
+        """Writes the settings to the audit log when they differ from the last ones there."""
+        if self.audit is None:
+            return
+        last = self.audit.last_settings()
+        if settings != last:
+            changed = sorted(k for k in set(settings) | set(last or {}) if settings.get(k) != (last or {}).get(k))
+            self.audit.write("settings", changed=changed, settings=settings)
+
     def _local(self, folder):
         """The running server of a model folder."""
         if folder not in self.locals:
@@ -210,12 +262,40 @@ class Proxy:
             self.locals[folder].start()
         return self.locals[folder]
 
-    def _save(self, name, entry):
+    def _save(self, name, entry, **action):
+        """action: the event and who asked when a person changed the phase. Else a change of phase is an automatic switch."""
         entry.mark_phase()
+        if entry.group.epoch != entry.audited:
+            self._moved(name, entry, action)
         if entry.group.mark() != entry.marked:
             entry.marked = entry.group.mark()
             self.store.point(name, entry.group.point())
         self.store.save(name, entry.state())
+
+    def _moved(self, name, entry, action):
+        """Notes the group's new moves in the audit log and in the version of its model."""
+        moves, version, now = entry.group.moves, entry.current(), time.time()
+        first = len(moves) - (entry.group.epoch - entry.audited)
+        for i in range(first, len(moves)):
+            call, phase, reason = moves[i][:3]
+            before = moves[i - 1][1] if i else "cold"
+            self._audit(action.get("event", "switch"), group=name, version=version and version["version"], folder=version and version["folder"],
+                        before=before, phase=phase, reason=reason, call=call, **{k: v for k, v in action.items() if k != "event"})
+            entry.audited += 1  # after the line, so that a full disk delays a line and does not lose it
+            if version:
+                versions.moved(version, phase, before, reason, entry.group, now)
+        if version:
+            self._write(name, entry, version)
+
+    def _leave(self, name, entry, reason):
+        """The version that may try or serve now gives its place to another one."""
+        version = entry.current()
+        if version and version["status"] == "serving":
+            versions.stop(version, "replaced", reason, entry.group, time.time())
+        elif version and version["status"] in ("trial", "pending"):
+            version.update(status="replaced", reason=reason)
+        if version:
+            self._write(name, entry, version)
 
     def close(self):
         self.closing.set()
@@ -271,7 +351,7 @@ class Proxy:
         with self.lock:
             entry = self.entries.get(name)
             if entry is None:
-                entry = self.entries[name] = Entry(self._settings(fixed), fixed, self.hot_after, self._local)
+                entry = self.entries[name] = self._entry(name, fixed)
             # Over the day's spend only a small model that serves may answer
             refused = self._over() and entry.group.phase != "live"
             if not refused:
@@ -286,6 +366,7 @@ class Proxy:
             return (*self._ask_small(entry.settings, local, request, shapes, kept, hidden), time.monotonic() - started)
 
         small = note = seconds = None
+        where = "big"
         if phase == "live":
             try:
                 small, doubt, usage, seconds = ask_small()
@@ -303,11 +384,12 @@ class Proxy:
                     self._save(name, entry)
                 if where == "check":
                     _run(self.checks, self._check, name, entry, epoch, key, call, request, headers, small, doubt, hidden)
-                if where != "big":
-                    return app.answer(request, call, small, usage)
-                note = "unsure or failed the check"
-            except (LocalError, sqlite3.Error) as e:
-                note = hidden.text(str(e))
+                if where == "big":
+                    note = "unsure or failed the check"
+            except (LocalError, sqlite3.Error, OSError) as e:  # an OSError is a full disk
+                where, note = "big", hidden.text(str(e))
+        if where != "big":
+            return app.answer(request, call, small, usage)
 
         if self.over_spend():
             return app.over_spend()
@@ -442,7 +524,10 @@ class Proxy:
         rows = [(key, r, a) for key, r, a in rows if settings.guard.ok(r["messages"], a, shapes)]
         rows, held_out = split(rows)
         chats = [settings.small(r)["messages"] + [dict(role="assistant", content=a)] for _, r, a in rows]
-        folder = self.trainer.train(chats, re.sub(r"\W+", "-", settings.name or name), report)
+        with self.lock:
+            number = versions.next_number(entry.versions)
+        made = self.trainer.train(chats, re.sub(r"\W+", "-", settings.name or name) + f"-v{number}", report)
+        folder = made.pop("folder")
 
         report(state="testing", seconds_left=None)
         with self.lock:
@@ -452,15 +537,23 @@ class Proxy:
         except TrainError:
             self._drop_unused()
             raise
+        held_out = dict(calls=len(results), wrong=sum(w for _, _, w in results))
         with self.lock:
             good = entry.group.pick(results) is not None
+            made.update(held_out=held_out, imported=sum(key in imported for key, _, _ in rows))
+            version = versions.add(entry.versions, number, folder, local.version(), "trained", os.path.join(folder, "report"), training=made)
+            if not good:
+                version.update(status="refused", reason="refused: wrong too often on the held-out messages even when it is sure")
+            self._audit("trained", group=name, version=number, folder=folder, status=version["status"], data_sha256=made["data_sha256"],
+                        examples=made["examples"], held_out=held_out)
+            self._write(name, entry, version)
             if good:
+                self._leave(name, entry, f"version {number} is on trial")
                 entry.local, entry.trained = local, folder
                 # Old logs are never proof in the trial, even the messages that the training left out
                 entry.group.new_model(settings.model_id(local), results, {key for key, _, _ in rows} | imported)
         self._drop_unused()
-        return dict(state="swapped in" if good else "refused", messages=messages,
-                    held_out=dict(calls=len(results), wrong=sum(w for _, _, w in results)))
+        return dict(state="swapped in" if good else "refused", messages=messages, held_out=held_out)
 
     def _try(self, settings, local, request, shapes, answer):
         """(doubt, wrong) of the new model on one held-out call. The server may need time to start or fail once."""
@@ -503,6 +596,7 @@ class Proxy:
                     id=name, name=entry.settings.name or entry.fixed[:80], **entry.group.report(),
                     wrong_means=entry.settings.guard.wrong_means,
                     model=local and local.model,
+                    version=(entry.current() or {}).get("version"),
                     training=training,
                     moves=[dict(call=c, phase=p, reason=r, time=t) for c, p, r, t in entry.state()["group"]["moves"]],
                     savings=entry.savings(self.price, self.hourly)))

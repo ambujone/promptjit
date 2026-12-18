@@ -1,0 +1,113 @@
+"""The versions of the small model of one group, and a report on each one as JSON and as a short model card.
+
+A version is plain data, so the group's state can hold its list. Its report is written again after each change.
+"""
+import json
+import os
+import time
+
+from .engine import CONFIRM, RISK
+
+STARTED = {"shadow": "trial", "pending": "pending", "live": "serving"}  # the status that a move to this phase gives
+PRIVATE = ("files", "answers")  # only promptjit needs these. The answers are texts of the small model, so no report shows them
+
+
+def find(versions, files):
+    """The version whose model files are these, or None."""
+    return next((v for v in reversed(versions) if v["files"] == files), None)
+
+
+def by_number(versions, number):
+    return next((v for v in versions if v["version"] == number), None)
+
+
+def next_number(versions):
+    return 1 + max((v["version"] for v in versions), default=0)
+
+
+def add(versions, number, folder, files, source, report, **more):
+    """A new version. source: "trained" by promptjit or "config". report: the path of its reports without ".json" or ".md", or None."""
+    version = dict(version=number, folder=folder, files=files, source=source,
+                   made=time.time(), report=report, status="trial", training=None, trial=None, approved=None, served=[], live=None, answers=None,
+                   model_id=None, reason=None)
+    version.update(more)
+    versions.append(version)
+    return version
+
+
+def trial(group):
+    """The numbers of the trial that the group's model passed, as the engine computed them, or None."""
+    return group.proof and dict(group.proof, limit=group.limit, confidence=1 - RISK / len(CONFIRM))
+
+
+def moved(version, phase, before, reason, group, now):
+    """Notes one change of phase of the group while this version is its model."""
+    if before == "live" and phase != "live" and version["served"] and version["served"][-1]["stop"] is None:
+        stop(version, "moved back", reason, group, now)
+    if phase in ("pending", "live") and before == "shadow":
+        version["trial"] = trial(group)
+    if phase == "live":
+        version.update(status="serving", reason=None, live=[group.threshold, group.unsure], answers=group.answers, model_id=group.model)
+        version["served"].append(dict(start=now, stop=None, start_reason=reason, stop_reason=None, checked=None))
+    elif phase in STARTED:
+        version.update(status=STARTED[phase], reason=None)
+    elif phase == "waiting" and before in ("shadow", "pending"):
+        version.update(status="refused" if reason.startswith("refused") else "stopped", reason=reason)
+
+
+def stop(version, status, reason, group, now):
+    """Ends the time that this version served. The checked error is the one that the engine reports."""
+    version.update(status=status, reason=reason)
+    if version["served"] and version["served"][-1]["stop"] is None:
+        version["served"][-1].update(stop=now, stop_reason=reason, checked=group.report()["checked_error"])
+
+
+def write(version, group_id, name):
+    """Writes the report as JSON and as a Markdown model card."""
+    if version["report"] is None:
+        return
+    data = dict(group=dict(id=group_id, name=name), **{k: v for k, v in version.items() if k not in PRIVATE})
+    os.makedirs(os.path.dirname(version["report"]), exist_ok=True)
+    for ending, text in ((".json", json.dumps(data, indent=2) + "\n"), (".md", card(version, name))):
+        with open(version["report"] + ending + ".part", "w") as f:
+            f.write(text)
+        os.replace(version["report"] + ending + ".part", version["report"] + ending)
+
+
+def when(seconds):
+    return time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(seconds)) if seconds else "-"
+
+
+def percent(rate):
+    return "-" if rate is None else f"{100 * rate:.1f}%"
+
+
+def card(version, name):
+    made = "trained by promptjit with frugl" if version["source"] == "trained" else "a model folder from the config"
+    lines = [f"# Version {version['version']} of the small model for {name}", "",
+             f"- Folder: {version['folder']}", f"- Made: {when(version['made'])}, {made}", f"- Status: {version['status']}"]
+    if version["reason"]:
+        lines.append(f"- Why: {version['reason']}")
+    train = version["training"]
+    if train:
+        lines += ["", "## Data", "",
+                  f"- The training got {train['examples'] + train['left_out']:,} answers of the big model from the log of this prompt and "
+                  f"{train['imported']:,} of them were imported. {train['left_out']:,} were too long and left out. It trained on {train['examples']:,}.",
+                  f"- Base model: {train['base']}",
+                  f"- SHA-256 of the training set: {train['data_sha256']}",
+                  f"- Held-out messages: {train['held_out']['wrong']:,} of {train['held_out']['calls']:,} differ from the big model."]
+    test = version["trial"]
+    if test:
+        lines += ["", "## Trial", "",
+                  f"- On {test['calls']:,} new calls that it was sure about {test['wrong']:,} answers differ from the big model ({percent(test['rate'])}). "
+                  f"They were {test['separate']:,} separate messages.",
+                  f"- The upper bound of its error is {percent(test['bound'])} at {100 * test['confidence']:g}% confidence. The limit is {percent(test['limit'])}."]
+    if version["approved"]:
+        team = version["approved"]["team"]
+        lines += ["", f"Approved by hand at {when(version['approved']['time'])}" + (f" by team {team}." if team else ".")]
+    if version["served"]:
+        lines += ["", "## Served", "", "| started | stopped | checked answers | share wrong | why it stopped |", "|---|---|---|---|---|"]
+        for s in version["served"]:
+            checked = s["checked"] or {}
+            lines.append(f"| {when(s['start'])} | {when(s['stop'])} | {checked.get('calls', '-')} | {percent(checked.get('rate'))} | {s['stop_reason'] or '-'} |")
+    return "\n".join(lines) + "\n"

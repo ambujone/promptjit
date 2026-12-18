@@ -1,6 +1,7 @@
 """Trains a small model with frugl on the logged answers of one group and writes it to a new folder."""
 import array
 import glob
+import hashlib
 import json
 import os
 import re
@@ -120,7 +121,11 @@ class Trainer:
         return [b - a - 1 for a, b in zip(ends, ends[1:])]
 
     def train(self, chats, name, report):
-        """chats: conversations that end with the answer to learn. Returns the folder of the new model."""
+        """chats: conversations that end with the answer to learn.
+
+        Returns the folder of the new model with the base model, the examples it trained on, those that were too long and the
+        SHA-256 of the training set.
+        """
         try:
             return self._train(chats, name, report)
         finally:
@@ -139,10 +144,10 @@ class Trainer:
         lengths = self._lengths(chats)
         longest = sorted(lengths)[int(LONGEST * (len(lengths) - 1))]
         context = max(32, -(-longest // 16) * 16)
-        chats = [chat for chat, n in zip(chats, lengths) if n <= context]
+        given, chats = len(chats), [chat for chat, n in zip(chats, lengths) if n <= context]
+        data = "".join(json.dumps({"messages": chat}) + "\n" for chat in chats)
         with open(os.path.join(self.work, "train.jsonl"), "w") as f:
-            for chat in chats:
-                f.write(json.dumps({"messages": chat}) + "\n")
+            f.write(data)
         steps = max(1, round(EPOCHS * len(chats) / (BATCH * ACCUMULATE)))
         self._frugl("new", "config.json", "--lora", "16", "--chat", "--batch", str(BATCH), "--context", str(context), "-o", "new.frugl")
         with open(os.path.join(self.work, "new.frugl")) as f, open(os.path.join(self.work, "train.frugl"), "w") as out:
@@ -162,4 +167,5 @@ class Trainer:
         os.mkdir(folder + ".part")
         self._frugl("export", "train.frugl", "--load", "trained.ck", "--merge-lora", "-o", os.path.join(folder + ".part", "model.safetensors"))
         os.rename(folder + ".part", folder)
-        return folder
+        return dict(folder=folder, base=self.base, examples=len(chats), left_out=given - len(chats),
+                    data_sha256=hashlib.sha256(data.encode()).hexdigest())
