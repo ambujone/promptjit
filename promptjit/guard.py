@@ -6,6 +6,7 @@ import traceback
 TYPES = {"object": dict, "array": list, "string": str, "boolean": bool, "null": type(None),
          "integer": int, "number": (int, float)}
 NOTES = {"$schema", "$id", "title", "description", "default", "examples"}  # schema words that check nothing
+LABEL_LENGTH = 64  # longest answer that counts as a label
 
 
 def _parse(text):
@@ -25,6 +26,16 @@ def same(small, big):
     """Equal as JSON, or equal as text without case, extra spaces and a closing mark."""
     a, b = _parse(small), _parse(big)
     return _plain(small) == _plain(big) if a is None or b is None else a == b
+
+
+def label(answer):
+    """A short answer as a label for the watch on new answers, or None for a long one.
+
+    Long free text is rarely the same twice, so a new long answer says nothing about a new kind of message.
+    """
+    value = _parse(answer)
+    text = _plain(answer) if value is None else json.dumps(value, sort_keys=True)
+    return text if len(text) <= LABEL_LENGTH else None
 
 
 def shape(text):

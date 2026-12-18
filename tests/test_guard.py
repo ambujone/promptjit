@@ -2,7 +2,7 @@ import os
 import tempfile
 import unittest
 
-from promptjit.guard import Guard, same, shape
+from promptjit.guard import Guard, label, same, shape
 from promptjit.prompts import big_only, group_id, message_key, split
 
 
@@ -11,6 +11,11 @@ def ask(*messages, **more):
 
 
 class Checks(unittest.TestCase):
+    def test_label(self):
+        self.assertEqual(label(" Card_lost. "), "card_lost")
+        self.assertEqual(label('{"b": 1, "a": "x"}'), label('{"a":"x","b":1}'))
+        self.assertIsNone(label("a long answer " * 10))
+
     def test_allowed(self):
         guard = Guard({"allowed": ["card_lost", "refund"]})
         self.assertTrue(guard.ok([], " Card_lost. ", []))
