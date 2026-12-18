@@ -14,6 +14,7 @@ from .engine import PICK
 from .local import stop_leftovers, write_pid
 
 LATEST = 2 * PICK      # every other one of this many new messages is held out
+AFTER = 2000           # separate messages that start the first training by themselves
 MAX_ROWS = 10000       # train on the latest messages when there are more
 BATCH, ACCUMULATE, EPOCHS = 4, 8, 3  # rows at once, batches for each step, rounds over all rows
 LONGEST = 0.99         # share of rows that must fit in the context. The longer ones are left out

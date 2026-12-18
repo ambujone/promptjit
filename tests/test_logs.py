@@ -1,10 +1,12 @@
-"""Old logs: each kind of line."""
+"""Old logs: each kind of line and the check of them."""
 import gzip
 import json
 import os
 import tempfile
 import unittest
 
+from promptjit import prompts
+from promptjit.check import check, grouped
 from promptjit.logs import read
 
 SYSTEM = "Sort the message."
@@ -17,6 +19,11 @@ def chat(text, answer="a", **more):
 def completion(answer, end="stop", tokens=(10, 2)):
     return dict(model="big-1", choices=[dict(index=0, message=dict(role="assistant", content=answer), finish_reason=end)],
                 usage=dict(prompt_tokens=tokens[0], completion_tokens=tokens[1]))
+
+
+def word(i):
+    """A separate message for each number. Digits do not count, so it spells them with letters."""
+    return "".join(chr(107 + int(c)) for c in str(i)) + " please"
 
 
 class Files(unittest.TestCase):
@@ -82,6 +89,35 @@ class Reading(Files):
     def test_gzip(self):
         calls, _ = self.read(self.write("calls.jsonl.gz", [chat("x")], gzip.open))
         self.assertEqual(calls[0].answer, "a")
+
+
+class Checking(Files):
+    def report(self, lines):
+        path = self.write("calls.jsonl", lines)
+        printed, broken = [], []
+        check(read([path], broken), broken, [path], printed.append)
+        return printed
+
+    def test_the_report(self):
+        def litellm(text, **parameters):
+            return dict(model="m", messages=chat(text)["messages"][:2], response=completion("a"), response_cost=0.01, status="success",
+                        model_parameters=parameters)
+        lines = ([litellm(word(i)) for i in range(400)] + [chat(word(i % 5) + " again", model="n") for i in range(60)] +
+                 [litellm("x", tools=[{}])] * 30 + [dict(messages=[dict(role="user", content="hi")], response=completion("a"))] * 10)
+        text = "\n".join(self.report(lines))
+        self.assertIn("Read 500 calls from 1 file.", text)
+        self.assertRegex(text, r"\n +400 +400 +0 +\$4.00 +by hand +m: Sort the message.\n")
+        self.assertRegex(text, r"\n +60 +5 +0 +\$0.00 +not yet +n: Sort the message.\n")  # another model, so another group
+        self.assertIn("Only the big model can answer 40 calls (8%): 30 use tools and 10 have no fixed prompt.", text)
+        self.assertIn("Prompts that could train hold 80% of the calls and 93% of the spend.", text)
+        self.assertIn("This cannot tell if a small model will be good enough", text)
+
+    def test_groups_as_the_proxy_does(self):
+        calls, _ = self.read(self.write("calls.jsonl", [chat("Hi, I am Anna. Card 1"), chat("Hi, I am Bob. Card 2", model="m"), chat("Hi", tools=[{}])]))
+        found = [(group, key) for _, _, group, _, key in grouped(calls, "m")]
+        request = dict(model="m", messages=chat("Hi, I am Bob. Card 2")["messages"][:2])
+        fixed, message = prompts.split(request)
+        self.assertEqual(found, [(prompts.group_id(request, fixed), prompts.message_key(message))] * 2 + [(None, None)])
 
 
 if __name__ == "__main__":

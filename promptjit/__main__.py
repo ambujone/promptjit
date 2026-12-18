@@ -1,4 +1,6 @@
-"""python3 -m promptjit config.json [train [group]]"""
+"""python3 -m promptjit config.json [train [group]]
+       python3 -m promptjit check FILE...
+"""
 import http.client
 import json
 import os
@@ -6,12 +8,14 @@ import shutil
 import signal
 import sys
 
+from . import check
 from .big import Big, read_key
 from .guard import Guard
 from .local import Local, stop_leftovers
+from .logs import read
 from .proxy import Proxy, Settings, serve
 from .store import Store
-from .train import LATEST, Trainer
+from .train import AFTER, LATEST, Trainer
 
 KEYS = {"port", "state_dir", "big_model", "frugl", "frugl_args", "local_timeout", "hot_after", "limit", "groups", "train", "local_cost_per_hour"}
 BIG_KEYS = {"base_url", "model", "key_env", "key_file", "timeout", "price"}
@@ -91,7 +95,7 @@ def build(config, folder):
         return Local(frugl, folder, config.get("frugl_args", metal), state_dir, config.get("local_timeout", 20), [key_env or ""])
     upstream = Big(big["base_url"], key, big.get("timeout", 120))
     return Proxy(upstream, store, settings, Settings(None, "", limit, Guard(), None, None), new_local, config.get("hot_after", 50),
-                 big["model"], trainer, (train.get("after", 2000), train.get("again_after", 500)) if train else None, price=price, hourly=hourly)
+                 big["model"], trainer, (train.get("after", AFTER), train.get("again_after", 500)) if train else None, price=price, hourly=hourly)
 
 
 def ask_to_train(port, group):
@@ -108,14 +112,21 @@ def ask_to_train(port, group):
 
 
 def main():
-    if len(sys.argv) < 2 or sys.argv[1].startswith("-") or len(sys.argv) > 4 or sys.argv[2:3] not in ([], ["train"]):
+    args = sys.argv[1:]
+    command = "check" if args[:1] == ["check"] else (args[1:2] or [None])[0]
+    fits = {None: len(args) == 1, "train": len(args) <= 3, "check": len(args) >= 2}
+    if not args or args[0].startswith("-") or not fits.get(command):
         sys.exit(f"usage: {__doc__}")
     try:
-        with open(sys.argv[1]) as f:
+        if args[0] == "check":
+            broken = []
+            return check.check(read(args[1:], broken), broken, args[1:])
+        with open(args[0]) as f:
             config = json.load(f)
-        if len(sys.argv) > 2:
-            return ask_to_train(config.get("port", 8400), (sys.argv[3:] or [None])[0])
-        proxy = build(config, os.path.dirname(os.path.abspath(sys.argv[1])))
+        folder = os.path.dirname(os.path.abspath(args[0]))
+        if command == "train":
+            return ask_to_train(config.get("port", 8400), (args[2:] or [None])[0])
+        proxy = build(config, folder)
     except (OSError, ValueError, KeyError) as e:
         sys.exit(f"promptjit: {e if not isinstance(e, KeyError) else f'the config has no {e}'}")
     try:
