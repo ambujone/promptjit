@@ -638,4 +638,4 @@ The older recorded results come from [Banking77](https://github.com/PolyAI-LDN/t
 
 ## License
 
-MIT or Apache-2.0, at your option. The same as frugl.
+[MIT](LICENSE), the same as frugl.
