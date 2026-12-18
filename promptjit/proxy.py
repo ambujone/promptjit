@@ -99,9 +99,16 @@ class Entry:
             self.trained = None
         model = self.trained or settings.model
         self.local = new_local(model) if model else None
+        self.files = None  # the files of the model when it was loaded, which name its version
         self.group.hot_after, self.group.limit = hot_after, settings.limit
-        if self.group.model != settings.model_id(self.local):
-            self.group.new_model(settings.model_id(self.local))
+        try:
+            found = settings.model_id(self.local)
+            self.files = self.local and self.local.version()
+        except OSError as e:  # the folder or the check is gone, and a call must not be lost for that
+            print(f"promptjit: the model in {model} cannot be read, so the big model answers: {e}", flush=True)
+            self.local = found = None
+        if self.group.model != found:
+            self.group.new_model(found)
         self.marked = self.group.mark()
         self.costs = dict(costs or savings.EMPTY)
         self.train_seconds = (state or {}).get("train_seconds", 0.0)  # all trainings together
@@ -137,11 +144,8 @@ class Entry:
                     audited=self.audited)
 
     def current(self):
-        """The version of the model that may try or serve, or None. A model whose files are gone has none."""
-        try:
-            return versions.find(self.versions, self.local.version()) if self.local else None
-        except OSError:
-            return None
+        """The version of the model that may try or serve, or None."""
+        return versions.find(self.versions, self.files) if self.local else None
 
     def train_at(self, after, again_after):
         """How many separate messages start the next training by themselves, or None if only the user can."""
@@ -228,7 +232,7 @@ class Proxy:
         if entry.local and not entry.current():
             number, source = versions.next_number(entry.versions), "trained" if entry.trained else "config"
             report = os.path.join(entry.local.model, "report") if entry.trained else self.reports and os.path.join(self.reports, f"{name}-v{number}")
-            version = versions.add(entry.versions, number, entry.local.model, entry.local.version(), source, report)
+            version = versions.add(entry.versions, number, entry.local.model, entry.files, source, report)
             if entry.group.phase in ("pending", "live"):  # from a promptjit that kept no versions
                 versions.moved(version, entry.group.phase, "shadow", "it served before promptjit kept versions", entry.group, time.time())
             self._write(name, entry, version)
@@ -551,12 +555,15 @@ class Proxy:
                 raise ValueError(f"the folder of version {target['version']} is gone: {target['folder']}")
             reason = f"rolled back to version {target['version']} by hand"
             local = self._local(target["folder"])
-            if local.version() != target["files"]:
+            try:
+                files, model = local.version(), entry.settings.model_id(local)
+            except OSError as e:
+                raise ValueError(f"version {target['version']} cannot be read: {e}") from e
+            if files != target["files"]:
                 raise ValueError(f"the files of version {target['version']} changed since it served")
-            model = entry.settings.model_id(local)
             if target is not current:
                 self._leave(name, entry, reason)
-            entry.local = local
+            entry.local, entry.files = local, files
             entry.trained = None if target["folder"] == entry.settings.model else target["folder"]
             entry.held, group.approval = False, self.manual
             if model == target["model_id"]:
@@ -619,10 +626,11 @@ class Proxy:
             self._drop_unused()
             raise
         held_out = dict(calls=len(results), wrong=sum(w for _, _, w in results))
+        files, model = local.version(), settings.model_id(local)
         with self.lock:
             good = entry.group.pick(results) is not None
             made.update(held_out=held_out, imported=sum(key in imported for key, _, _ in rows))
-            version = versions.add(entry.versions, number, folder, local.version(), "trained", os.path.join(folder, "report"), training=made)
+            version = versions.add(entry.versions, number, folder, files, "trained", os.path.join(folder, "report"), training=made)
             if not good:
                 version.update(status="refused", reason="refused: wrong too often on the held-out messages even when it is sure")
             self._audit("trained", group=name, version=number, folder=folder, status=version["status"], data_sha256=made["data_sha256"],
@@ -630,9 +638,9 @@ class Proxy:
             self._write(name, entry, version)
             if good:
                 self._leave(name, entry, f"version {number} is on trial")
-                entry.local, entry.trained = local, folder
+                entry.local, entry.files, entry.trained = local, files, folder
                 # Old logs are never proof in the trial, even the messages that the training left out
-                entry.group.new_model(settings.model_id(local), results, {key for key, _, _ in rows} | imported)
+                entry.group.new_model(model, results, {key for key, _, _ in rows} | imported)
         self._drop_unused()
         return dict(state="swapped in" if good else "refused", messages=messages, held_out=held_out)
 
