@@ -112,7 +112,7 @@ class Running(ProxyTest):
         self.assertEqual(values(found, "promptjit_small_model_seconds_count", **labels), {(): group["local"]})
         self.assertGreater(values(found, "promptjit_small_model_seconds_sum", **labels)[()], 0)
         phases = values(found, "promptjit_phase", **labels)
-        self.assertEqual({k[0][1]: v for k, v in phases.items()}, dict(cold=0, waiting=0, shadow=0, live=1))
+        self.assertEqual({k[0][1]: v for k, v in phases.items()}, dict(cold=0, waiting=0, shadow=0, pending=0, live=1))
         self.assertEqual(values(found, "promptjit_error_limit", **labels), {(): 0.05})
         self.assertEqual(values(found, "promptjit_unsure_share", **labels), {(): group["unsure_share"]})
         self.assertEqual(values(found, "promptjit_moved_back_total", **labels), {(): 0})

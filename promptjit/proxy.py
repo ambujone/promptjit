@@ -530,7 +530,7 @@ class Proxy:
             if to == "big":
                 entry.held = group.approval = True
                 if group.phase in ("shadow", "pending", "live"):
-                    group.stop("moved back to the big model by hand")
+                    group.stop("moved back to the big model by hand" if group.phase == "live" else "stopped by hand before it served")
                     self._save(name, entry, event="rollback", team=team)
                 else:
                     self._audit("rollback", group=name, version=None, before=group.phase, phase=group.phase,
