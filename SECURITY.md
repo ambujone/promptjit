@@ -2,7 +2,7 @@
 
 ## Report a problem
 
-Report security problems in private and not in a public issue. Use [Report a vulnerability](https://github.com/ambujone/promptjit/security/advisories/new) on the Security tab of this repository. Say what you ran and what happened. You will get a reply within a week.
+Report security problems in private and not in a public issue. Email the maintainer at the address on the [@ambujone](https://github.com/ambujone) GitHub profile. Say what you ran and what happened but leave out API keys and private prompts. You will get a reply within a week.
 
 Fixes go to the main branch. The reporter is named in the fix unless they ask not to be.
 
