@@ -36,6 +36,12 @@ def binom_cdf(k, n, p):
     return total
 
 
+def cusum(score, hit, normal, changed):
+    """One step of a CUSUM that looks for a rise in the share of hits from `normal` to `changed`."""
+    step = math.log(changed / normal) if hit else math.log((1 - changed) / (1 - normal))
+    return max(0.0, score + step)
+
+
 def upper_bound(k, n, risk):
     """One-sided upper bound on an error rate after k wrong in n (Clopper-Pearson)."""
     if k >= n:
@@ -193,9 +199,7 @@ class Group:
         self.live_calls += 1
         self.live_unsure += not sure
         odds = ODDS * self.unsure / (1 - self.unsure)
-        changed = odds / (1 + odds)  # the unsure share that the score looks for
-        step = math.log((1 - changed) / (1 - self.unsure)) if sure else math.log(changed / self.unsure)
-        self.score = max(0.0, self.score + step)
+        self.score = cusum(self.score, not sure, self.unsure, odds / (1 + odds))
         if self.score >= ALARM:
             self._move("waiting", "moved back: too many unsure calls")
         if not sure or self.phase != "live":
