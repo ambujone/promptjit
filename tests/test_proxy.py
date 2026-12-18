@@ -416,6 +416,43 @@ class Privacy(ProxyTest):
             for value in (EMAIL, PHONE, CARD, IBAN):
                 self.assertNotIn(value.encode(), data, name)
 
+    def test_a_private_call_leaves_only_its_count(self):
+        self.start()
+        body = json.dumps(dict(model="auto", messages=[dict(role="system", content=SYSTEM), dict(role="user", content="xyzzy plans")]))
+        self.assertEqual(self.http("POST", "/v1/chat/completions", body, {"X-Promptjit-Private": "1"})[0], 200)
+        _, headers, sent = self.big.seen[-1]
+        self.assertIn(b"xyzzy plans", sent)
+        self.assertNotIn("x-promptjit-private", {k.lower() for k in headers})
+        self.assertEqual((self.status()["private_calls"], self.status()["groups"]), (1, []))
+        self.stop()
+        for name, data in self.files().items():
+            self.assertNotIn(b"xyzzy", data, name)
+
+    def test_private_calls_count_toward_the_spend_of_the_day(self):
+        self.big.cost = 0.6
+        big = dict(base_url=f"http://127.0.0.1:{self.big.server_port}/v1", model="auto", key_env="BIG_KEY", price=dict(input=1, output=1))
+        self.start(spend_per_day=1, big_model=big)
+        body = json.dumps(dict(model="auto", messages=[dict(role="system", content=SYSTEM), dict(role="user", content="xyzzy plans")]))
+        ask = lambda: self.http("POST", "/v1/chat/completions", body, {"X-Promptjit-Private": "1"})[0]
+        self.assertEqual([ask(), ask(), ask()], [200, 200, 429])
+
+    def test_a_private_group_is_never_logged_or_imported(self):
+        path = os.path.join(self.folder.name, "old.jsonl")
+        with open(path, "w") as f:
+            for text in ("xyzzy one", "xyzzy two"):
+                ask = [dict(role="system", content=SYSTEM), dict(role="user", content=text), dict(role="assistant", content="xyzzy")]
+                f.write(json.dumps(dict(messages=ask)) + "\n")
+        config = self.write_config(groups=[dict(name="sorting", match="Sort the", model="model", private=True)])
+        out = subprocess.run([sys.executable, "-m", "promptjit", config, "import", path], cwd=os.path.dirname(HERE), capture_output=True, text=True).stdout
+        self.assertIn("Left out 2 calls of private groups.", out)
+        self.start(groups=[dict(name="sorting", match="Sort the", model="model", private=True)])
+        for i in range(10):
+            self.assertEqual(self.answer(f"xyzzy {self.word(i)}"), ("xyzzy", False))
+        self.assertEqual((self.status()["private_calls"], self.status()["groups"]), (10, []))
+        self.stop()
+        for name, data in self.files().items():
+            self.assertNotIn(b"xyzzy", data, name)
+
     def test_redaction_can_be_turned_off(self):
         self.start(redact=False)
         self.answer(f"{self.word(1)} {EMAIL}")
@@ -590,6 +627,15 @@ class Training(ProxyTest):
         self.assertEqual((self.group()["phase"], self.group()["takeover_proof"]["separate"]), ("live", 150))
         self.assertEqual(len(self.status()["groups"]), 1)  # the live calls joined the group of the old ones
 
+    def test_a_group_that_was_made_private_does_not_train_on_its_old_calls(self):
+        self.start()
+        self.send(0, 3)
+        self.stop()
+        more = self.settings(None, 300)
+        more["groups"][0]["private"] = True
+        ProxyTest.start(self, **more)
+        self.assertIn("this group is private", self.command("sorting").stderr)
+
     def test_the_training_gets_placeholders_and_no_personal_data(self):
         self.start()
         self.send(0, 300, f" {EMAIL}")
@@ -762,6 +808,13 @@ class Config(unittest.TestCase):
             proxy = build(dict(state_dir="state", big_model=dict(big, price=dict(input=3, output=15)), local_cost_per_hour=0.5), folder)
             self.assertEqual((proxy.price, proxy.hourly), (dict(input=3, output=15), 0.5))
             proxy.close()
+
+    def test_private_must_be_true_or_false(self):
+        with tempfile.TemporaryDirectory() as folder:
+            config = dict(state_dir="state", frugl=sys.executable, big_model=dict(base_url="http://127.0.0.1:1", model="m", key_env=None),
+                          groups=[dict(match="x", private="yes")])
+            with self.assertRaisesRegex(ValueError, "private of a group must be true or false"):
+                build(config, folder)
 
     def test_an_api_without_a_key(self):
         with tempfile.TemporaryDirectory() as folder:

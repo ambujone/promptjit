@@ -18,7 +18,7 @@ from urllib.parse import urlsplit
 
 from . import ops, prompts, savings
 from .access import Access, Spend
-from .big import NOT_PASSED, answer_of
+from .big import NOT_PASSED, PRIVATE, answer_of
 from .engine import Group
 from .guard import label, shape
 from .local import LocalError, OldFrugl
@@ -43,13 +43,20 @@ def _run(pool, function, *args):
     pool.submit(function, *args).add_done_callback(done)
 
 
+def private(headers):
+    """True when the app asked that promptjit keep nothing of a call."""
+    value = next((v for k, v in headers.items() if k.lower() == PRIVATE), "")
+    return value.strip().lower() not in ("", "0", "false")
+
+
 class Settings:
     """What the user set for the groups whose fixed part contains `match`."""
 
-    def __init__(self, name, match, limit, guard, model, check, small_system=None):
+    def __init__(self, name, match, limit, guard, model, check, small_system=None, private=False):
         self.name, self.match, self.limit, self.guard, self.model = name, match, limit, guard, model
         self.check = check  # the check as written in the config
         self.small_system = small_system
+        self.private = private  # its calls go to the big model and are not logged or trained on
 
     def small(self, request):
         """The request as the small model gets it, in training and later. Its text is plain strings."""
@@ -146,7 +153,7 @@ class Proxy:
         self.price, self.hourly = price, hourly
         self.hot_after, self.model, self.rng = hot_after, model, random.Random(seed)
         self.lock = threading.Lock()  # guards the entries, the store and the counters below
-        self.ungrouped = self.shadow_jobs = 0
+        self.ungrouped = self.private = self.shadow_jobs = 0
         self.shadows, self.checks, self.trainings = ThreadPoolExecutor(1), ThreadPoolExecutor(4), ThreadPoolExecutor(1)
         self.new_local, self.locals = new_local, {}  # the running local servers by model folder
         self.trainer, self.train_after = trainer, train_after
@@ -219,6 +226,8 @@ class Proxy:
         if "model" not in request:
             request["model"] = self.model
             body = json.dumps(request).encode()
+        if private(headers):
+            return self._private(app, request, body)
         # The big model gets the request as it is. All that promptjit keeps and the small model see are redacted.
         hidden = self.redactor.start()
         kept = hidden.request(request)
@@ -229,6 +238,8 @@ class Proxy:
             return app.over_spend() if self.over_spend() else app.forward("POST", "/chat/completions", body)
 
         fixed, message = parts
+        if self._settings(fixed).private:
+            return self._private(app, request, body)
         name, key = prompts.group_id(kept, fixed), prompts.message_key(message)
         with self.lock:
             entry = self.entries.get(name)
@@ -291,6 +302,17 @@ class Proxy:
             self.shadow_jobs += shadow
         if shadow:
             _run(self.shadows, self._shadow, name, entry, epoch, key, call, request, answer, ask_small, hidden)
+
+    def _private(self, app, request, body):
+        """Passes a call to the big model. Only its count and its part of today's spend are kept, in memory."""
+        with self.lock:
+            self.private += 1
+        if self.over_spend():
+            return app.over_spend()
+        status, answer, _, usage = app.forward("POST", "/chat/completions", body)
+        if status == 200:
+            with self.lock:
+                self._paid(savings.tokens(usage, request["messages"], answer), savings.cost_of(usage))
 
     @staticmethod
     def _ask_small(settings, local, request, shapes, kept=None, hidden=None):
@@ -356,6 +378,8 @@ class Proxy:
             if len(found) != 1:
                 raise TrainError(f"{len(found)} groups fit, give one id of: {', '.join(found or self.entries)}")
             entry = self.entries[found[0]]
+            if entry.settings.private:
+                raise TrainError("this group is private, so promptjit does not train on it")
             if entry.training["state"] in BUSY:
                 raise TrainError("a training of this group runs already")
             self._queue(found[0], entry)
@@ -457,7 +481,8 @@ class Proxy:
                     savings=entry.savings(self.price, self.hourly)))
             groups.sort(key=lambda g: -g["calls"])
             servers = {l.model: dict(running=l.port is not None, last_line=l.last_line) for l in self.locals.values()}
-            return dict(time=time.time(), hot_after=self.hot_after, ungrouped_calls=self.ungrouped, local_servers=servers, groups=groups,
+            return dict(time=time.time(), hot_after=self.hot_after, ungrouped_calls=self.ungrouped, private_calls=self.private,
+                        local_servers=servers, groups=groups,
                         savings=savings.total([g["savings"] for g in groups], self.price, self.hourly))
 
 
