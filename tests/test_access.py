@@ -1,4 +1,4 @@
-"""Sharing one promptjit with a team: team keys and --host."""
+"""Sharing one promptjit with a team: team keys, --host and calls a minute."""
 import json
 import os
 import socket
@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 from promptjit.__main__ import access_of, build
-from promptjit.access import Access, digest, loopback, read_keys
+from promptjit.access import Access, Rate, digest, loopback, read_keys
 
 from .test_proxy import HERE, KEY, ProxyTest
 
@@ -51,7 +51,16 @@ class Keys(unittest.TestCase):
                          ["search", "support", None, None, None, None, None])
 
 
-class Hosts(unittest.TestCase):
+class Limits(unittest.TestCase):
+    def test_each_team_gets_its_own_calls_a_minute(self):
+        now = [1000.0]
+        rate = Rate(2, lambda: now[0])
+        self.assertEqual([rate.wait("a"), rate.wait("a"), rate.wait("a"), rate.wait("b")], [0, 0, 60, 0])
+        now[0] += 59.5
+        self.assertEqual(rate.wait("a"), 1)
+        now[0] += 0.5
+        self.assertEqual([rate.wait("a"), rate.wait("a"), rate.wait("a")], [0, 0, 60])
+
     def test_loopback_addresses(self):
         self.assertEqual([loopback(h) for h in ("127.0.0.1", "127.0.0.2", "::1", "localhost", "0.0.0.0", "::", "10.0.0.5", "example.com")],
                          [True, True, True, True, False, False, False, False])
@@ -71,10 +80,13 @@ class Config(unittest.TestCase):
             access_of({}, self.folder.name, "0.0.0.0", False)
         self.assertEqual(access_of({}, self.folder.name, "0.0.0.0", True).local, False)
         self.assertEqual(access_of({}, self.folder.name, "127.0.0.1", False).local, True)
-        keyed = access_of(dict(team_keys="teams.txt"), self.folder.name, "0.0.0.0", False)
-        self.assertEqual(sorted(keyed.keys.values()), ["search", "support"])
+        keyed = access_of(dict(team_keys="teams.txt", calls_per_minute=5), self.folder.name, "0.0.0.0", False)
+        self.assertEqual((sorted(keyed.keys.values()), keyed.rate.most), (["search", "support"], 5))
         with self.assertRaisesRegex(ValueError, "does not go with team_keys"):
             access_of(dict(team_keys="teams.txt"), self.folder.name, "0.0.0.0", True)
+        for rate in (0, 1.5, "5"):
+            with self.subTest(rate), self.assertRaisesRegex(ValueError, "calls_per_minute must be a whole number"):
+                access_of(dict(calls_per_minute=rate), self.folder.name, "127.0.0.1", False)
 
     def test_team_keys_need_the_big_models_own_key(self):
         big = dict(base_url="http://127.0.0.1:1/v1", model="m", key_env=None)
@@ -194,6 +206,18 @@ class Shared(ProxyTest):
         self.assertIn("needs a team key. Put one in the environment as PROMPTJIT_KEY", result.stderr)
         result = self.run_promptjit(dict(port=port), command=["train"], env=dict(PROMPTJIT_KEY=SUPPORT))
         self.assertIn("the config has no train part", result.stderr)
+
+    def test_each_team_gets_its_calls_a_minute(self):
+        self.start(calls_per_minute=2)
+        self.key = SEARCH
+        self.assertEqual([self.http("POST", "/v1/chat/completions", self.chat_body(f"word{i}"))[0] for i in range(2)], [200, 200])
+        status, headers, reply = self.http("POST", "/v1/chat/completions", self.chat_body("word3"))
+        self.assertEqual((status, json.loads(reply)["error"]["code"], json.loads(reply)["error"]["type"]), (429, "rate_limit_exceeded", "requests"))
+        self.assertLessEqual(int(headers["Retry-After"]), 60)
+        self.assertEqual(self.http("GET", "/status")[0], 200)  # the dashboard does not count
+        self.key = SUPPORT
+        self.assertEqual(self.http("POST", "/v1/chat/completions", self.chat_body("word4"))[0], 200)
+        self.assertEqual(len(self.big.seen), 3)
 
 
 if __name__ == "__main__":
