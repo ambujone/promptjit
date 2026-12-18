@@ -24,7 +24,10 @@ SYSTEM = "Sort the message."
 
 
 class BigHandler(http.server.BaseHTTPRequestHandler):
-    """Answers with the first word of the message. Other words choose what goes wrong."""
+    """Answers with the first word of the message. Other words choose what goes wrong.
+
+    With a `cost` on the server it acts as OpenRouter does: every reply has the usage with its cost, streams too.
+    """
     protocol_version = "HTTP/1.1"
 
     def log_message(self, *args):
@@ -51,8 +54,9 @@ class BigHandler(http.server.BaseHTTPRequestHandler):
         if "hang" in text:
             time.sleep(2)
         answer = text.split()[0]
+        cost = dict(cost=self.server.cost, is_byok=False, cost_details=dict(upstream_inference_cost=None)) if self.server.cost else {}
         if not request.get("stream"):
-            reply = dict(id="b1", object="chat.completion", model="big-1", extra={"kept": 1}, usage=dict(prompt_tokens=7, completion_tokens=1),
+            reply = dict(id="b1", object="chat.completion", model="big-1", extra={"kept": 1}, usage=dict(prompt_tokens=7, completion_tokens=1, **cost),
                          choices=[dict(index=0, message=dict(role="assistant", content=answer), finish_reason="stop")])
             return self.send(200, json.dumps(reply).encode(), Content_Type="application/json")
         self.send_response(200)
@@ -61,8 +65,8 @@ class BigHandler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         parts = [dict(delta=dict(content=c), index=0, finish_reason=None) for c in answer] + [dict(delta={}, index=0, finish_reason="stop")]
         chunks = [dict(model="big-1", choices=[part]) for part in parts]
-        if (request.get("stream_options") or {}).get("include_usage"):
-            chunks.append(dict(model="big-1", choices=[], usage=dict(prompt_tokens=9, completion_tokens=len(answer))))
+        if (request.get("stream_options") or {}).get("include_usage") or cost:
+            chunks.append(dict(model="big-1", choices=[], usage=dict(prompt_tokens=9, completion_tokens=len(answer), **cost)))
         for i, chunk in enumerate(chunks):
             if "cut" in text and i == 2:
                 self.close_connection = True
@@ -79,7 +83,7 @@ class ProxyTest(unittest.TestCase):
     def setUp(self):
         self.big = http.server.ThreadingHTTPServer(("127.0.0.1", 0), BigHandler)
         self.big.daemon_threads = True
-        self.big.seen = []
+        self.big.seen, self.big.cost = [], None
         threading.Thread(target=self.big.serve_forever, daemon=True).start()
         self.folder = tempfile.TemporaryDirectory()
         self.model = os.path.join(os.path.realpath(self.folder.name), "model")
@@ -403,6 +407,30 @@ class Tokens(ProxyTest):
         self.start(big_model=dict(big, price=dict(input=1, output=1)), local_cost_per_hour=3.6)
         after = self.group()["savings"]
         self.assertEqual({k: round(v, 9) for k, v in after["money"].items()}, {k: round(v, 9) for k, v in money.items()})
+
+
+class OpenRouter(ProxyTest):
+    def test_the_cost_that_the_api_reports_needs_no_price(self):
+        self.big.cost = 0.001
+        self.start()
+        self.ask("abc", stream=True)  # OpenRouter sends the usage without stream_options
+        self.take_over()
+        for i in range(3000, 3300):
+            self.answer(self.word(i))
+        self.wait(lambda: self.group()["checked_error"]["calls"] > 0)
+        found = self.group()["savings"]
+        big = found["big_tokens"]["calls"]
+        self.assertEqual(found["api_costs"], big)
+        self.assertAlmostEqual(found["money"]["big"] + found["money"]["checks"], big * 0.001)
+        self.assertAlmostEqual(found["money"]["avoided"], found["moved"] * 0.001)
+        self.assertAlmostEqual(found["money"]["per_1000_before"], 1.0)
+        self.assertTrue(found["says"].startswith("It saved about"), found["says"])
+        self.assertEqual(self.status()["savings"]["moved"], found["moved"])
+        self.stop()
+        db = sqlite3.connect(os.path.join(self.folder.name, "state", "calls.db"))
+        self.assertEqual(db.execute("SELECT DISTINCT cost FROM calls WHERE served = 'big' AND status = 200").fetchall(), [(0.001,)])
+        self.assertEqual(db.execute("SELECT DISTINCT checks.cost FROM checks JOIN calls ON calls.id = checks.call "
+                                    "WHERE served = 'local'").fetchall(), [(0.001,)])
 
 
 class Training(ProxyTest):
