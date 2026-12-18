@@ -22,6 +22,7 @@ from .big import NOT_PASSED, answer_of
 from .engine import Group
 from .guard import label, shape
 from .local import LocalError, OldFrugl
+from .redact import Redactor
 from .train import TrainError, split
 
 MAX_SHADOW_JOBS = 64  # more shadow calls than this may not wait for the small model. The rest is not compared
@@ -133,13 +134,15 @@ class Entry:
 
 class Proxy:
     def __init__(self, big, store, settings, default, new_local, hot_after=50, model=None, trainer=None, train_after=(2000, 500), seed=None,
-                 price=None, hourly=None, spend_per_day=None):
+                 price=None, hourly=None, spend_per_day=None, redactor=None):
         """settings: a list of Settings. default: the Settings of all other groups. new_local: folder -> Local.
 
         price: the big model's {"input", "output"} dollars for one million tokens, or None. hourly: the dollars that an hour of the small model costs, or None.
         spend_per_day: the most dollars for the big model in one day (UTC), or None. It needs the price.
+        redactor: what it takes out of the text that it keeps. The built-in rules by default.
         """
         self.big, self.store, self.settings, self.default = big, store, settings, default
+        self.redactor = redactor or Redactor()
         self.price, self.hourly = price, hourly
         self.hot_after, self.model, self.rng = hot_after, model, random.Random(seed)
         self.lock = threading.Lock()  # guards the entries, the store and the counters below
@@ -216,14 +219,17 @@ class Proxy:
         if "model" not in request:
             request["model"] = self.model
             body = json.dumps(request).encode()
-        parts = prompts.split(request)
+        # The big model gets the request as it is. All that promptjit keeps and the small model see are redacted.
+        hidden = self.redactor.start()
+        kept = hidden.request(request)
+        parts = prompts.split(kept)
         if parts is None:
             with self.lock:
                 self.ungrouped += 1
             return app.over_spend() if self.over_spend() else app.forward("POST", "/chat/completions", body)
 
         fixed, message = parts
-        name, key = prompts.group_id(request, fixed), prompts.message_key(message)
+        name, key = prompts.group_id(kept, fixed), prompts.message_key(message)
         with self.lock:
             entry = self.entries.get(name)
             if entry is None:
@@ -239,7 +245,7 @@ class Proxy:
         def ask_small():
             """(answer, doubt, usage, seconds). The seconds are those that the small model worked."""
             started = time.monotonic()
-            return (*self._ask_small(entry.settings, local, request, shapes), time.monotonic() - started)
+            return (*self._ask_small(entry.settings, local, request, shapes, kept, hidden), time.monotonic() - started)
 
         small = note = seconds = None
         if phase == "live":
@@ -252,18 +258,18 @@ class Proxy:
                         where = "local"
                     if where != "big":
                         tokens = savings.tokens(usage, request["messages"], small)
-                        call = self.store.call(name, key, "local", local.model, 200, body.decode("utf-8", "replace"), small,
+                        call = self.store.call(name, key, "local", local.model, 200, json.dumps(kept), hidden.text(small),
                                                tokens=tokens, local_seconds=seconds, team=team)
                         entry.costs["local_calls"] += 1
                     entry.costs["local_seconds"] += seconds
                     self._save(name, entry)
                 if where == "check":
-                    _run(self.checks, self._check, name, entry, epoch, key, call, request, headers, small, doubt)
+                    _run(self.checks, self._check, name, entry, epoch, key, call, request, headers, small, doubt, hidden)
                 if where != "big":
                     return app.answer(request, call, small, usage)
                 note = "unsure or failed the check"
             except (LocalError, sqlite3.Error) as e:
-                note = str(e)
+                note = hidden.text(str(e))
 
         if self.over_spend():
             return app.over_spend()
@@ -272,26 +278,28 @@ class Proxy:
         tokens = savings.tokens(usage, request["messages"], answer) if status == 200 else (None, None, None)
         cost = savings.cost_of(usage) if status == 200 else None
         with self.lock:
-            call = self.store.call(name, key, "big", model, status, body.decode("utf-8", "replace"), answer, note, tokens, seconds, cost, team)
+            call = self.store.call(name, key, "big", model, status, json.dumps(kept), hidden.text(answer), note, tokens, seconds, cost, team)
             savings.add(entry.costs, "big", tokens, cost)
             self._paid(tokens, cost)
             if answer is not None:
                 entry.add_shape(answer)
                 if small is not None:  # both answers are known, so log them for training and replays
-                    self.store.check(call, small, answer, doubt, wrong)
+                    self.store.check(call, hidden.text(small), hidden.text(answer), doubt, wrong)
                 self._answered(name, entry, key)
             self._save(name, entry)
             shadow = phase == "shadow" and answer is not None and self.shadow_jobs < MAX_SHADOW_JOBS
             self.shadow_jobs += shadow
         if shadow:
-            _run(self.shadows, self._shadow, name, entry, epoch, key, call, request, answer, ask_small)
+            _run(self.shadows, self._shadow, name, entry, epoch, key, call, request, answer, ask_small, hidden)
 
     @staticmethod
-    def _ask_small(settings, local, request, shapes):
-        small, doubt, usage = local.ask(settings.small(request))
+    def _ask_small(settings, local, request, shapes, kept=None, hidden=None):
+        """The small model gets the redacted request `kept`, as in its training. Its answer gets the values of `hidden` back."""
+        small, doubt, usage = local.ask(settings.small(request if kept is None else kept))
+        small = small if hidden is None else hidden.restore(small)
         return small, doubt if settings.guard.ok(request["messages"], small, shapes) else math.inf, usage
 
-    def _shadow(self, name, entry, epoch, key, call, request, answer, ask_small):
+    def _shadow(self, name, entry, epoch, key, call, request, answer, ask_small, hidden):
         try:
             small, doubt, _, seconds = ask_small()
             wrong = not entry.settings.guard.same(request["messages"], small, answer)
@@ -302,12 +310,12 @@ class Proxy:
                 self.shadow_jobs -= 1
         with self.lock:
             entry.group.shadow(epoch, key, doubt, wrong, label(small))
-            self.store.check(call, small, answer, doubt, wrong)
+            self.store.check(call, hidden.text(small), hidden.text(answer), doubt, wrong)
             self.store.spent(call, seconds)
             entry.costs["local_seconds"] += seconds
             self._save(name, entry)
 
-    def _check(self, name, entry, epoch, key, call, request, headers, small, doubt):
+    def _check(self, name, entry, epoch, key, call, request, headers, small, doubt, hidden):
         answer, _, usage = self.big.ask(request, headers)
         wrong = answer is not None and not entry.settings.guard.same(request["messages"], small, answer)
         with self.lock:
@@ -316,7 +324,7 @@ class Proxy:
             else:
                 entry.group.check(epoch, key, wrong)
                 tokens, cost = savings.tokens(usage, request["messages"], answer), savings.cost_of(usage)
-                self.store.check(call, small, answer, doubt, wrong, tokens, cost)
+                self.store.check(call, hidden.text(small), hidden.text(answer), doubt, wrong, tokens, cost)
                 savings.add(entry.costs, "check", tokens, cost)
                 self._paid(tokens, cost)
                 self._answered(name, entry, key)

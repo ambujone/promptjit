@@ -23,6 +23,7 @@ from promptjit.proxy import Entry, LocalServer, Proxy, Settings, serve
 HERE = os.path.dirname(os.path.abspath(__file__))
 KEY = "secret-key-123"
 SYSTEM = "Sort the message."
+EMAIL, PHONE, CARD, IBAN = "jo@example.com", "+1 555 123 4567", "4111 1111 1111 1111", "DE89 3704 0044 0532 0130 00"
 
 
 class BigHandler(http.server.BaseHTTPRequestHandler):
@@ -380,6 +381,48 @@ class Compiling(ProxyTest):
                 self.assertNotIn(KEY.encode(), f.read(), name)
 
 
+class Privacy(ProxyTest):
+    def files(self):
+        """The bytes of every file that promptjit wrote and of all that the small model got."""
+        state = os.path.join(self.folder.name, "state")
+        names = [os.path.join(root, f) for root, _, files in os.walk(state) for f in files] + [os.path.join(self.model, "seen.txt")]
+        found = {}
+        for name in names:
+            with open(name, "rb") as f:
+                found[name] = f.read()
+        return found
+
+    def logged(self, query):
+        db = sqlite3.connect(os.path.join(self.folder.name, "state", "calls.db"))
+        try:
+            return db.execute(query).fetchall()
+        finally:
+            db.close()
+
+    def test_personal_data_reaches_the_big_model_and_the_app_but_no_file(self):
+        self.start()
+        for i in range(5000, 5010):  # the small model answers with the email, which it only saw as a placeholder
+            self.assertEqual(self.answer(f"{EMAIL} {self.word(i)} {PHONE} {CARD} {IBAN}")[0], EMAIL)
+            self.assertIn(EMAIL.encode(), self.big.seen[-1][2])
+        self.wait(lambda: (self.group()["shadow_progress"] or {}).get("calls") == 5)  # the group is hot after 5 calls
+        self.take_over()
+        self.assertEqual(self.answer(f"{EMAIL} {self.word(6000)}"), (EMAIL, True))
+        self.stop()
+        request, answer = self.logged("SELECT request, answer FROM calls ORDER BY id DESC LIMIT 1")[0]
+        self.assertEqual((json.loads(request)["messages"][1]["content"], answer), ("[EMAIL_1] " + self.word(6000), "[EMAIL_1]"))
+        compared = self.logged("SELECT small, big, wrong FROM checks JOIN calls ON calls.id = checks.call WHERE served = 'big' AND request LIKE '%[EMAIL_1]%'")
+        self.assertEqual(compared, [("[EMAIL_1]", "[EMAIL_1]", 0)] * 5)
+        for name, data in self.files().items():
+            for value in (EMAIL, PHONE, CARD, IBAN):
+                self.assertNotIn(value.encode(), data, name)
+
+    def test_redaction_can_be_turned_off(self):
+        self.start(redact=False)
+        self.answer(f"{self.word(1)} {EMAIL}")
+        self.stop()
+        self.assertIn(EMAIL, self.logged("SELECT request FROM calls")[0][0])
+
+
 class Tokens(ProxyTest):
     def test_each_call_keeps_its_tokens_and_the_time_of_the_small_model(self):
         self.start()
@@ -546,6 +589,15 @@ class Training(ProxyTest):
         self.shadowed(449, 450)
         self.assertEqual((self.group()["phase"], self.group()["takeover_proof"]["separate"]), ("live", 150))
         self.assertEqual(len(self.status()["groups"]), 1)  # the live calls joined the group of the old ones
+
+    def test_the_training_gets_placeholders_and_no_personal_data(self):
+        self.start()
+        self.send(0, 300, f" {EMAIL}")
+        self.ends("swapped in")
+        chats = self.trained_on(self.group()["model"])
+        self.assertEqual({chat[1]["content"].split(" ", 2)[2] for chat in chats}, {"[EMAIL_1]"})
+        with open(os.path.join(self.group()["model"], "model.safetensors"), "rb") as f:
+            self.assertNotIn(EMAIL.encode(), f.read())
 
     def test_a_restart_keeps_the_trained_model(self):
         self.start()

@@ -13,13 +13,14 @@ from .access import Access, loopback, read_keys
 from .big import Big, read_key
 from .guard import Guard
 from .local import Local, stop_leftovers
-from .logs import read
+from .logs import Call, read
 from .proxy import Proxy, Settings, serve
+from .redact import Redactor, read_patterns
 from .store import Store
 from .train import AFTER, LATEST, Trainer
 
 KEYS = {"port", "state_dir", "big_model", "frugl", "frugl_args", "local_timeout", "hot_after", "limit", "groups", "train", "local_cost_per_hour",
-        "team_keys", "calls_per_minute", "spend_per_day"}
+        "team_keys", "calls_per_minute", "spend_per_day", "redact"}
 BIG_KEYS = {"base_url", "model", "key_env", "key_file", "timeout", "price"}
 GROUP_KEYS = {"name", "match", "model", "limit", "check", "small_system"}
 TRAIN_KEYS = {"base", "after", "again_after", "args"}
@@ -53,6 +54,18 @@ def price_of(big):
     return {k: money(v, f"big_model.price.{k}") for k, v in price.items()}
 
 
+def redactor_of(config, folder):
+    """redact: true (the default), false or {"patterns": FILE, "built_in": true}."""
+    value = config.get("redact", True)
+    if isinstance(value, bool):
+        return Redactor(built_in=value)
+    if not isinstance(value, dict):
+        raise ValueError('redact must be true, false or {"patterns": "a file"}')
+    known(value, {"patterns", "built_in"}, "redact")
+    patterns = read_patterns(os.path.join(folder, os.path.expanduser(value["patterns"]))) if "patterns" in value else []
+    return Redactor(patterns, bool(value.get("built_in", True)))
+
+
 def build(config, folder):
     """Returns the proxy with its local servers started. Paths in the config are relative to `folder`."""
     path = lambda p: os.path.join(folder, os.path.expanduser(p))
@@ -73,6 +86,7 @@ def build(config, folder):
         raise ValueError("spend_per_day must be a number of dollars, more than 0")
     if spend is not None and price is None:
         raise ValueError("spend_per_day needs big_model.price for the calls whose API reports no cost")
+    redactor = redactor_of(config, folder)
     state_dir, limit = state_dir_of(config, folder), limit_of(config.get("limit", 0.05))
     frugl, settings = config.get("frugl", "frugl"), []
     if os.sep in frugl:
@@ -105,7 +119,7 @@ def build(config, folder):
     upstream = Big(big["base_url"], key, big.get("timeout", 120))
     return Proxy(upstream, store, settings, Settings(None, "", limit, Guard(), None, None), new_local, config.get("hot_after", 50),
                  big["model"], trainer, (train.get("after", AFTER), train.get("again_after", 500)) if train else None, price=price, hourly=hourly,
-                 spend_per_day=spend)
+                 spend_per_day=spend, redactor=redactor)
 
 
 def access_of(config, folder, host, no_auth):
@@ -131,13 +145,13 @@ def import_logs(config, folder, paths):
     known(config, KEYS, "the config")
     groups = config.get("groups", [])
     name_of = lambda fixed: next((g.get("name") for g in groups if g.get("match", "") in fixed), None)
-    broken, train = [], config.get("train")
+    broken, train, redactor = [], config.get("train"), redactor_of(config, folder)
     try:
         store = Store(state_dir_of(config, folder))
     except ValueError as e:
         raise ValueError(f"{e}. Stop it first and then import") from None
     try:
-        added = check.load(store, read(paths, broken), config.get("big_model", {}).get("model"), name_of,
+        added = check.load(store, redacted(read(paths, broken), redactor), config.get("big_model", {}).get("model"), name_of,
                            (train or {}).get("after", AFTER))
     finally:
         store.close()
@@ -152,6 +166,13 @@ def import_logs(config, folder, paths):
           f"answered {config.get('hot_after', 50)} new calls of it.")
     print(f"To train one now: python3 -m promptjit {sys.argv[1]} train GROUP")
     print("The small model still has to pass the trial on new calls before it answers any.")
+
+
+def redacted(calls, redactor):
+    """The calls with their requests and answers redacted, as the proxy keeps them."""
+    for call in calls:
+        hidden = redactor.start()
+        yield Call(hidden.request(call.request), hidden.text(call.answer), call.usage, call.cost)
 
 
 def check_logs(args):
