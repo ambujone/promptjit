@@ -1,0 +1,125 @@
+"""Old calls of the big model: which prompts repeat and if they could move to a small model.
+
+    python3 -m promptjit check FILE...  shows it and changes nothing
+
+Calls are grouped as the proxy groups them. See logs.py for the kinds of file.
+"""
+import collections
+
+from . import prompts
+from .train import AFTER, LATEST
+
+SHOWN = 15  # prompts in the table
+WHY = {"tools": "use tools", "several answers": "ask for several answers", "token probabilities": "ask for token probabilities",
+       "images or audio": "send images or audio", "no fixed prompt": "have no fixed prompt", "not a chat": "are not chat calls"}
+
+
+def grouped(calls, model=None):
+    """Yields (call, request, group, fixed, key) for each call, or (call, request, None, reason, None) for one that only the big
+    model can answer. model: the one the proxy adds to a request without one."""
+    for call in calls:
+        request = call.request if model is None or "model" in call.request else dict(call.request, model=model)
+        parts = prompts.split(request)
+        if parts is None:
+            yield call, request, None, prompts.big_only(request), None
+        else:
+            yield call, request, prompts.group_id(request, parts[0]), parts[0], prompts.message_key(parts[1])
+
+
+def can_train(separate, after=AFTER):
+    """yes: training starts by itself. by hand: enough for a training the user starts. not yet: too few."""
+    return "yes" if separate >= after else "by hand" if separate >= LATEST else "not yet"
+
+
+def count(n, one, many=None):
+    return f"{n:,} {one if n == 1 else many or one + 's'}"
+
+
+def share(part, whole):
+    return f"{100 * part / whole:.0f}%" if whole else "0%"
+
+
+def why_big(reasons):
+    """'80 use tools and 3 have no fixed prompt'"""
+    parts = [f"{n:,} {WHY[reason]}" for reason, n in reasons.most_common()]
+    return ", ".join(parts[:-1]) + " and " + parts[-1] if len(parts) > 1 else parts[0]
+
+
+def check(calls, broken, paths, out=print):
+    """Prints which prompts in old calls repeat and if they have enough answers to train."""
+    groups, reasons, total = {}, collections.Counter(), dict(calls=0, tokens=0, cost=0.0)
+    with_tokens = with_cost = False
+    for call, request, group, fixed, key in grouped(calls):
+        total["calls"] += 1
+        total["tokens"] += call.tokens or 0
+        total["cost"] += call.cost or 0
+        with_tokens |= call.tokens is not None
+        with_cost |= call.cost is not None
+        if group is None:
+            reasons[fixed] += 1
+            continue
+        g = groups.setdefault(group, dict(fixed=fixed, model=request.get("model"), calls=0, keys=set(), tokens=0, cost=0.0, missing=0))
+        g["calls"] += 1
+        g["tokens"] += call.tokens or 0
+        g["cost"] += call.cost or 0
+        if call.answer is None:
+            g["missing"] += 1
+        else:
+            g["keys"].add(key)
+
+    out(f"Read {count(total['calls'], 'call')} from {count(len(paths), 'file')}.")
+    if broken:
+        out(f"{count(len(broken), 'line')} could not be read:")
+        for line in broken[:5]:
+            out(f"  {line}")
+        if len(broken) > 5:
+            out(f"  and {len(broken) - 5:,} more")
+    if not total["calls"]:
+        return
+
+    ranked = sorted(groups.values(), key=lambda g: (-g["calls"], -len(g["keys"])))
+    repeat = [g for g in ranked if g["calls"] > 1]
+    models = len({g["model"] for g in ranked}) > 1
+    if repeat:
+        out("")
+        out("Prompts that repeat with the busiest first. A message counts once with its near copies.")
+        head = ["calls", "messages"] + ["tokens"] * with_tokens + ["spend"] * with_cost + ["can train", "prompt"]
+        rows = []
+        for g in repeat[:SHOWN]:
+            text = " ".join(g["fixed"].split())
+            text = (f"{g['model']}: " if models else "") + (text[:60] + "..." if len(text) > 60 else text)
+            rows.append([f"{g['calls']:,}", f"{len(g['keys']):,}"] + [tokens(g["tokens"])] * with_tokens +
+                        [f"${g['cost']:,.2f}"] * with_cost + [can_train(len(g["keys"])), text])
+        widths = [max(len(row[i]) for row in [head] + rows) for i in range(len(head))]
+        for row in [head] + rows:  # numbers to the right
+            out("  " + "  ".join([c.rjust(w) for c, w in zip(row[:-2], widths)] + [row[-2].ljust(widths[-2]), row[-1]]))
+        rest = repeat[SHOWN:]
+        if rest:
+            out(f"  and {count(len(rest), 'more prompt')} with {count(sum(g['calls'] for g in rest), 'call')}")
+        out(f"can train: yes means {AFTER:,} or more separate messages with an answer. Training then starts by itself.")
+        out(f"by hand means {LATEST} to {AFTER - 1:,}. That is enough for a training that you start. not yet means fewer.")
+    once = len(ranked) - len(repeat)
+    if once:
+        out(f"{count(once, 'prompt')} came only once.")
+    missing = sum(g["missing"] for g in ranked)
+    if missing:
+        out(f"{count(missing, 'call')} in these prompts {'has' if missing == 1 else 'have'} no whole answer in the log. "
+            "The answer was cut off or the call failed.")
+    if reasons:
+        n = sum(reasons.values())
+        out(f"Only the big model can answer {count(n, 'call')} ({share(n, total['calls'])}): {why_big(reasons)}.")
+
+    ready = [g for g in ranked if can_train(len(g["keys"])) != "not yet"]
+    line = f"Prompts that could train hold {share(sum(g['calls'] for g in ready), total['calls'])} of the calls"
+    if with_cost:
+        line += f" and {share(sum(g['cost'] for g in ready), total['cost'])} of the spend"
+    elif with_tokens:
+        line += f" and {share(sum(g['tokens'] for g in ready), total['tokens'])} of the tokens"
+    out("")
+    out(line + ".")
+    out("This cannot tell if a small model will be good enough for them. promptjit finds that out in a trial on new calls. "
+        "Until the small model passes it the big model answers every call.")
+
+
+def tokens(n):
+    return f"{n / 1e6:.1f}M" if n >= 1e6 else f"{n / 1e3:.1f}K" if n >= 1e4 else f"{n:,}"
