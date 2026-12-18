@@ -18,7 +18,7 @@ from promptjit import demo
 from promptjit.__main__ import build
 from promptjit.big import answer_of
 from promptjit.guard import Guard
-from promptjit.proxy import Entry, Proxy, Settings, serve
+from promptjit.proxy import Entry, LocalServer, Proxy, Settings, serve
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KEY = "secret-key-123"
@@ -83,7 +83,7 @@ class BigHandler(http.server.BaseHTTPRequestHandler):
 
 class ProxyTest(unittest.TestCase):
     def setUp(self):
-        self.big = http.server.ThreadingHTTPServer(("127.0.0.1", 0), BigHandler)
+        self.big = LocalServer(("127.0.0.1", 0), BigHandler)
         self.big.daemon_threads = True
         self.big.seen, self.big.cost = [], None
         threading.Thread(target=self.big.serve_forever, daemon=True).start()
