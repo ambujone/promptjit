@@ -52,7 +52,7 @@ class BigHandler(http.server.BaseHTTPRequestHandler):
             time.sleep(2)
         answer = text.split()[0]
         if not request.get("stream"):
-            reply = dict(id="b1", object="chat.completion", model="big-1", extra={"kept": 1},
+            reply = dict(id="b1", object="chat.completion", model="big-1", extra={"kept": 1}, usage=dict(prompt_tokens=7, completion_tokens=1),
                          choices=[dict(index=0, message=dict(role="assistant", content=answer), finish_reason="stop")])
             return self.send(200, json.dumps(reply).encode(), Content_Type="application/json")
         self.send_response(200)
@@ -60,11 +60,14 @@ class BigHandler(http.server.BaseHTTPRequestHandler):
         self.send_header("Transfer-Encoding", "chunked")
         self.end_headers()
         parts = [dict(delta=dict(content=c), index=0, finish_reason=None) for c in answer] + [dict(delta={}, index=0, finish_reason="stop")]
-        for i, part in enumerate(parts):
+        chunks = [dict(model="big-1", choices=[part]) for part in parts]
+        if (request.get("stream_options") or {}).get("include_usage"):
+            chunks.append(dict(model="big-1", choices=[], usage=dict(prompt_tokens=9, completion_tokens=len(answer))))
+        for i, chunk in enumerate(chunks):
             if "cut" in text and i == 2:
                 self.close_connection = True
                 return
-            data = b"data: " + json.dumps(dict(model="big-1", choices=[part])).encode() + b"\n\n"
+            data = b"data: " + json.dumps(chunk).encode() + b"\n\n"
             self.wfile.write(b"%x\r\n%s\r\n" % (len(data), data))
             self.wfile.flush()
             if "gradual" in text:
@@ -350,6 +353,31 @@ class Compiling(ProxyTest):
                 self.assertNotIn(KEY.encode(), f.read(), name)
 
 
+class Tokens(ProxyTest):
+    def test_each_call_keeps_its_tokens_and_the_time_of_the_small_model(self):
+        self.start()
+        self.ask("abc")
+        self.ask("def", stream=True, stream_options=dict(include_usage=True))
+        self.ask("ghij", stream=True)  # no usage, so they are counted from the text
+        self.ask("x limited")
+        self.take_over()
+        for i in range(3000, 3100):
+            self.answer(self.word(i))
+        self.wait(lambda: self.group()["checked_error"]["calls"] > 0)
+        self.stop()
+        db = sqlite3.connect(os.path.join(self.folder.name, "state", "calls.db"))
+        rows = db.execute("SELECT prompt_tokens, completion_tokens, guessed FROM calls ORDER BY id LIMIT 4").fetchall()
+        self.assertEqual(rows, [(7, 1, 0), (9, 3, 0), (6, 1, 1), (None, None, None)])
+        local = db.execute("SELECT prompt_tokens, completion_tokens, guessed, local_seconds FROM calls WHERE served = 'local'").fetchall()
+        self.assertEqual({row[:3] for row in local}, {(1, 1, 0)})
+        self.assertTrue(all(row[3] > 0 for row in local))
+        shadow = db.execute("SELECT count(*) FROM calls WHERE served = 'big' AND local_seconds > 0").fetchone()[0]
+        self.assertGreaterEqual(shadow, 150)
+        checks = db.execute("SELECT DISTINCT checks.prompt_tokens, checks.completion_tokens, checks.guessed FROM checks "
+                            "JOIN calls ON calls.id = checks.call WHERE served = 'local'").fetchall()
+        self.assertEqual(checks, [(7, 1, 0)])
+
+
 class Training(ProxyTest):
     def start(self, model=None, after=300, **more):
         base = os.path.join(self.folder.name, "base")
@@ -539,10 +567,18 @@ class Answers(unittest.TestCase):
     def test_only_whole_answers_count(self):
         for end, wanted in (("stop", "ab"), ("eos", "ab"), ("length", None), ("content_filter", None), (None, None)):
             plain = dict(model="m", choices=[dict(message=dict(content="ab"), finish_reason=end)])
-            self.assertEqual(answer_of(json.dumps(plain), False), (wanted, "m"))
+            self.assertEqual(answer_of(json.dumps(plain), False), (wanted, "m", None))
             parts = [dict(model="m", choices=[dict(delta=dict(content=c), finish_reason=e)]) for c, e in (("a", None), ("b", end))]
             stream = "".join(f"data: {json.dumps(p)}\n\n" for p in parts) + "data: [DONE]\n\n"
-            self.assertEqual(answer_of(stream.encode(), True), (wanted, "m"))
+            self.assertEqual(answer_of(stream.encode(), True), (wanted, "m", None))
+
+    def test_the_usage_is_read_even_from_a_cut_answer(self):
+        usage = dict(prompt_tokens=5, completion_tokens=2)
+        plain = dict(model="m", usage=usage, choices=[dict(message=dict(content="ab"), finish_reason="length")])
+        self.assertEqual(answer_of(json.dumps(plain), False), (None, "m", usage))
+        parts = [dict(model="m", choices=[dict(delta=dict(content="ab"), finish_reason="stop")]), dict(model="m", choices=[], usage=usage)]
+        stream = "".join(f"data: {json.dumps(p)}\n\n" for p in parts) + "data: [DONE]\n\n"
+        self.assertEqual(answer_of(stream.encode(), True), ("ab", "m", usage))
 
 
 class Config(unittest.TestCase):
@@ -582,7 +618,7 @@ class FullDisk(unittest.TestCase):
     def test_the_app_gets_the_big_answer_when_the_log_fails(self):
         class Store:
             groups = dict
-            def call(self, *args):
+            def call(self, *args, **more):
                 raise sqlite3.OperationalError("disk is full")
 
         class Small:
@@ -597,7 +633,7 @@ class FullDisk(unittest.TestCase):
             @classmethod
             def forward(cls, *args):
                 cls.answered += 1
-                return 200, None, None
+                return 200, None, None, None
 
         proxy = Proxy(None, Store(), [], Settings("all", "", 0.05, Guard({"allowed": ["a"]}), "m", None),
                       lambda folder: Small(), hot_after=0)

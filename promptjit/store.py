@@ -5,6 +5,8 @@ import os
 import sqlite3
 import time
 
+from .savings import guess
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS calls (id INTEGER PRIMARY KEY, time REAL, grp TEXT, key TEXT, served TEXT, model TEXT,
                                   status INTEGER, request TEXT, answer TEXT, note TEXT);
@@ -13,6 +15,11 @@ CREATE TABLE IF NOT EXISTS groups (id TEXT PRIMARY KEY, state TEXT);
 CREATE TABLE IF NOT EXISTS points (grp TEXT, phase TEXT, point TEXT);
 CREATE INDEX IF NOT EXISTS points_of ON points (grp);
 """
+# Added later, so an old file gets them too. The tokens of a call are those of the model that answered it. In checks they are
+# the big model's tokens of a check of a local answer. `guessed` is 1 when they were counted from the text. local_seconds is
+# the time that the small model spent on the call, also when its answer was not used.
+COLUMNS = {"calls": ("prompt_tokens INTEGER", "completion_tokens INTEGER", "guessed INTEGER", "local_seconds REAL"),
+           "checks": ("prompt_tokens INTEGER", "completion_tokens INTEGER", "guessed INTEGER")}
 
 
 class Store:
@@ -31,14 +38,56 @@ class Store:
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("PRAGMA synchronous=NORMAL")
         self.db.executescript(SCHEMA)
+        self._add_columns()
 
-    def call(self, group, key, served, model, status, request, answer, note=None):
-        row = (time.time(), group, key, served, model, status, request, answer, note)
-        return self.db.execute("INSERT INTO calls VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)", row).lastrowid
+    def _add_columns(self):
+        """Adds the token columns to a file of an older promptjit. Its tokens are counted from the text, once."""
+        added = False
+        for table, columns in COLUMNS.items():
+            have = {row[1] for row in self.db.execute(f"PRAGMA table_info({table})")}
+            for column in columns:
+                if column.split()[0] not in have:
+                    self.db.execute(f"ALTER TABLE {table} ADD COLUMN {column}")
+                    added = True
+        if not added:
+            return
+        old = self.db.execute("SELECT id, request, answer FROM calls WHERE served = 'big' AND status = 200 AND prompt_tokens IS NULL")
+        self.db.executemany("UPDATE calls SET prompt_tokens = ?, completion_tokens = ?, guessed = 1 WHERE id = ?",
+                            [(*guess(json.loads(request)["messages"], answer), id) for id, request, answer in old.fetchall()])
+        old = self.db.execute("SELECT checks.rowid, request, big FROM checks JOIN calls ON calls.id = checks.call "
+                              "WHERE served = 'local' AND checks.prompt_tokens IS NULL")
+        self.db.executemany("UPDATE checks SET prompt_tokens = ?, completion_tokens = ?, guessed = 1 WHERE rowid = ?",
+                            [(*guess(json.loads(request)["messages"], big), id) for id, request, big in old.fetchall()])
+        self.db.commit()
 
-    def check(self, call, small, big, doubt, wrong):
+    def call(self, group, key, served, model, status, request, answer, note=None, tokens=(None, None, None), local_seconds=None):
+        """tokens: (prompt, completion, guessed) of the model that answered."""
+        row = (time.time(), group, key, served, model, status, request, answer, note, *tokens, local_seconds)
+        return self.db.execute("INSERT INTO calls (time, grp, key, served, model, status, request, answer, note, prompt_tokens, "
+                               "completion_tokens, guessed, local_seconds) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", row).lastrowid
+
+    def check(self, call, small, big, doubt, wrong, tokens=(None, None, None)):
+        """tokens: those of the big model when it was asked only to check a local answer."""
         doubt = None if doubt == float("inf") else doubt
-        self.db.execute("INSERT INTO checks VALUES (?, ?, ?, ?, ?, ?)", (call, time.time(), small, big, doubt, wrong))
+        self.db.execute("INSERT INTO checks (call, time, small, big, doubt, wrong, prompt_tokens, completion_tokens, guessed) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", (call, time.time(), small, big, doubt, wrong, *tokens))
+
+    def spent(self, call, seconds):
+        """Adds the time that the small model spent on a call after it was logged."""
+        self.db.execute("UPDATE calls SET local_seconds = coalesce(local_seconds, 0) + ? WHERE id = ?", (seconds, call))
+
+    def totals(self, group):
+        """What the group's calls used so far, in the form of savings.Costs."""
+        big = self.db.execute("SELECT count(*), coalesce(sum(prompt_tokens), 0), coalesce(sum(completion_tokens), 0), "
+                              "coalesce(sum(guessed), 0) FROM calls WHERE grp = ? AND served = 'big' AND prompt_tokens IS NOT NULL",
+                              (group,)).fetchone()
+        local = self.db.execute("SELECT coalesce(sum(served = 'local'), 0), coalesce(sum(local_seconds), 0) FROM calls WHERE grp = ?",
+                                (group,)).fetchone()
+        checks = self.db.execute("SELECT count(*), coalesce(sum(checks.prompt_tokens), 0), coalesce(sum(checks.completion_tokens), 0), "
+                                 "coalesce(sum(checks.guessed), 0) FROM checks JOIN calls ON calls.id = checks.call "
+                                 "WHERE grp = ? AND served = 'local' AND checks.prompt_tokens IS NOT NULL", (group,)).fetchone()
+        return dict(zip(("big_calls", "big_in", "big_out", "big_guessed"), big), local_calls=local[0], local_seconds=local[1],
+                    **dict(zip(("check_calls", "check_in", "check_out", "check_guessed"), checks)))
 
     def answers(self, group):
         """(key, request, answer) of each call that the big model answered, the oldest first. Checked local calls count too."""

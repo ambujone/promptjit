@@ -7,7 +7,7 @@ import re
 BIG_ONLY = ("tools", "functions", "logprobs", "top_logprobs", "audio", "modalities")
 
 
-def _text(message):
+def text_of(message):
     """The text of a message, or None when it holds anything but text."""
     content = message.get("content")
     if isinstance(content, str):
@@ -19,7 +19,7 @@ def _text(message):
 
 def plain(messages):
     """The messages with their text as plain strings and "developer" as "system". split() accepted them before."""
-    return [dict(role="system" if m["role"] == "developer" else m["role"], content=_text(m)) for m in messages]
+    return [dict(role="system" if m["role"] == "developer" else m["role"], content=text_of(m)) for m in messages]
 
 
 def split(request):
@@ -33,7 +33,7 @@ def split(request):
         return None
     if request.get("n") not in (None, 1) or any(request.get(k) for k in BIG_ONLY):
         return None
-    texts = [_text(m) for m in messages]
+    texts = [text_of(m) for m in messages]
     if None in texts or any(m.get("role") not in ("system", "developer", "user", "assistant") for m in messages):
         return None
     system = [t for m, t in zip(messages, texts) if m["role"] in ("system", "developer")]

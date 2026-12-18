@@ -50,35 +50,38 @@ class Big:
         return reply
 
     def ask(self, request, headers):
-        """One whole reply as (answer, model). The answer is None if there is no usable one."""
+        """One whole reply as (answer, model, usage). The answer is None if there is no usable one."""
         body = {k: v for k, v in request.items() if k not in ("stream", "stream_options")}
         try:
             reply = self.open("POST", "/chat/completions", json.dumps(body).encode(), headers)
             try:
-                return answer_of(reply.read(), False) if reply.status == 200 else (None, None)
+                return answer_of(reply.read(), False) if reply.status == 200 else (None, None, None)
             finally:
                 reply.connection.close()
         except (OSError, http.client.HTTPException):
-            return None, None
+            return None, None, None
 
 
 def answer_of(data, stream):
-    """(answer, model) of a reply body. The answer is None if it broke off or is not plain text."""
+    """(answer, model, usage) of a reply body. The answer is None if it broke off or is not plain text.
+
+    usage is the reply's token count, or None. A stream has it only when the app asked for it with stream_options.
+    """
     try:
         if not stream:
             reply = json.loads(data)
             choice = reply["choices"][0]
             whole = choice.get("finish_reason") and choice["finish_reason"] not in CUT
-            return choice["message"].get("content") if whole else None, reply.get("model")
-        text, model, end = [], None, None
+            return choice["message"].get("content") if whole else None, reply.get("model"), reply.get("usage")
+        text, model, end, usage = [], None, None, None
         for line in data.decode("utf-8", "replace").split("\n"):
             if not line.startswith("data:") or line[5:].strip() == "[DONE]":
                 continue
             chunk = json.loads(line[5:])
-            model = chunk.get("model") or model
+            model, usage = chunk.get("model") or model, chunk.get("usage") or usage
             for choice in chunk.get("choices") or []:
                 text.append((choice.get("delta") or {}).get("content") or "")
                 end = choice.get("finish_reason") or end
-        return "".join(text) if end and end not in CUT and any(text) else None, model
+        return "".join(text) if end and end not in CUT and any(text) else None, model, usage
     except (ValueError, KeyError, TypeError, IndexError, AttributeError):
-        return None, None
+        return None, None, None
