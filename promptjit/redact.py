@@ -3,7 +3,10 @@
 Each value becomes a placeholder such as [EMAIL_1]. The same value gets the same placeholder within one call. The small model
 learns and answers with the placeholders, and its answer gets the values of its call back before the app sees it.
 """
+import bisect
 import re
+
+from . import dates
 
 PLACEHOLDER = re.compile(r"\[[A-Z][A-Z0-9_]*_\d+\]")
 NAME = re.compile(r"[A-Z][A-Z0-9_]*")
@@ -27,32 +30,74 @@ class Numbers:
     """Numbers written in parts, such as 4111 1111 1111 1111. A run of parts can hold several numbers or none.
 
     last(parts, i) returns the last part of the longest number that starts with part i, or None. A part is (start, end, text).
-    With `read` it has read(text) in place of the text.
+    With `read` it has read(text) in place of the text. Parts of a date or a time belong to no number when `dates` is true.
     """
 
-    def __init__(self, run, part, last, read=str):
-        self.run, self.part, self.last, self.read = re.compile(run), re.compile(part), last, read
+    def __init__(self, run, part, last, read=str, dates=False):
+        self.run, self.part, self.last, self.read, self.dates = re.compile(run), re.compile(part), last, read, dates
 
     def sub(self, replace, text):
-        out, done = [], 0
+        out, done, found, starts = [], 0, None, None
         for run in self.run.finditer(text):
             if run.end() - run.start() < SHORTEST:
                 continue
             parts = [(*m.span(), self.read(m[0])) for m in self.part.finditer(text, *run.span())]
-            i = 0
-            while i < len(parts):
-                last = self.last(parts, i)
-                if last is not None:
-                    start, end = parts[i][0], parts[last][1]
-                    out += [text[done:start], replace(text[start:end])]
-                    done, i = end, last
-                i += 1
+            if all(self.last(parts, i) is None for i in range(len(parts))):
+                continue
+            stretches = [parts]
+            if self.dates:
+                if found is None:  # only now, since most texts hold no number to compare with
+                    found = dates.spans(text)
+                    starts = [start for start, _, _ in found]
+                first = max(bisect.bisect_right(starts, run.start()) - 1, 0)
+                stretches = without_dates(parts, found[first:bisect.bisect_left(starts, run.end())])
+            for stretch in stretches:
+                i = 0
+                while i < len(stretch):
+                    last = self.last(stretch, i)
+                    if last is not None:
+                        start, end = stretch[i][0], stretch[last][1]
+                        out += [text[done:start], replace(text[start:end])]
+                        done, i = end, last
+                    i += 1
         return "".join(out) + text[done:]
+
+
+def without_dates(parts, found):
+    """The stretches of parts between the dates and times in `found`, which are those of dates.spans() near the parts."""
+    groups, k = [], 0  # [the date or None, its parts]
+    for part in parts:
+        while k < len(found) and found[k][1] <= part[0]:
+            k += 1
+        date = found[k] if k < len(found) and found[k][0] < part[1] else None
+        if groups and groups[-1][0] == date:
+            groups[-1][1].append(part)
+        else:
+            groups.append([date, [part]])
+    stretches, joined = [], False  # joined: the last part before was no date
+    for i, (date, group) in enumerate(groups):
+        if date is not None:
+            before, after = ([] if not 0 <= j < len(groups) or groups[j][0] else groups[j][1] for j in (i - 1, i + 1))
+            rest = [sum(len(p[2].strip("+()")) for p in side) for side in (before, after)]
+            # Too few digits for a number of their own next to it: then it is part of a phone number, as in +49 30 12-10-2012
+            if date[2]:
+                is_date = not (0 < rest[0] < SHORTEST and any(c in p[2] for p in before for c in "+("))
+            else:
+                is_date = not any(0 < n < SHORTEST for n in rest)
+            if is_date:
+                joined = False
+                continue
+        if joined:
+            stretches[-1] += group
+        else:
+            stretches.append(list(group))
+        joined = True
+    return stretches
 
 
 def last_of_phone(parts, i):
     """9 to 15 digits in at most 25 characters. Only the first part or one in brackets may be a single digit, as in +1 or (0)."""
-    start, count, plain, last = parts[i][0], 0, False, None
+    start, count, plain, years, last = parts[i][0], 0, False, True, None
     for j in range(i, len(parts)):
         _, end, text = parts[j]
         n = len(text.strip("+()"))
@@ -60,7 +105,8 @@ def last_of_phone(parts, i):
         if count > 15 or end - start > 25 or plain and n == 1 and "(" not in text:
             break
         plain = plain or "(" not in text
-        if count >= SHORTEST:
+        years = years and n == 4 and text[:2] in ("19", "20")
+        if count >= SHORTEST and not years:  # 2024 2025 2026 is no phone number
             last = j
     return last
 
@@ -110,9 +156,10 @@ def last_of_iban(parts, i):
 BUILT_IN = (
     ("EMAIL", re.compile(r"(?<![\w.%+-])[\w.%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")),
     ("IBAN", Numbers(r"\b[A-Z]{2}\d{2}[A-Z0-9]*(?: [A-Z0-9]+)*\b", r"[A-Z0-9]+", last_of_iban, iban_part)),
-    ("CARD", Numbers(r"(?<![\w.+-])\d+(?:[ -]\d+)*(?![\w-]|\.\d)", r"\d+", last_of_card)),
+    ("CARD", Numbers(r"(?<![\w.+-])\d+(?:[ -]\d+)*(?![\w-]|\.\d)", r"\d+", last_of_card, dates=True)),
     # The parts are split by spaces, hyphens or brackets. IP addresses use dots.
-    ("PHONE", Numbers(r"(?<![\w.+-])\+?\(?\d+\)?(?:(?:[ -]|(?<=\)))\(?\d+\)?)*(?![\w-]|\.\d)", r"\+?\(?\d+\)?", last_of_phone)),
+    ("PHONE", Numbers(r"(?<![\w.+-])\+?\(?\d+\)?(?:(?:[ -]|(?<=\)))\(?\d+\)?)*(?![\w-]|\.\d)", r"\+?\(?\d+\)?", last_of_phone,
+                      dates=True)),
 )
 
 
