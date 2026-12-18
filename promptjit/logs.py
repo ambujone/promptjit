@@ -1,0 +1,94 @@
+"""Reads old calls of the big model from log files, one JSON object per line.
+
+These kinds of line are read, in any mix:
+  OpenAI chat         {"messages": [..., {"role": "assistant", "content": "the answer"}]}
+                      or {"messages": [...], "response": {a chat completion}} or {"request": {...}, "response": {...}}
+  OpenAI batch        the input file {"custom_id", "method", "url", "body"} and the output file
+                      {"custom_id", "response": {"status_code", "body"}}, matched on custom_id
+  LiteLLM             the standard logging payload {"messages", "response", "response_cost", "model", ...}
+A file that ends with .gz is read as gzip.
+"""
+import collections
+import gzip
+import json
+
+from .big import answer_of
+
+# request: the call as the app sent it. answer: the whole text answer or None. tokens and cost: None if the log has none.
+Call = collections.namedtuple("Call", "request answer tokens cost")
+
+
+def read(paths, broken):
+    """Yields the calls in the files, in the order of their lines. Adds "file line N: why" to `broken` for each line it cannot read.
+
+    The calls of a batch come last, in the order of its input file.
+    """
+    batch, answers = {}, {}
+    for path in paths:
+        opener = gzip.open if path.endswith(".gz") else open
+        with opener(path, "rt", encoding="utf-8", errors="replace") as f:
+            for number, line in enumerate(f, 1):
+                if not line.strip():
+                    continue
+                try:
+                    record = json.loads(line)
+                except ValueError:
+                    broken.append(f"{path} line {number}: not JSON")
+                    continue
+                if not isinstance(record, dict):
+                    broken.append(f"{path} line {number}: not a JSON object")
+                elif isinstance(record.get("custom_id"), str) and "body" in record:
+                    batch.setdefault(record["custom_id"], record)
+                elif isinstance(record.get("custom_id"), str) and ("response" in record or "error" in record):
+                    answers[record["custom_id"]] = (record, f"{path} line {number}")
+                else:
+                    call = _call(record.get("standard_logging_object", record))
+                    if call is None:
+                        broken.append(f"{path} line {number}: not a call of a kind promptjit knows")
+                    else:
+                        yield call
+    for custom_id, record in batch.items():
+        response = answers.pop(custom_id, ({}, None))[0].get("response")
+        body = response.get("body") if isinstance(response, dict) and response.get("status_code") == 200 else None
+        yield Call(record["body"] if isinstance(record["body"], dict) else {}, _answer(body), _tokens(body), None)
+    for _, where in answers.values():
+        broken.append(f"{where}: a batch answer without its request. Give the batch input file too")
+
+
+def _call(record):
+    """The call in one line that is not part of a batch, or None."""
+    if not isinstance(record, dict):
+        return None
+    if "response_cost" in record and "messages" in record:  # LiteLLM
+        parameters = record.get("model_parameters") if isinstance(record.get("model_parameters"), dict) else {}
+        request = dict(parameters, model=record.get("model"), messages=record["messages"])
+        tokens = [record.get(k) for k in ("prompt_tokens", "completion_tokens")]
+        cost = record["response_cost"] if isinstance(record["response_cost"], (int, float)) else None
+        answer = _answer(record.get("response")) if record.get("status", "success") == "success" else None
+        return Call(request, answer, sum(tokens) if all(isinstance(t, int) for t in tokens) else None, cost)
+    if isinstance(record.get("request"), dict):
+        return Call(record["request"], _answer(record.get("response")), _tokens(record.get("response")), None)
+    messages = record.get("messages")
+    if not isinstance(messages, list) or not messages:
+        return None
+    request = {k: v for k, v in record.items() if k not in ("response", "usage")}
+    if "response" in record:
+        return Call(request, _answer(record["response"]), _tokens(record["response"]), None)
+    last = messages[-1]
+    if not isinstance(last, dict) or last.get("role") != "assistant":
+        return Call(request, None, _tokens(record), None)
+    answer = last.get("content") if isinstance(last.get("content"), str) and not last.get("tool_calls") else None
+    return Call(dict(request, messages=messages[:-1]), answer, _tokens(record), None)
+
+
+def _answer(response):
+    """The whole text answer of a chat completion, or None."""
+    answer = answer_of(json.dumps(response), False)[0] if isinstance(response, dict) else None
+    return answer if isinstance(answer, str) else None
+
+
+def _tokens(response):
+    """The tokens in and out of a reply or a line with OpenAI's usage, or None."""
+    usage = response.get("usage") if isinstance(response, dict) else None
+    tokens = [usage.get(k) for k in ("prompt_tokens", "completion_tokens")] if isinstance(usage, dict) else [None]
+    return sum(tokens) if all(isinstance(t, int) for t in tokens) else None
