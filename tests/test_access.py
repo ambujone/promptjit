@@ -163,6 +163,19 @@ class Shared(ProxyTest):
         status, reply = self.needs_key("POST", "/train", b"{}")
         self.assertEqual((status, json.loads(reply)["error"]["message"]), (409, "the config has no train part"))
 
+    def test_approve_rollback_and_models_need_a_key_and_the_audit_log_names_the_team(self):
+        self.start()
+        for method, path, body in (("POST", "/approve", "{}"), ("POST", "/rollback", '{"to": "big"}'), ("GET", "/models", None)):
+            self.assertEqual(self.http(method, path, body)[0], 401)
+        self.assertEqual([e["event"] for e in self.audit()], ["settings"])
+        self.key = SUPPORT
+        self.http("POST", "/v1/chat/completions", self.chat_body())
+        self.assertEqual(self.http("GET", "/models")[0], 200)
+        self.assertEqual(self.http("POST", "/approve", "{}")[0], 409)  # nothing waits yet
+        self.assertEqual(self.http("POST", "/rollback", '{"to": "big"}')[0], 200)
+        self.assertEqual((self.audit()[-1]["event"], self.audit()[-1]["team"]), ("rollback", "support"))
+        self.assertTrue(json.loads(self.http("GET", "/models")[2])["groups"][0]["held"])
+
     def test_chat_needs_a_key_and_the_big_model_gets_its_own(self):
         status, reply = self.needs_key("POST", "/v1/chat/completions", self.chat_body())
         self.assertEqual((status, json.loads(reply)["choices"][0]["message"]["content"]), (200, "hello"))
