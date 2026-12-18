@@ -109,9 +109,14 @@ class Entry:
 
 
 class Proxy:
-    def __init__(self, big, store, settings, default, new_local, hot_after=50, model=None, trainer=None, train_after=(2000, 500), seed=None):
-        """settings: a list of Settings. default: the Settings of all other groups. new_local: folder -> Local."""
+    def __init__(self, big, store, settings, default, new_local, hot_after=50, model=None, trainer=None, train_after=(2000, 500), seed=None,
+                 price=None, hourly=None):
+        """settings: a list of Settings. default: the Settings of all other groups. new_local: folder -> Local.
+
+        price: the big model's {"input", "output"} dollars for one million tokens, or None. hourly: the dollars that an hour of the small model costs, or None.
+        """
         self.big, self.store, self.settings, self.default = big, store, settings, default
+        self.price, self.hourly = price, hourly
         self.hot_after, self.model, self.rng = hot_after, model, random.Random(seed)
         self.lock = threading.Lock()  # guards the entries, the store and the counters below
         self.ungrouped = self.shadow_jobs = 0
