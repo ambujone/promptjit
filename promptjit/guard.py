@@ -1,10 +1,14 @@
 """The check that every local answer must pass, and the comparison with the big model's answer."""
 import importlib.util
 import json
+import re
 import traceback
+
+from .redact import PLACEHOLDER
 
 TYPES = {"object": dict, "array": list, "string": str, "boolean": bool, "null": type(None),
          "integer": int, "number": (int, float)}
+UNQUOTED = re.compile(r'("(?:[^"\\]|\\.)*"?)|' + PLACEHOLDER.pattern, re.S)  # group 1 is a string, where a placeholder stays
 NOTES = {"$schema", "$id", "title", "description", "default", "examples"}  # schema words that check nothing
 LABEL_LENGTH = 64  # longest answer that counts as a label
 
@@ -28,6 +32,11 @@ def same(small, big):
     return _plain(small) == _plain(big) if a is None or b is None else a == b
 
 
+def unnumbered(text):
+    """The text with [EMAIL] for [EMAIL_1], so that the shapes of two calls can be compared."""
+    return PLACEHOLDER.sub(lambda m: m[0].rpartition("_")[0] + "]", text)
+
+
 def label(answer):
     """A short answer as a label for the watch on new answers, or None for a long one.
 
@@ -38,15 +47,23 @@ def label(answer):
     return text if len(text) <= LABEL_LENGTH else None
 
 
-def shape(text):
-    """What an answer looks like: the keys and types of its JSON, one line of text or several lines."""
+def shape(text, redaction=None):
+    """What an answer looks like: the keys and types of its JSON, one line of text or several lines.
+
+    Shapes are kept on the disk, so personal data in a key becomes a placeholder without its number, such as [EMAIL].
+    redaction: that of the call. None for a logged answer, which is redacted already. A placeholder that stands there for a
+    number without quotes counts as a number.
+    """
     def of(value):
         if isinstance(value, dict):
-            return {k: of(v) for k, v in sorted(value.items())}
+            parts = [(unnumbered(redaction.text(k) if redaction else k), of(v)) for k, v in value.items()]
+            return dict(sorted(parts, key=lambda part: (part[0], json.dumps(part[1]))))
         if isinstance(value, list):
             return [of(value[0])] if value else []
         return "number" if type(value) in (int, float) else type(value).__name__
     value = _parse(text)
+    if value is None and redaction is None:
+        value = _parse(UNQUOTED.sub(lambda m: m[1] or "0", text))
     if value is not None:
         return json.dumps(of(value))
     return "empty" if not text.strip() else "lines" if "\n" in text.strip() else "line"
@@ -119,8 +136,8 @@ class Guard:
     def wrong_means(self):
         return "your same() function says no" if hasattr(self.user, "same") else "different from the big model"
 
-    def ok(self, messages, answer, shapes):
-        """shapes: the shapes of the big model's answers so far, for the default check."""
+    def ok(self, messages, answer, shapes, redaction=None):
+        """shapes: the shapes of the big model's answers so far, for the default check. redaction: as in shape()."""
         if not answer.strip():
             return False
         if self.schema is not None:
@@ -132,7 +149,7 @@ class Guard:
             return _plain(answer) in self.allowed
         if hasattr(self.user, "check"):
             return self._ask_user(self.user.check, messages, answer)
-        return shape(answer) in shapes
+        return shape(answer, redaction) in shapes
 
     def same(self, messages, small, big):
         if hasattr(self.user, "same"):

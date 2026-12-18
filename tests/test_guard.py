@@ -4,6 +4,7 @@ import unittest
 
 from promptjit.guard import Guard, label, same, shape
 from promptjit.prompts import big_only, group_id, message_key, split
+from promptjit.redact import Redactor
 
 
 def ask(*messages, **more):
@@ -55,6 +56,17 @@ class Checks(unittest.TestCase):
         self.assertFalse(Guard().ok([], '{"a": 1}', shapes))
         self.assertFalse(Guard().ok([], "some text", shapes))
         self.assertFalse(Guard().ok([], "  ", [shape("")]))
+
+    def test_a_shape_holds_no_personal_data(self):
+        shapes = [shape('{"bob@x.io": 3, "n": 1}', Redactor().start())]
+        self.assertEqual(shapes, ['{"[EMAIL]": "number", "n": "number"}'])
+        hidden = Redactor().start()
+        hidden.text("from amy@y.org and bob@x.io")  # bob is [EMAIL_2] in this call
+        self.assertTrue(Guard().ok([], '{"n": 2, "bob@x.io": 5}', shapes, hidden))
+        self.assertFalse(Guard().ok([], '{"n": 2, "bob": 5}', shapes, hidden))
+        self.assertTrue(Guard().ok([], '{"[EMAIL_1]": 3, "n": 1}', shapes))  # a logged answer
+        self.assertTrue(Guard().ok([], '{"[EMAIL_1]": [PHONE_1], "n": 1}', shapes))  # its number was a long one
+        self.assertEqual(shape('{"b": 1, "a": "x"}', hidden), '{"a": "str", "b": "number"}')
 
     def test_same(self):
         self.assertTrue(same('{"a": 1, "b": 2}', '{"b":2,"a":1}'))
