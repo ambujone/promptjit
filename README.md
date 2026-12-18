@@ -325,11 +325,13 @@ Each version has a report as JSON and as a short model card in Markdown. A train
 - the trial: the calls it was sure about, the wrong ones, the error rate and its upper bound at 98.75% confidence next to your limit
 - when it was approved, when it started and stopped serving, why it stopped and the checked error at that point
 
-These commands talk to the promptjit that runs. `POST /approve` with `{"group": "name or id"}` does the same as the command. `POST /rollback` also takes `"to"` with a version number or `"big"`. `GET /models` lists the versions. With [team keys](#share-it-with-a-team) all three need a key. There are no roles yet, so any team key can approve or roll back.
+If a report cannot be written promptjit prints why and tries again at the next change of the group.
+
+These commands talk to the promptjit that runs. `POST /approve` with `{"group": "name or id"}` does the same as the command. `POST /rollback` also takes `"to"` with a version number or `"big"`. `GET /models` lists the versions. With [team keys](#share-it-with-a-team) all three need a key. There are no roles yet, so any team key can approve or roll back. A [private](#what-promptjit-keeps) group is never approved or rolled back and gets an error instead.
 
 ### Audit log
 
-`~/.promptjit/audit.jsonl` gets one line for each approval, rollback, training started by hand, trained model and change of phase. At the start it also gets a line if the settings changed. An approval, a rollback and a training started by hand name the team whose key was used. A settings line holds the settings that decide which model serves and who may call but never a key. Each line holds the SHA-256 of the line before it. This checks the chain:
+`~/.promptjit/audit.jsonl` gets one line for each approval, rollback, training started by hand, trained model, change of phase and [delete](#what-promptjit-keeps). At the start it also gets a line if the settings changed. An approval, a rollback and a training started by hand name the team whose key was used. A settings line holds the settings that decide which model serves and who may call but never a key. The texts in it are [redacted](#what-promptjit-keeps), so a change inside a redacted value gets no line. Each line holds the SHA-256 of the line before it. This checks the chain:
 
 ```
 python3 -m promptjit my-config.json audit verify
@@ -342,6 +344,8 @@ python3 -m promptjit my-config.json audit verify HASH
 ```
 
 Without such a hash the chain cannot show that the last line was changed or that lines at the end were removed. Someone who can write the file can also write a whole new chain. Send the lines to a SIEM or another system if you need proof.
+
+If the line of an approval, a rollback, a training started by hand or a delete cannot be written the command fails and nothing changes. A call never waits for the audit log. If the line of an automatic change cannot be written promptjit prints why and writes it once it can. The line keeps the time of the change.
 
 ## How it decides
 
@@ -461,11 +465,13 @@ python3 -m promptjit my-config.json --keep-days 30
 
 ```
 python3 -m promptjit my-config.json delete --before 2026-12-01       # the text of the calls before that day
-python3 -m promptjit my-config.json delete --group "bank messages"   # all of one group and the models trained for it
-python3 -m promptjit my-config.json delete --all                     # all calls, groups and trained models
+python3 -m promptjit my-config.json delete --group "bank messages"   # all of one group, the models trained for it and their reports
+python3 -m promptjit my-config.json delete --all                     # all calls, groups, trained models and reports
 ```
 
 `--group` and `--before` together remove the text of one group's calls before that day. A group is named as in the config or by its id from `/status`. Calls of today that you delete with `--group` or `--all` no longer count toward `spend_per_day`.
+
+The [audit log](#audit-log) stays and gets a line for each `delete`, so its chain stays whole. It holds no messages or answers. It still names the ids of the deleted groups, the folders of their models and the redacted settings of that time. If you want that gone too delete `audit.jsonl` while promptjit is stopped. The next start begins a new chain. A model folder that you brought yourself also stays.
 
 promptjit overwrites the removed text in the file. It empties the SQLite journal too. If another program reads the file at that time the journal can keep the text and promptjit says so. promptjit cannot remove copies in backups or disk snapshots.
 
