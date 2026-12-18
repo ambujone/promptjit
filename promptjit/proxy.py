@@ -32,6 +32,7 @@ PAGE = os.path.join(os.path.dirname(__file__), "dashboard.html")
 CHAT = "/v1/chat/completions"
 START_TIMEOUT = 600  # seconds for a new model's server to start
 BUSY = ("queued", "preparing", "training", "testing")  # the states of a training that has not ended
+DAY = 24 * 3600
 TRAINING = dict.fromkeys(("state", "started", "ended", "examples", "context", "step", "steps", "loss", "seconds_left", "held_out", "error"))
 
 
@@ -141,12 +142,13 @@ class Entry:
 
 class Proxy:
     def __init__(self, big, store, settings, default, new_local, hot_after=50, model=None, trainer=None, train_after=(2000, 500), seed=None,
-                 price=None, hourly=None, spend_per_day=None, redactor=None):
+                 price=None, hourly=None, spend_per_day=None, redactor=None, keep_days=None):
         """settings: a list of Settings. default: the Settings of all other groups. new_local: folder -> Local.
 
         price: the big model's {"input", "output"} dollars for one million tokens, or None. hourly: the dollars that an hour of the small model costs, or None.
         spend_per_day: the most dollars for the big model in one day (UTC), or None. It needs the price.
         redactor: what it takes out of the text that it keeps. The built-in rules by default.
+        keep_days: the text of older calls is removed at the start and once a day. None keeps it.
         """
         self.big, self.store, self.settings, self.default = big, store, settings, default
         self.redactor = redactor or Redactor()
@@ -160,6 +162,9 @@ class Proxy:
         self.closing = threading.Event()
         self.spend = None if spend_per_day is None else Spend(spend_per_day, store.spent_since(Spend.start_of_today(), price))
         self.entries = {}
+        if keep_days:
+            store.forget(time.time() - keep_days * DAY)
+            threading.Thread(target=self._keep, args=(keep_days,), daemon=True).start()
         found = {name: (state["fixed"], state) for name, state in store.groups().items()}
         found.update({name: (prompts.split(json.loads(request))[0], None) for name, request in store.imported_groups().items()})
         for name, (fixed, state) in found.items():
@@ -172,6 +177,21 @@ class Proxy:
         for s in settings:
             if s.model and self._unused(s):
                 self._local(s.model)
+
+    def _keep(self, days):
+        """Removes the text of the calls older than `days` once a day. Their answers no longer count for the next training."""
+        while not self.closing.wait(DAY):
+            with self.lock:
+                if self.closing.is_set():
+                    return
+                try:
+                    self.store.forget(time.time() - days * DAY)
+                except sqlite3.Error:
+                    traceback.print_exc()  # it tries again the next day
+                    continue
+                if self.trainer:
+                    for name, entry in self.entries.items():
+                        entry.answered = {key for key, _, _ in self.store.answers(name)}
 
     def _settings(self, fixed):
         return next((s for s in self.settings if s.match in fixed), self.default)
