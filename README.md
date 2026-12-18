@@ -220,9 +220,10 @@ Then start it on all addresses:
 python3 -m promptjit my-config.json --host 0.0.0.0
 ```
 
-- Each app sends its team key as its API key, as `Authorization: Bearer KEY`. Every route needs it: calls, `/status`, `/history`, `/metrics` and `/train`. Only two open without one: the dashboard page, which asks for a key, and `/healthz`, which shows no data. `promptjit train` takes the key from `PROMPTJIT_KEY`.
+- Each app sends its team key as its API key, as `Authorization: Bearer KEY`. Every route needs it: calls, `/status`, `/history`, `/metrics`, `/models`, `/train`, `/approve` and `/rollback`. Only two open without one: the dashboard page, which asks for a key, and `/healthz`, which shows no data. The commands `train`, `approve`, `rollback` and `models` take the key from `PROMPTJIT_KEY`.
 - With team keys the big model needs its own key in `key_env` or `key_file`. A team key never goes on to the big model.
 - The log notes the team of each call.
+- There are no roles yet. Any team key can start a training, approve a model or roll one back. The [audit log](#audit-log) notes which team did it.
 - `calls_per_minute` is the most calls that one team may send in any minute. More get error 429 with `Retry-After`. Without team keys it counts all calls together.
 - `spend_per_day` is the most dollars for the big model in one day (UTC). It needs the `price` of the big model for calls whose API reports no cost. Once it is reached a small model that serves still answers the calls that it is sure of. Every other call gets error 429 with the code `daily_spend_limit` until midnight UTC. Chat calls and their checks count toward it. Other calls to the big model are not counted but stop too. Calls that run when it is reached can pass it by a little.
 - promptjit refuses `--host` beyond this computer without team keys. Add `--no-auth` only if anyone who reaches it may spend your big model.
@@ -288,7 +289,59 @@ One training runs at a time and the app is served meanwhile. After a move back t
 
 `small_system` is a shorter system prompt for the small model, in training and later. A long list of rules makes each step slower and the small model learns the task from the answers. Without it the small model gets the same text as the big one.
 
-Old model folders stay on the disk. Delete them when you do not need them. If you delete the one in use promptjit goes back to `model` from the config at the next start.
+Old model folders stay on the disk. Delete them when you do not need them. If you delete the one in use promptjit goes back to `model` from the config at the next start. A [rollback](#control-which-model-serves) needs the folder of the model that it goes back to.
+
+## Control which model serves
+
+By default a small model that passes its trial starts to serve at once. To decide yourself start promptjit like this:
+
+```
+python3 -m promptjit my-config.json --approve manual
+```
+
+Or put `"approve": "manual"` in the config. A model that passes its trial then waits and the big model answers. It keeps waiting after a restart in the default mode. Start it with:
+
+```
+python3 -m promptjit my-config.json approve "bank messages"
+```
+
+To go back to the model that served before:
+
+```
+python3 -m promptjit my-config.json rollback "bank messages"
+```
+
+It serves at once with the threshold from its own trial and the live checks go on as before. `--to 2` goes back to version 2 and `--to big` sends all calls to the big model. After a move to the big model the next model waits for `approve` even without `--approve manual`. If the check, the limit or `small_system` changed since the model served it must pass a new trial first. A training that is running goes on and its model then takes the place of the one that serves and starts its own trial.
+
+Each model gets a version number and old models stay on the disk. This lists them:
+
+```
+python3 -m promptjit my-config.json models
+```
+
+Each version has a report as JSON and as a short model card in Markdown. A trained model has `report.json` and `report.md` in its folder. A model from the config has them in `~/.promptjit/reports`. The report holds:
+
+- for a trained model how many examples it got, how many of them were imported, the SHA-256 of the training set and how many held-out messages differ from the big model
+- the trial: the calls it was sure about, the wrong ones, the error rate and its upper bound at 98.75% confidence next to your limit
+- when it was approved, when it started and stopped serving, why it stopped and the checked error at that point
+
+These commands talk to the promptjit that runs. `POST /approve` with `{"group": "name or id"}` does the same as the command. `POST /rollback` also takes `"to"` with a version number or `"big"`. `GET /models` lists the versions. With [team keys](#share-it-with-a-team) all three need a key. There are no roles yet, so any team key can approve or roll back.
+
+### Audit log
+
+`~/.promptjit/audit.jsonl` gets one line for each approval, rollback, training started by hand, trained model and change of phase. At the start it also gets a line if the settings changed. An approval, a rollback and a training started by hand name the team whose key was used. A settings line holds the settings that decide which model serves and who may call but never a key. Each line holds the SHA-256 of the line before it. This checks the chain:
+
+```
+python3 -m promptjit my-config.json audit verify
+```
+
+It names each line that does not follow the one before it. The line before was changed or lines were removed or added there. It also prints the hash of the last line. Keep that hash on another system and give it to a later check:
+
+```
+python3 -m promptjit my-config.json audit verify HASH
+```
+
+Without such a hash the chain cannot show that the last line was changed or that lines at the end were removed. Someone who can write the file can also write a whole new chain. Send the lines to a SIEM or another system if you need proof.
 
 ## How it decides
 
@@ -444,7 +497,8 @@ Each group has:
 | field | meaning |
 |---|---|
 | `id`, `name`, `model` | the name from the config or the start of the prompt. The model folder or null |
-| `phase` | `cold` (few calls), `waiting` (hot but no model may try), `shadow` or `live` |
+| `phase` | `cold` (few calls), `waiting` (hot but no model may try), `shadow`, `pending` (passed its trial and waits for `approve`) or `live` |
+| `version` | the version of the model. See [Control which model serves](#control-which-model-serves) |
 | `limit` | the error limit, such as 0.05 |
 | `calls`, `local`, `big` | all calls, those the small model answered and the rest |
 | `unsure_share` | share of calls the small model was not sure about. Null if there are none |
