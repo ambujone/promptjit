@@ -126,7 +126,8 @@ class ProxyTest(unittest.TestCase):
     def wait(self, true, seconds=15):
         end = time.time() + seconds
         while not true():
-            self.assertLess(time.time(), end, "waited too long")
+            if time.time() > end:
+                self.fail(f"waited too long, local servers: {self.status()['local_servers']}")
             time.sleep(0.02)
 
     def http(self, method, path, body=None, headers=None):
