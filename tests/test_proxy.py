@@ -453,6 +453,23 @@ class Privacy(ProxyTest):
         for name, data in self.files().items():
             self.assertNotIn(b"xyzzy", data, name)
 
+    def test_keep_days_removes_the_text_of_old_calls_and_keeps_their_counts(self):
+        self.start()
+        for i in range(10):
+            self.answer(f"{self.word(i)} {'agedtext' if i < 5 else 'freshtext'}")
+        self.stop()
+        db = sqlite3.connect(os.path.join(self.folder.name, "state", "calls.db"))
+        db.execute("UPDATE calls SET time = time - 3 * 86400 WHERE id <= 5")
+        db.commit()
+        db.close()
+        self.start(args=["--keep-days", "2"])
+        self.assertEqual(self.group()["calls"], 10)
+        self.stop()
+        self.assertEqual(self.logged("SELECT count(*) FROM calls WHERE request IS NULL AND answer IS NULL"), [(5,)])
+        data = b"".join(self.files().values())
+        self.assertNotIn(b"agedtext", data)
+        self.assertIn(b"freshtext", data)
+
     def test_redaction_can_be_turned_off(self):
         self.start(redact=False)
         self.answer(f"{self.word(1)} {EMAIL}")

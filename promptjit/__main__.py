@@ -1,12 +1,15 @@
-"""python3 -m promptjit config.json [--host HOST] [--no-auth] [train [group] | import FILE...]
+"""python3 -m promptjit config.json [--host HOST] [--no-auth] [--keep-days N] [train [group] | import FILE...]
+       python3 -m promptjit config.json delete --all | delete [--group GROUP] [--before YYYY-MM-DD]
        python3 -m promptjit check [--price IN OUT] FILE...
 """
 import http.client
 import json
 import os
+import re
 import shutil
 import signal
 import sys
+import time
 
 from . import check, prompts
 from .access import Access, loopback, read_keys
@@ -20,7 +23,7 @@ from .store import Store
 from .train import AFTER, LATEST, Trainer
 
 KEYS = {"port", "state_dir", "big_model", "frugl", "frugl_args", "local_timeout", "hot_after", "limit", "groups", "train", "local_cost_per_hour",
-        "team_keys", "calls_per_minute", "spend_per_day", "redact"}
+        "team_keys", "calls_per_minute", "spend_per_day", "redact", "keep_days"}
 BIG_KEYS = {"base_url", "model", "key_env", "key_file", "timeout", "price"}
 GROUP_KEYS = {"name", "match", "model", "limit", "check", "small_system", "private"}
 TRAIN_KEYS = {"base", "after", "again_after", "args"}
@@ -52,6 +55,13 @@ def price_of(big):
     if not isinstance(price, dict) or set(price) != {"input", "output"}:
         raise ValueError('big_model.price needs "input" and "output", the dollars for one million tokens')
     return {k: money(v, f"big_model.price.{k}") for k, v in price.items()}
+
+
+def days_of(value):
+    """The days that calls keep their text."""
+    if type(value) not in (int, str) or not str(value).isdigit() or int(value) < 1:
+        raise ValueError("keep_days must be a whole number of days, 1 or more")
+    return int(value)
 
 
 def private_of(group):
@@ -93,7 +103,8 @@ def build(config, folder):
         raise ValueError("spend_per_day must be a number of dollars, more than 0")
     if spend is not None and price is None:
         raise ValueError("spend_per_day needs big_model.price for the calls whose API reports no cost")
-    redactor = redactor_of(config, folder)
+    redactor, keep_days = redactor_of(config, folder), config.get("keep_days")
+    keep_days = keep_days if keep_days is None else days_of(keep_days)
     state_dir, limit = state_dir_of(config, folder), limit_of(config.get("limit", 0.05))
     frugl, settings = config.get("frugl", "frugl"), []
     if os.sep in frugl:
@@ -126,7 +137,7 @@ def build(config, folder):
     upstream = Big(big["base_url"], key, big.get("timeout", 120))
     return Proxy(upstream, store, settings, Settings(None, "", limit, Guard(), None, None), new_local, config.get("hot_after", 50),
                  big["model"], trainer, (train.get("after", AFTER), train.get("again_after", 500)) if train else None, price=price, hourly=hourly,
-                 spend_per_day=spend, redactor=redactor)
+                 spend_per_day=spend, redactor=redactor, keep_days=keep_days)
 
 
 def access_of(config, folder, host, no_auth):
@@ -190,6 +201,64 @@ def kept(calls, redactor, is_private, private):
         yield Call(request, hidden.text(call.answer), call.usage, call.cost)
 
 
+def delete(config, folder, args):
+    """delete --all, or delete --group G and --before YYYY-MM-DD, one or both.
+
+    A date removes the text of the calls before it and keeps their counts. A group alone removes all of it and the models that
+    promptjit trained for it. --all removes all calls, groups and trained models.
+    """
+    options = dict(zip(args[::2], args[1::2]))
+    if args == ["--all"]:
+        options = {}
+    elif len(args) % 2 or not options or set(options) - {"--group", "--before"}:
+        raise ValueError("delete needs --all, or --group G and --before YYYY-MM-DD, one or both")
+    before = options.get("--before")
+    if before is not None:
+        try:
+            before = time.mktime(time.strptime(before, "%Y-%m-%d"))
+        except ValueError:
+            raise ValueError("--before needs a date such as 2026-12-31") from None
+    state_dir = state_dir_of(config, folder)
+    try:
+        store = Store(state_dir)
+    except ValueError as e:
+        raise ValueError(f"{e}. Stop it first and then delete") from None
+    try:
+        groups = None if "--group" not in options else groups_of(store, config, options["--group"])
+        if before is not None:
+            found = store.forget(before, groups)
+            print(f"Removed the text of {check.count(found, 'call')} from before {options['--before']}. Their counts stay.")
+            return
+        states = store.groups()
+        found = store.delete(groups)
+    finally:
+        store.close()
+    models = os.path.join(state_dir, "models")
+    names = None if groups is None else {re.sub(r"\W+", "-", n) for n in groups.values()}
+    folders = [os.path.join(models, f) for f in (os.listdir(models) if os.path.isdir(models) else [])
+               if names is None or re.sub(r"-\d{8}-\d{6}(\.part)?$", "", f) in names]
+    trained = {name: state.get("trained") for name, state in states.items()}
+    folders += [t for name, t in trained.items() if (groups is None or name in groups) and t and os.path.dirname(t) == models]
+    used = {t for name, t in trained.items() if groups is not None and name not in groups}  # by groups that stay
+    folders = sorted(f for f in set(folders) - used if os.path.isdir(f))
+    for path in [os.path.join(state_dir, "training")] + folders:
+        if os.path.isdir(path):
+            shutil.rmtree(path)
+    what = "all groups" if groups is None else f"{check.count(len(groups), 'group')}"
+    print(f"Deleted {check.count(found, 'call')} of {what} and {check.count(len(folders), 'trained model')}.")
+
+
+def groups_of(store, config, wanted):
+    """{id: name} of the logged groups with the id `wanted` or the name `wanted` in the config."""
+    fixed = {name: state["fixed"] for name, state in store.groups().items()}
+    fixed.update({name: prompts.split(json.loads(request))[0] for name, request in store.imported_groups().items()})
+    named = lambda text: next((g.get("name") for g in config.get("groups", []) if g.get("match", "") in text), None)
+    found = {name: named(text) or name for name, text in fixed.items() if wanted in (name, named(text))}
+    if not found:
+        raise ValueError(f"no group {wanted}, give one id or name of: {', '.join(fixed) or 'none logged'}")
+    return found
+
+
 def check_logs(args):
     """check [--price IN OUT] FILE...: IN and OUT are the dollars for one million tokens."""
     price = None
@@ -223,8 +292,8 @@ def ask_to_train(host, port, group):
 
 
 def options(args):
-    """Takes --host HOST and --no-auth out of the arguments. Returns (args, host, no_auth)."""
-    rest, host, no_auth = [], "127.0.0.1", False
+    """Takes --host HOST, --no-auth and --keep-days N out of the arguments. Returns (args, host, no_auth, keep_days)."""
+    rest, host, no_auth, keep_days = [], "127.0.0.1", False, None
     it = iter(args)
     for arg in it:
         if arg == "--host":
@@ -233,17 +302,19 @@ def options(args):
                 sys.exit("promptjit: --host needs an address, such as 0.0.0.0 for all")
         elif arg == "--no-auth":
             no_auth = True
+        elif arg == "--keep-days":
+            keep_days = next(it, "")
         else:
             rest.append(arg)
-    return rest, host, no_auth
+    return rest, host, no_auth, keep_days
 
 
 def main():
-    args, host, no_auth = sys.argv[1:], "127.0.0.1", False
+    args, host, no_auth, keep_days = sys.argv[1:], "127.0.0.1", False, None
     if args[:1] != ["check"]:
-        args, host, no_auth = options(args)
+        args, host, no_auth, keep_days = options(args)
     command = "check" if args[:1] == ["check"] else (args[1:2] or [None])[0]
-    fits = {None: len(args) == 1, "train": len(args) <= 3, "import": len(args) >= 3, "check": len(args) >= 2}
+    fits = {None: len(args) == 1, "train": len(args) <= 3, "import": len(args) >= 3, "delete": len(args) >= 3, "check": len(args) >= 2}
     if not args or args[0].startswith("-") or not fits.get(command):
         sys.exit(f"usage: {__doc__}")
     try:
@@ -256,6 +327,10 @@ def main():
             return import_logs(config, folder, args[2:])
         if command == "train":
             return ask_to_train(host, config.get("port", 8400), (args[2:] or [None])[0])
+        if command == "delete":
+            return delete(config, folder, args[2:])
+        if keep_days is not None:
+            config["keep_days"] = keep_days
         access = access_of(config, folder, host, no_auth)
         proxy = build(config, folder)
     except (OSError, ValueError, KeyError) as e:

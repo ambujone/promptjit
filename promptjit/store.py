@@ -24,9 +24,10 @@ COLUMNS = {"calls": ("prompt_tokens INTEGER", "completion_tokens INTEGER", "gues
 
 
 class Store:
-    """calls and checks only grow. Use it under one lock. The log holds prompts, so only the owner can read it.
+    """Use it under one lock. The log holds prompts, so only the owner can read it.
 
     A call is served "big", "local" or "imported". An imported one came from an old log of the big model.
+    forget() removes the text of old calls and keeps their numbers. delete() removes groups. What they remove is overwritten.
     """
 
     def __init__(self, folder):
@@ -41,6 +42,7 @@ class Store:
         self.db = sqlite3.connect(path, check_same_thread=False)
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("PRAGMA synchronous=NORMAL")
+        self.db.execute("PRAGMA secure_delete=ON")  # removed text is overwritten with zeros and not only marked as free
         self.db.executescript(SCHEMA)
         self._add_columns()
 
@@ -114,16 +116,19 @@ class Store:
         """
         rows = self.db.execute("SELECT key, request, answer, served = 'imported' AS old, id FROM calls WHERE grp = ? AND served IN "
                                "('big', 'imported') AND answer IS NOT NULL UNION ALL SELECT key, request, big, 0, id FROM calls "
-                               "JOIN checks ON checks.call = calls.id WHERE grp = ? AND served = 'local' ORDER BY old DESC, id", (group, group))
+                               "JOIN checks ON checks.call = calls.id WHERE grp = ? AND served = 'local' AND big IS NOT NULL AND request IS NOT NULL "
+                               "ORDER BY old DESC, id", (group, group))
         return (row[:3] for row in rows)
 
     def imported(self, group=None):
         """(group, key, answer) of each imported call, the oldest first."""
-        return self.db.execute("SELECT grp, key, answer FROM calls WHERE served = 'imported' AND grp = coalesce(?, grp) ORDER BY id", (group,))
+        return self.db.execute("SELECT grp, key, answer FROM calls WHERE served = 'imported' AND answer IS NOT NULL AND grp = coalesce(?, grp) "
+                               "ORDER BY id", (group,))
 
     def imported_groups(self):
         """{group: one of its requests} for the groups that only imported calls know."""
-        return dict(self.db.execute("SELECT grp, request FROM calls WHERE served = 'imported' AND grp NOT IN (SELECT id FROM groups) GROUP BY grp"))
+        return dict(self.db.execute("SELECT grp, request FROM calls WHERE served = 'imported' AND request IS NOT NULL "
+                                    "AND grp NOT IN (SELECT id FROM groups) GROUP BY grp"))
 
     def marks(self):
         """The notes of the imported calls. Each names the call and its answer, so a call is imported once."""
@@ -146,6 +151,40 @@ class Store:
 
     def groups(self):
         return {name: json.loads(state) for name, state in self.db.execute("SELECT id, state FROM groups")}
+
+    def forget(self, before, groups=None):
+        """Removes the text of the calls before a time, of all groups or of some. Their counts, tokens and costs stay.
+
+        The note of an imported call stays: it is a hash that keeps the call from being imported again. Returns the number of calls.
+        """
+        where, values = "time < ?", [before]
+        if groups is not None:
+            where += f" AND grp IN ({', '.join('?' * len(groups))})"
+            values += list(groups)
+        self.db.execute(f"UPDATE checks SET small = NULL, big = NULL WHERE call IN (SELECT id FROM calls WHERE {where}) "
+                        "AND (small IS NOT NULL OR big IS NOT NULL)", values)
+        found = self.db.execute(f"UPDATE calls SET request = NULL, answer = NULL, note = CASE WHEN served = 'imported' THEN note END "
+                                f"WHERE {where} AND (request IS NOT NULL OR answer IS NOT NULL OR served != 'imported' AND note IS NOT NULL)",
+                                values).rowcount
+        self._wipe()
+        return found
+
+    def delete(self, groups=None):
+        """Removes all of some groups: their calls, checks, state and points. All groups when `groups` is None. Returns the calls."""
+        values = list(groups or ())
+        of = lambda column: "" if groups is None else f" WHERE {column} IN ({', '.join('?' * len(values))})"
+        self.db.execute(f"DELETE FROM checks WHERE call IN (SELECT id FROM calls{of('grp')})", values)
+        found = self.db.execute("DELETE FROM calls" + of("grp"), values).rowcount
+        self.db.execute("DELETE FROM groups" + of("id"), values)
+        self.db.execute("DELETE FROM points" + of("grp"), values)
+        self._wipe()
+        return found
+
+    def _wipe(self):
+        """Moves the removed text out of the write-ahead log too, so no copy of it stays on the disk."""
+        self.db.commit()
+        if self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]:
+            print("promptjit: another program reads calls.db, so its journal calls.db-wal may still hold removed text", flush=True)
 
     def close(self):
         self.db.commit()
