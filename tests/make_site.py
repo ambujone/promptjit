@@ -107,9 +107,9 @@ def dashboard_files():
     """
     with open(PAGE, encoding="utf-8") as f:
         page = f.read()
-    for old in ('fetch("history")', "<title>promptjit</title>", "  </header>"):
+    for old in ('fetch("history"', "<title>promptjit</title>", "  </header>"):
         assert page.count(old) == 1, old
-    page = page.replace('fetch("history")', 'fetch("history.json")')
+    page = page.replace('fetch("history"', 'fetch("history.json"')
     page = page.replace("<title>promptjit</title>", HEAD).replace("  </header>", NOSCRIPT)
     return {"index.html": page,
             "history.json": json.dumps(rounded(demo.play()), separators=(",", ":")) + "\n"}
