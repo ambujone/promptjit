@@ -1,4 +1,5 @@
 """The whole proxy over real sockets, with a made-up big model and tests/fake_frugl.py as the local server."""
+import hashlib
 import http.client
 import http.server
 import json
@@ -167,6 +168,19 @@ class ProxyTest(unittest.TestCase):
 
     def status(self):
         return json.loads(self.http("GET", "/status")[2])
+
+    def cli(self, *args):
+        """Runs a command of promptjit with the config of the one that runs."""
+        config = os.path.join(self.folder.name, "config.json")
+        with open(config) as f:
+            saved = json.load(f)
+        with open(config, "w") as f:
+            json.dump(dict(saved, port=self.port), f)
+        return subprocess.run([sys.executable, "-m", "promptjit", config, *args], cwd=os.path.dirname(HERE), capture_output=True, text=True)
+
+    def audit(self):
+        with open(os.path.join(self.folder.name, "state", "audit.jsonl")) as f:
+            return [json.loads(line) for line in f]
 
     def history(self):
         return json.loads(self.http("GET", "/history")[2])
@@ -615,12 +629,7 @@ class Training(ProxyTest):
         return training
 
     def command(self, *args):
-        config = os.path.join(self.folder.name, "config.json")
-        with open(config) as f:
-            saved = json.load(f)
-        with open(config, "w") as f:
-            json.dump(dict(saved, port=self.port), f)
-        return subprocess.run([sys.executable, "-m", "promptjit", config, "train", *args], cwd=os.path.dirname(HERE), capture_output=True, text=True)
+        return self.cli("train", *args)
 
     def trained_on(self, model):
         with open(os.path.join(model, "model.safetensors")) as f:
@@ -816,6 +825,109 @@ class Training(ProxyTest):
         self.assertEqual(self.group()["training"]["state"], "stopped")
 
 
+    def test_roll_back_to_the_model_that_served_before_and_to_the_big_model(self):
+        self.start(model="model", after=10000)
+        self.take_over()
+        self.send(2000, 2300)
+        self.wait(lambda: self.group()["training"]["answers"] >= 300)
+        self.assertEqual(self.command("sorting").returncode, 0)
+        self.ends("swapped in")
+        trained = self.group()
+        self.assertEqual((trained["version"], trained["phase"]), (2, "shadow"))
+        self.assertIn("-v2-", os.path.basename(trained["model"]))
+
+        self.assertIn("version 1 serves now", self.cli("rollback").stdout)
+        group = self.group()
+        self.assertEqual((group["version"], group["phase"], group["model"], group["takeover_proof"]["separate"]), (1, "live", self.model, 150))
+        self.wait(self.small_runs)
+        self.assertTrue(self.answer(self.word(9000))[1])
+        self.assertIn("big model answers all calls", self.cli("rollback", "--to", "big").stdout)
+        self.assertEqual(self.group()["phase"], "waiting")
+        self.assertIn("version 2 never served", self.cli("rollback", "--to", "2").stderr)
+        models = self.cli("models").stdout
+        self.assertIn("the next model waits for approval", models)
+        self.assertIn("version 2: replaced", models)
+        self.assertIn("version 1: moved back", models)
+        self.assertIn("version 1 serves now", self.cli("rollback", "--to", "1").stdout)
+        self.assertEqual(self.group()["phase"], "live")
+
+        with open(os.path.join(trained["model"], "report.json")) as f:
+            report = json.load(f)
+        with open(os.path.join(trained["model"], "model.safetensors"), "rb") as f:  # fake_frugl.py's model is its training set
+            self.assertEqual(report["training"]["data_sha256"], hashlib.sha256(f.read()).hexdigest())
+        self.assertEqual((report["status"], report["reason"]), ("replaced", "rolled back to version 1 by hand"))
+        self.assertEqual(report["training"]["examples"], len(self.trained_on(trained["model"])))
+        first = self.status()["groups"][0]["id"]
+        with open(os.path.join(self.folder.name, "state", "reports", f"{first}-v1.json")) as f:
+            served = json.load(f)["served"]
+        self.assertEqual([(s["start_reason"], s["stop_reason"]) for s in served],
+                         [("the upper bound of its error is under the limit", "version 2 is on trial"),
+                          ("rolled back to version 1 by hand", "moved back to the big model by hand"), ("rolled back to version 1 by hand", None)])
+        self.assertEqual(served[0]["checked"]["calls"], served[0]["checked"]["separate"])
+        events = [(e["event"], e["version"], e.get("phase")) for e in self.audit() if e["event"] not in ("settings", "train")]
+        self.assertEqual(events, [("switch", 1, "shadow"), ("switch", 1, "live"), ("trained", 2, None), ("switch", 2, "shadow"),
+                                  ("rollback", 1, "live"), ("rollback", 1, "waiting"), ("rollback", 1, "live")])
+
+
+class Control(ProxyTest):
+    def until_pending(self):
+        """Sends calls until the model passed its trial. Returns the number of the next call."""
+        for i in range(1, 2000):
+            self.assertFalse(self.answer(self.word(i))[1])
+            if i % 20 == 0:
+                before = self.group()["shadow_progress"]
+                self.wait(lambda: (g := self.group())["phase"] != "shadow" or g["shadow_progress"]["calls"] % 5 == 0 or
+                          g["shadow_progress"] != before)
+                if self.group()["phase"] == "pending":
+                    return i + 1
+        self.fail(f"no trial passed: {self.status()}")
+
+    def test_a_model_that_passed_waits_for_approval(self):
+        self.start(args=["--approve", "manual"])
+        i = self.until_pending()
+        self.assertFalse(self.answer(self.word(i))[1])
+        self.assertIn("version 1 of group", self.cli("approve", "sorting").stdout)
+        self.assertTrue(self.answer(self.word(i + 1))[1])
+        self.assertIn("no model waits for approval", self.cli("approve").stderr)
+        audit = self.audit()
+        self.assertEqual((audit[0]["event"], audit[0]["settings"]["approve"]), ("settings", "manual"))
+        self.assertEqual([(e["event"], e["phase"]) for e in audit[1:]], [("switch", "shadow"), ("switch", "pending"), ("approve", "live")])
+
+        report = os.path.join(self.folder.name, "state", "reports", f"{self.group()['id']}-v1")
+        with open(report + ".json") as f:
+            version = json.load(f)
+        self.assertEqual((version["status"], version["source"], version["trial"]["limit"]), ("serving", "config", 0.05))
+        self.assertLessEqual(version["trial"]["bound"], 0.05)
+        self.assertFalse({"answers", "files"} & set(version))  # texts of the small model stay out of the report
+        with open(report + ".md") as f:
+            self.assertIn("Approved by hand", f.read())
+
+        self.stop()
+        self.start()
+        self.assertEqual(self.audit()[-1]["changed"], ["approve"])
+        self.assertEqual(self.audit()[-1]["settings"]["approve"], "auto")
+        self.assertIn("The chain is whole", self.cli("audit", "verify").stdout)
+
+        self.stop()
+        self.start(limit=0.1)  # so the proof of the trial does not hold any more
+        self.assertEqual(self.group()["phase"], "shadow")
+        with open(report + ".json") as f:
+            version = json.load(f)
+        self.assertEqual((version["status"], version["served"][0]["stop"] is None), ("trial", False))
+        self.assertIn("starts a new trial", self.cli("rollback", "--to", "1").stdout)
+        self.assertIn("The chain is whole", self.cli("audit", "verify").stdout)
+
+        path = os.path.join(self.folder.name, "state", "audit.jsonl")
+        with open(path) as f:
+            lines = f.readlines()
+        lines[2] = lines[2].replace("pending", "live")
+        with open(path, "w") as f:
+            f.writelines(lines)
+        checked = self.cli("audit", "verify")
+        self.assertEqual(checked.returncode, 1)
+        self.assertIn("line 4 does not follow", checked.stdout)
+
+
 class Answers(unittest.TestCase):
     def test_only_whole_answers_count(self):
         for end, wanted in (("stop", "ab"), ("eos", "ab"), ("length", None), ("content_filter", None), (None, None)):
@@ -919,6 +1031,20 @@ class FullDisk(unittest.TestCase):
                 proxy.chat(body, {}, App)
             next(iter(proxy.entries.values())).group.go_live(0.5, 0.1)
         self.assertEqual(App.answered, 2)
+
+        with tempfile.TemporaryDirectory() as folder:  # the audit log cannot be written when the group moves back
+            Store.call = lambda *args, **more: 1
+            Store.save = Store.point = lambda *args: None
+            App.answer = None  # the small model must not answer
+            proxy = Proxy(None, Store(), [], Settings("all", "", 0.05, Guard({"allowed": ["a"]}), "m", None),
+                          lambda folder: Small(), hot_after=0, state_dir=folder)
+            proxy.chat(body, {}, App)
+            group = next(iter(proxy.entries.values())).group
+            group.go_live(-1, 0.1)
+            group.score = 100  # one more unsure call moves it back
+            with mock.patch("os.fsync", side_effect=OSError("disk is full")), self.assertRaises(OSError):
+                proxy.chat(body, {}, App)
+            self.assertEqual((App.answered, group.phase), (4, "waiting"))
 
 
 class OverTheDailySpend(unittest.TestCase):
