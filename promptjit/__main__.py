@@ -1,4 +1,6 @@
-"""python3 -m promptjit config.json [--host HOST] [--no-auth] [--keep-days N] [train [group] | import FILE...]
+"""python3 -m promptjit config.json [--host HOST] [--no-auth] [--keep-days N] [--approve manual]
+       python3 -m promptjit config.json train [GROUP] | approve [GROUP] | rollback [GROUP] [--to VERSION|big] | models
+       python3 -m promptjit config.json import FILE... | audit verify [HASH]
        python3 -m promptjit config.json delete --all | delete [--group GROUP] [--before YYYY-MM-DD]
        python3 -m promptjit check [--price IN OUT] FILE...
 """
@@ -13,6 +15,7 @@ import time
 
 from . import check, prompts
 from .access import Access, loopback, read_keys
+from .audit import verify
 from .big import Big, read_key
 from .guard import Guard
 from .local import Local, stop_leftovers
@@ -294,13 +297,13 @@ def check_logs(args):
     check.check(read(args, broken), broken, args, price)
 
 
-def ask_to_train(host, port, group):
-    """Tells the running promptjit to start a training. A promptjit with team keys needs one in PROMPTJIT_KEY."""
+def ask(host, port, method, path, value=None):
+    """Asks the running promptjit and returns its reply. A promptjit with team keys needs one in PROMPTJIT_KEY."""
     host = "127.0.0.1" if host in ("0.0.0.0", "::") else host
     connection = http.client.HTTPConnection(host, port, timeout=10)
     key = os.environ.get("PROMPTJIT_KEY")
     try:
-        connection.request("POST", "/train", json.dumps(dict(group=group)), {"Authorization": f"Bearer {key}"} if key else {})
+        connection.request(method, path, None if value is None else json.dumps(value), {"Authorization": f"Bearer {key}"} if key else {})
         reply = json.loads(connection.getresponse().read())
     except OSError:
         sys.exit(f"promptjit: nothing runs on port {port}, start promptjit first")
@@ -308,12 +311,63 @@ def ask_to_train(host, port, group):
         sys.exit("promptjit: this promptjit needs a team key. Put one in the environment as PROMPTJIT_KEY")
     if "error" in reply:
         sys.exit(f"promptjit: {reply['error']['message']}")
-    print(f"training of group {reply['group']} is queued, see /status")
+    return reply
+
+
+def control(host, port, command, args):
+    """train, approve, rollback and models talk to the promptjit that runs."""
+    if command == "train":
+        reply = ask(host, port, "POST", "/train", dict(group=(args or [None])[0]))
+        return print(f"training of group {reply['group']} is queued, see /status")
+    if command == "approve":
+        reply = ask(host, port, "POST", "/approve", dict(group=(args or [None])[0]))
+        return print(f"version {reply['version']} of group {reply['group']} serves now")
+    if command == "rollback":
+        to = None
+        if "--to" in args:
+            at = args.index("--to")
+            to, args = (args + [""])[at + 1], args[:at] + args[at + 2:]
+            if to != "big" and not to.isdigit():
+                sys.exit("promptjit: --to needs a version number or big")
+            to = to if to == "big" else int(to)
+        reply = ask(host, port, "POST", "/rollback", dict(group=(args or [None])[0], to=to))
+        if reply["version"] == "big":
+            says = "the big model answers all calls. The next model waits for approve"
+        elif reply["phase"] == "live":
+            says = f"version {reply['version']} serves now"
+        else:
+            says = f"the settings changed since version {reply['version']} served, so it starts a new trial"
+        return print(f"group {reply['group']}: {says}")
+    for group in ask(host, port, "GET", "/models")["groups"]:
+        print(f"{group['name']} ({group['id']}): {group['phase']}" + (f", version {group['version']}" if group["version"] else "") +
+              (", the next model waits for approval" if group["held"] else ""))
+        for v in group["versions"]:
+            trial = v["trial"]
+            proof = f"trial {100 * trial['rate']:.1f}% wrong, bound {100 * trial['bound']:.1f}%, limit {100 * trial['limit']:g}%" if trial else "no trial passed"
+            print(f"  version {v['version']}: {v['status']}, made {time.strftime('%Y-%m-%d %H:%M', time.localtime(v['made']))}, {proof}")
+            print(f"    {v['folder']}" + (f"\n    report {v['report']}.md" if v["report"] else ""))
+
+
+def check_audit(config, folder, args):
+    """audit verify [HASH]: shows if a line of the audit log was changed, added or removed."""
+    if args[:1] != ["verify"] or len(args) > 2:
+        sys.exit(f"usage: {__doc__}")
+    path = os.path.join(state_dir_of(config, folder), "audit.jsonl")
+    lines, last, problems = verify(path, (args[1:] or [None])[0])
+    for problem in problems:
+        print(problem)
+    print(f"{lines} lines. The hash of the last one is {last}")
+    if problems:
+        sys.exit(1)
+    print("The chain is whole. Keep the hash elsewhere and give it to a later verify to show that no line at the end was removed.")
 
 
 def options(args):
-    """Takes --host HOST, --no-auth and --keep-days N out of the arguments. Returns (args, host, no_auth, keep_days)."""
-    rest, host, no_auth, keep_days = [], "127.0.0.1", False, None
+    """Takes --host HOST, --no-auth, --keep-days N and --approve MODE out of the arguments.
+
+    Returns (args, host, no_auth, keep_days, mode).
+    """
+    rest, host, no_auth, keep_days, mode = [], "127.0.0.1", False, None, None
     it = iter(args)
     for arg in it:
         if arg == "--host":
@@ -324,18 +378,21 @@ def options(args):
             no_auth = True
         elif arg == "--keep-days":
             keep_days = next(it, "")
+        elif arg == "--approve":
+            mode = next(it, "")
         else:
             rest.append(arg)
-    return rest, host, no_auth, keep_days
+    return rest, host, no_auth, keep_days, mode
 
 
 def main():
-    args, host, no_auth, keep_days = sys.argv[1:], "127.0.0.1", False, None
+    args, host, no_auth, keep_days, mode = sys.argv[1:], "127.0.0.1", False, None, None
     if args[:1] != ["check"]:
-        args, host, no_auth, keep_days = options(args)
+        args, host, no_auth, keep_days, mode = options(args)
     command = "check" if args[:1] == ["check"] else (args[1:2] or [None])[0]
-    fits = {None: len(args) == 1, "train": len(args) <= 3, "import": len(args) >= 3, "delete": len(args) >= 3, "check": len(args) >= 2}
-    if not args or args[0].startswith("-") or not fits.get(command):
+    fits = {None: len(args) == 1, "train": len(args) <= 3, "approve": len(args) <= 3, "rollback": len(args) <= 5, "models": len(args) == 2,
+            "import": len(args) >= 3, "audit": len(args) >= 3, "delete": len(args) >= 3, "check": len(args) >= 2}
+    if not args or args[0].startswith("-") or not fits.get(command) or mode is not None and command:
         sys.exit(f"usage: {__doc__}")
     try:
         if args[0] == "check":
@@ -345,12 +402,16 @@ def main():
         folder = os.path.dirname(os.path.abspath(args[0]))
         if command == "import":
             return import_logs(config, folder, args[2:])
-        if command == "train":
-            return ask_to_train(host, config.get("port", 8400), (args[2:] or [None])[0])
+        if command == "audit":
+            return check_audit(config, folder, args[2:])
         if command == "delete":
             return delete(config, folder, args[2:])
+        if command:
+            return control(host, config.get("port", 8400), command, args[2:])
         if keep_days is not None:
             config["keep_days"] = keep_days
+        if mode is not None:
+            config["approve"] = mode
         access = access_of(config, folder, host, no_auth)
         proxy = build(config, folder)
     except (OSError, ValueError, KeyError) as e:

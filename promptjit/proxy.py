@@ -34,6 +34,7 @@ CHAT = "/v1/chat/completions"
 START_TIMEOUT = 600  # seconds for a new model's server to start
 BUSY = ("queued", "preparing", "training", "testing")  # the states of a training that has not ended
 DAY = 24 * 3600
+ADMIN = ("/train", "/approve", "/rollback")  # the routes that change which model serves
 TRAINING = dict.fromkeys(("state", "started", "ended", "examples", "context", "step", "steps", "loss", "seconds_left", "held_out", "error"))
 
 
@@ -478,22 +479,102 @@ class Proxy:
         entry.training = dict(state="queued", messages=entry.training.get("messages"), started=time.time())
         _run(self.trainings, self._train, name, entry)
 
-    def train(self, wanted):
-        """Starts a training now. wanted: the name or id of a group, or None if there is just one. Returns its id."""
+    def _find(self, wanted):
+        """(id, entry) of the group with this name or id. None fits when there is just one group. Use it under the lock."""
+        found = [n for n, e in self.entries.items() if wanted in (None, n, e.settings.name)]
+        if len(found) != 1:
+            raise ValueError(f"{len(found)} groups fit, give one id of: {', '.join(found or self.entries)}")
+        if self.entries[found[0]].settings.private:
+            raise ValueError("this group is private, so promptjit does not train on it and no small model serves it")
+        return found[0], self.entries[found[0]]
+
+    def train(self, wanted, team=None):
+        """Starts a training now. wanted: the name or id of a group, or None if there is just one. Returns its id.
+
+        team: the team whose key the request carried, for the audit log.
+        """
         with self.lock:
             if self.trainer is None:
                 raise TrainError("the config has no train part")
-            found = [n for n, e in self.entries.items() if wanted in (None, n, e.settings.name)]
-            if len(found) != 1:
-                raise TrainError(f"{len(found)} groups fit, give one id of: {', '.join(found or self.entries)}")
-            entry = self.entries[found[0]]
-            if entry.settings.private:
-                raise TrainError("this group is private, so promptjit does not train on it")
+            name, entry = self._find(wanted)
             if entry.training["state"] in BUSY:
                 raise TrainError("a training of this group runs already")
-            self._queue(found[0], entry)
-            self._save(found[0], entry)
-            return found[0]
+            self._queue(name, entry)
+            self._audit("train", group=name, team=team)
+            self._save(name, entry)
+            return name
+
+    def approve(self, wanted, team=None):
+        """The model that passed its trial and waits starts to serve. Returns (group id, version)."""
+        with self.lock:
+            name, entry = self._find(wanted)
+            version = entry.current()
+            entry.group.approve()
+            entry.held, entry.group.approval = False, self.manual
+            if version:
+                version["approved"] = dict(time=time.time(), team=team)
+            self._save(name, entry, event="approve", team=team)
+            return name, version and version["version"]
+
+    def rollback(self, wanted, to=None, team=None):
+        """Serves an earlier version that served before, at once and with its own threshold. Returns (group id, version, phase).
+
+        If the check, the limit or small_system changed since it served it starts a new trial instead.
+
+        to: the number of the version, "big" for the big model alone or None for the latest one that served before the current one.
+        After a move to the big model the next model that passes its trial waits for approve().
+        """
+        with self.lock:
+            name, entry = self._find(wanted)
+            group, current = entry.group, entry.current()
+            if to == "big":
+                entry.held = group.approval = True
+                if group.phase in ("shadow", "pending", "live"):
+                    group.stop("moved back to the big model by hand")
+                    self._save(name, entry, event="rollback", team=team)
+                else:
+                    self._audit("rollback", group=name, version=None, before=group.phase, phase=group.phase,
+                                reason="the next model waits for approval", team=team)
+                    self._save(name, entry)
+                return name, "big", group.phase
+            if to is None:
+                target = next((v for v in reversed(entry.versions) if v["live"] and v is not current), None)
+                if target is None:
+                    raise ValueError("no earlier version served. To use the big model alone roll back to big")
+            else:
+                target = versions.by_number(entry.versions, to)
+                if target is None or not target["live"]:
+                    raise ValueError(f"version {to} {'never served' if target else 'does not exist'}, so there is nothing to go back to")
+            if target is current and group.phase == "live":
+                raise ValueError(f"version {target['version']} serves already")
+            if not os.path.isdir(target["folder"]):
+                raise ValueError(f"the folder of version {target['version']} is gone: {target['folder']}")
+            reason = f"rolled back to version {target['version']} by hand"
+            local = self._local(target["folder"])
+            if local.version() != target["files"]:
+                raise ValueError(f"the files of version {target['version']} changed since it served")
+            model = entry.settings.model_id(local)
+            if target is not current:
+                self._leave(name, entry, reason)
+            entry.local = local
+            entry.trained = None if target["folder"] == entry.settings.model else target["folder"]
+            entry.held, group.approval = False, self.manual
+            if model == target["model_id"]:
+                proof = {k: target["trial"][k] for k in ("calls", "wrong", "separate", "rate", "bound")} if target["trial"] else None
+                group.serve(model, *target["live"], target["answers"], proof, reason)
+            else:  # its proof does not hold for the new settings
+                group.new_model(model)
+            self._save(name, entry, event="rollback", team=team)
+            _run(self.checks, self._drop_unused)  # it waits for calls, and who asked must not wait for them
+            return name, target["version"], group.phase
+
+    def models(self):
+        """The versions of each group's model, the latest first."""
+        with self.lock:
+            return dict(groups=[dict(id=name, name=entry.settings.name or entry.fixed[:80], phase=entry.group.phase,
+                                     version=(entry.current() or {}).get("version"), held=entry.held,
+                                     versions=[{k: v for k, v in version.items() if k not in versions.PRIVATE} for version in reversed(entry.versions)])
+                                for name, entry in self.entries.items()])
 
     def _train(self, name, entry):
         def report(**now):
@@ -680,8 +761,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(200, ops.KIND, self.ops.metrics().encode())
             elif (method, path) == ("POST", CHAT):
                 self.proxy.chat(body or b"", dict(self.headers), self, team)
-            elif (method, path) == ("POST", "/train"):
-                self.train(body)
+            elif (method, path) == ("GET", "/models"):
+                self.reply(200, self.proxy.models())
+            elif method == "POST" and path in ADMIN:
+                self.admin(path, body, team)
             elif self.path.startswith("/v1/") and method == "POST" and self.proxy.over_spend():
                 self.over_spend()
             elif self.path.startswith("/v1/"):
@@ -691,10 +774,17 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             self.close_connection = True  # the app went away
 
-    def train(self, body):
+    def admin(self, path, body, team=None):
+        """Every route in ADMIN comes here, so that one check of who asks covers them all. team: the team whose key the request carried, for the audit log."""
         try:
-            wanted = json.loads(body or b"{}").get("group")
-            self.reply(202, dict(group=self.proxy.train(wanted)))
+            asked = json.loads(body or b"{}")
+            if path == "/train":
+                return self.reply(202, dict(group=self.proxy.train(asked.get("group"), team)))
+            if path == "/approve":
+                group, version = self.proxy.approve(asked.get("group"), team)
+                return self.reply(200, dict(group=group, version=version, phase="live"))
+            group, version, phase = self.proxy.rollback(asked.get("group"), asked.get("to"), team)
+            self.reply(200, dict(group=group, version=version, phase=phase))
         except (TrainError, ValueError, AttributeError) as e:
             self.error(409, str(e))
 
