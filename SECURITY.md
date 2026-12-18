@@ -14,7 +14,7 @@ promptjit keeps everything in one folder on your disk. It is `~/.promptjit` unle
 
 | file | what it holds |
 |---|---|
-| `calls.db` | Every call that promptjit logged: the whole request with its prompts, the answer, the model that answered, the team whose key it carried, the status, the token counts and the cost. Both answers of each comparison of the small and the big model. The state of each group and the points of the dashboard's charts. |
+| `calls.db` | Every call that promptjit logged: the request with its prompts and the answer after [redaction](README.md#what-promptjit-keeps), the model that answered, the team whose key it carried, the status, the token counts and the cost. Both answers of each comparison of the small and the big model. The state of each group and the points of the dashboard's charts. A private call is not logged. |
 | `calls.db-wal`, `calls.db-shm` | SQLite's working files of the same log. They hold the latest calls too. |
 | `models/` | The small models that promptjit trained. They learned from your prompts and answers. Deleting calls from the log does not remove what a model learned from them. |
 | `training/` | The prompts and answers of a training while it runs. It is removed when the training ends and at the next start. |
@@ -61,7 +61,7 @@ promptjit is software that you run yourself. There is no promptjit service and s
 | The key | Whoever has it can spend money at the big model. | Keep it in the environment or in a `key_file` that only your user can read. |
 | Team keys | Whoever has one can spend through promptjit and read `/status`. | Use long random keys and let only promptjit's user read the file. After a change restart promptjit. Do not use `--no-auth` on a network. Set `calls_per_minute` and `spend_per_day`. |
 | Terms of your big model | Training on its answers may not be allowed. | See below. |
-| Data protection law | The log may hold personal data of your users. | Decide what may be sent through promptjit and how long the folder is kept. |
+| Data protection law | The log may hold personal data of your users. Redaction finds patterns such as email addresses and phone numbers but no names or street addresses. | Decide what may be sent through promptjit. Mark calls as private, remove old text with `--keep-days` and delete calls with `delete`. See [What promptjit keeps](README.md#what-promptjit-keeps). |
 
 ## Terms of the big model
 
