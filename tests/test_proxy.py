@@ -295,7 +295,7 @@ class Compiling(ProxyTest):
         status = self.status()
         group = status["groups"][0]
         self.assertEqual(set(group), {"id", "name", "phase", "limit", "calls", "local", "big", "unsure_share", "checked_error", "takeover_proof",
-                                      "shadow_progress", "wrong_means", "model", "training", "moves", "savings"})
+                                      "shadow_progress", "wrong_means", "model", "version", "training", "moves", "savings"})
         self.assertIsNone(group["training"])
         self.assertEqual((group["name"], group["phase"], group["limit"]), ("sorting", "live", 0.05))
         self.assertEqual((group["local"], group["big"]), (1, group["calls"] - 1))
@@ -375,7 +375,8 @@ class Compiling(ProxyTest):
             self.answer(self.word(i))
         self.wait(lambda: self.group()["shadow_progress"]["calls"] > 5)
         self.stop()
-        names = [os.path.join(self.folder.name, "state", f) for f in os.listdir(os.path.join(self.folder.name, "state"))]
+        names = [os.path.join(top, f) for top, _, files in os.walk(os.path.join(self.folder.name, "state")) for f in files]
+        self.assertIn(os.path.join(self.folder.name, "state", "audit.jsonl"), names)
         for name in names + [os.path.join(self.model, "seen.txt")]:
             with open(name, "rb") as f:
                 self.assertNotIn(KEY.encode(), f.read(), name)
