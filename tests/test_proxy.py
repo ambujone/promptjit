@@ -790,6 +790,9 @@ class Training(ProxyTest):
         training = self.ends("failed")
         self.assertIn("out of memory", training["error"])
         self.assertIsNone(training["need"])
+        self.process.terminate()
+        printed, self.process = self.process.communicate(timeout=15)[0], None
+        self.assertRegex(printed, r'(?s)the training of sorting failed.*too few.*train "sorting"\n.*the training of sorting failed.*out of memory')
 
     def test_a_frugl_without_token_probabilities_is_named_as_the_reason(self):
         self.start()

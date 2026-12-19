@@ -654,13 +654,22 @@ class Proxy:
             with self.lock:
                 entry.training.update(now)
                 self._save(name, entry)
+
+        def failed(error):
+            report(state="failed", error=error, ended=time.time())
+            title = entry.settings.name or name
+            print(f"promptjit: the training of {title} failed and the big model goes on: {error}\n"
+                  f"Once that is fixed start it again with: python3 -m promptjit CONFIG train \"{title}\"", flush=True)
         started = time.monotonic()
         try:
             report(**self._compile(name, entry, report), ended=time.time())
         except TrainError as e:
-            report(state="stopped" if self.closing.is_set() else "failed", error=str(e), ended=time.time())
+            if self.closing.is_set():
+                report(state="stopped", error=str(e), ended=time.time())
+            else:
+                failed(str(e))
         except Exception as e:
-            report(state="failed", error=f"{type(e).__name__}: {e}", ended=time.time())
+            failed(f"{type(e).__name__}: {e}")
             raise
         finally:
             with self.lock:
