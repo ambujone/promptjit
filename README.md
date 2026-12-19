@@ -317,7 +317,7 @@ The command talks to the promptjit that is running. These are the steps:
 4. The new model goes to a new folder in `~/.promptjit/models`. It answers the 150 held-out messages and these pick the threshold. If no threshold fits the model is refused and nothing changes.
 5. The new model starts next to the old one and takes its place. The old server stops after the calls that it is answering. Then the shadow phase tests the new model on new messages.
 
-One training runs at a time and the app is served meanwhile. After a move back the next training starts with 500 new messages (`again_after`). After a refused model it waits for twice as many messages as before. After an error it waits for your command. If you stop promptjit in the middle the training starts from zero next time.
+One training runs at a time and the app is served meanwhile. After a move back the next training starts with 500 new messages (`again_after`). After a refused model it waits for twice as many messages as before. After an error it shows the reason on the dashboard and waits for your command. If you stop promptjit in the middle the training starts from zero next time.
 
 `small_system` is a shorter system prompt for the small model, in training and later. A long list of rules makes each step slower and the small model learns the task from the answers. Without it the small model gets the same text as the big one.
 

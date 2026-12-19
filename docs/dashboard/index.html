@@ -398,6 +398,8 @@ function show() {
   if (job && ["queued", "preparing", "training", "testing"].includes(job.state))
     $("phase-more").textContent = job.state === "training" && job.step ? `A new small model is training: step ${job.step} of ${job.steps}, about ${Math.ceil(job.seconds_left / 60)} minutes left.`
                                                          : `A new small model is in the making: ${job.state}.`;
+  else if (job && job.state === "failed" && ["cold", "waiting"].includes(now.phase))
+    $("phase-more").textContent = `The last training failed: ${job.error}. Once that is fixed start it again with the command train.`;
   else if (job && job.need && now.phase === "waiting")
     $("phase-more").textContent = `${count(job.answers)} of the ${count(job.need)} messages for the next training are there.`;
   $("share").textContent = percent(now.share, 0);
