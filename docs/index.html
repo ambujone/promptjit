@@ -344,7 +344,7 @@
 
 <section id="use" aria-labelledby="use-title">
 <h2 id="use-title">Use it with your app</h2>
-<p class="sub">This part is for a developer. You need a Mac with Apple silicon or Linux with an NVIDIA GPU, Python 3.9 or newer
+<p class="sub">This part is for a developer. You need a Mac with Apple silicon or Linux with an NVIDIA GPU and its CUDA toolkit, Python 3.9 or newer
   and <a href="https://brew.sh">Homebrew</a>. Without Homebrew you can <a href="https://ambujone.github.io/frugl/#install">download frugl</a>.</p>
 <div class="use">
 <ol class="do">
@@ -357,7 +357,7 @@ for f in config.json generation_config.json tokenizer_config.json tokenizer.json
   curl -fL -o ~/models/Qwen3-0.6B/$f https://huggingface.co/Qwen/Qwen3-0.6B/resolve/main/$f
 done</code></pre></li>
   <li>Copy the example. Fill in your big AI and some text from your system prompt.
-    On Linux also set the two values for CUDA that the guide names.
+    Change <code>small_system</code> to a short prompt for the tiny AI or delete its line.
 <pre tabindex="0" role="region" aria-label="Commands to copy the example"><code>cd promptjit
 cp examples/train.json my-config.json</code></pre></li>
   <li>Set your key and start it.
