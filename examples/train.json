@@ -17,8 +17,8 @@
   "groups": [
     {
       "name": "bank messages",
-      "match": "You sort messages from bank customers",
-      "small_system": "Classify the online-banking customer message into exactly one intent. Reply with the intent label only."
+      "small_system": "Classify the online-banking customer message into exactly one intent. Reply with the intent label only.",
+      "match": "You sort messages from bank customers"
     }
   ]
 }
