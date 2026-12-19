@@ -10,6 +10,7 @@ PRIVATE = "x-promptjit-private"  # a call with this header is not logged
 NOT_PASSED = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding",
               "upgrade", "host", "content-length", "accept-encoding", "expect", PRIVATE}
 CUT = ("length", "content_filter")  # the ends of an answer that broke off
+THINK_OPEN, THINK_CLOSE = "<think>", "</think>"
 
 
 def read_key(env, path):
@@ -66,6 +67,15 @@ class Big:
             return None, None, None, 502
 
 
+def cut_think(text):
+    """The text without one leading <think>...</think> block. None when the block has no end."""
+    if not isinstance(text, str) or not text.lstrip().startswith(THINK_OPEN):
+        return text
+    start = text.lstrip()
+    end = start.find(THINK_CLOSE)
+    return None if end < 0 else start[end + len(THINK_CLOSE):].lstrip()
+
+
 def answer_of(data, stream):
     """(answer, model, usage) of a reply body. The answer is None if it broke off or is not plain text.
 
@@ -76,7 +86,7 @@ def answer_of(data, stream):
             reply = json.loads(data)
             choice = reply["choices"][0]
             whole = choice.get("finish_reason") and choice["finish_reason"] not in CUT
-            return choice["message"].get("content") if whole else None, reply.get("model"), reply.get("usage")
+            return cut_think(choice["message"].get("content")) if whole else None, reply.get("model"), reply.get("usage")
         text, model, end, usage = [], None, None, None
         for line in data.decode("utf-8", "replace").split("\n"):
             if not line.startswith("data:") or line[5:].strip() == "[DONE]":
@@ -86,6 +96,6 @@ def answer_of(data, stream):
             for choice in chunk.get("choices") or []:
                 text.append((choice.get("delta") or {}).get("content") or "")
                 end = choice.get("finish_reason") or end
-        return "".join(text) if end and end not in CUT and any(text) else None, model, usage
+        return cut_think("".join(text)) if end and end not in CUT and any(text) else None, model, usage
     except (ValueError, KeyError, TypeError, IndexError, AttributeError):
         return None, None, None
