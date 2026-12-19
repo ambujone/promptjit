@@ -207,6 +207,17 @@ frugl uses the GPU of the Mac or the NVIDIA GPU. To choose yourself put `"--back
 
 `model` is the id of a model on OpenRouter. OpenRouter puts the cost of each call in its reply. promptjit uses that cost for the savings and needs no `price`. With your own provider key (BYOK) OpenRouter's fee and the provider's cost are added. promptjit was not tried with a real OpenRouter key yet.
 
+### Use it with Nexus
+
+Nexus Auto on the Fireworks API:
+
+```
+"big_model": {"base_url": "https://api.fireworks.ai/inference/v1", "model": "auto", "key_env": "FIREWORKS_API_KEY",
+              "headers": {"x-nexus-providers": "fireworks"}}
+```
+
+`examples/nexus.json` is a full config with no `train` part. Your app must send `auto` or no model. Leave room for thinking in `max_tokens`. `headers` sends fixed headers with every call to the big model and its checks. They win over the app's same header. Do not put a key in `headers`. The `x-nexus-providers` header keeps Auto on open models. `/status` shows which models answered. Auto has no `price`. Savings need one to show money. Check whether the terms of your provider allow training on its answers. For Nexus this is not clear, so ask Fireworks first. The example does not train. promptjit was not tried with a real Nexus key yet.
+
 ### Use it with LiteLLM
 
 If your app calls a [LiteLLM](https://github.com/BerriAI/litellm) proxy you change only its `config.yaml`. Give the model a first route through promptjit and keep the direct one as the second:

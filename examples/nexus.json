@@ -1,0 +1,20 @@
+{
+  "port": 8400,
+  "big_model": {
+    "base_url": "https://api.fireworks.ai/inference/v1",
+    "model": "auto",
+    "key_env": "FIREWORKS_API_KEY",
+    "headers": {"x-nexus-providers": "fireworks"}
+  },
+  "frugl": "frugl",
+  "frugl_args": ["--context", "1024"],
+  "limit": 0.05,
+  "hot_after": 50,
+  "groups": [
+    {
+      "name": "bank messages",
+      "match": "Classify the online-banking customer message",
+      "model": "~/models/bank"
+    }
+  ]
+}
