@@ -77,6 +77,16 @@ python3 -m promptjit my-config.json import calls.jsonl
 
 The first training then does not wait for 2,000 new messages. Imported answers are only training data. They never count in the trial and the small model still has to prove itself on new calls. A call that is imported twice is kept once.
 
+### Let your coding agent do it
+
+This adds a [skill](skills/find-repeated-llm-calls/SKILL.md) to Claude Code, Codex, Cursor and other coding agents. It needs Node.js.
+
+```
+npx skills add ambujone/promptjit
+```
+
+Then ask: "Which of my LLM calls repeat? The log is calls.jsonl." The agent runs the same check and explains the result. The check sends nothing anywhere but the company behind your agent gets what the agent reads. That is the table above with the first 60 characters of each prompt.
+
 ## Result of a real run
 
 One run on 2026-12-16 on a rented NVIDIA L4 GPU. The task was to sort messages from bank customers into 77 categories with a limit of 5%. The big model was Qwen3.6-35B. Its answers were made before the test and played back. The small model was Qwen3-0.6B, trained with frugl during the run. "Wrong" means different from the big model.
