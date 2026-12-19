@@ -24,7 +24,7 @@ promptjit uses the Python standard library and frugl, which trains and runs the 
 
 ## See it in a minute
 
-You need Python 3.9 or newer. No GPU, no API key and no model.
+You need git and Python 3.9 or newer. On a Mac `xcode-select --install` gives you both. No GPU, no API key and no model.
 
 ```
 git clone https://github.com/ambujone/promptjit
