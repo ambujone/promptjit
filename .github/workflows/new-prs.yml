@@ -2,6 +2,9 @@ name: new pull requests
 
 # pull_request_target runs with write access to the repository. This is safe
 # because no job checks out or runs code from the pull request.
+# GitHub blocks this event on public repositories by default. A policy under
+# Settings > Actions > Policies allows it for this file only. If the file is
+# renamed the policy needs the new name.
 on:
   pull_request_target:
     types: [opened, reopened, synchronize]
