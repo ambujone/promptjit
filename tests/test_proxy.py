@@ -1070,6 +1070,8 @@ class Config(unittest.TestCase):
             self.assertIn("NO_SUCH_KEY is not set", key)
             self.assertIn("no nvcc", nvcc)
             self.assertEqual(list(warnings_of(dict(big_model=dict(key_env=None), frugl_args=["--backend", "cuda"]))), [])
+        with mock.patch("shutil.which", side_effect=lambda program, path=None: path and f"{path}/{program}"):
+            self.assertIn('export PATH="$PATH:/usr/local/cuda/bin"', list(warnings_of(config))[1])
         with mock.patch("shutil.which", return_value="/usr/bin/nvcc"), mock.patch.dict(os.environ, NO_SUCH_KEY="x"):
             self.assertEqual(list(warnings_of(config)), [])
 
