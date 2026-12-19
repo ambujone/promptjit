@@ -145,7 +145,7 @@ Run the commands in the folder `promptjit` from [See it in a minute](#see-it-in-
 brew install ambujone/tap/frugl
 ```
 
-It needs a C compiler. On a Mac run `xcode-select --install` if you have none. On Ubuntu or Debian run `sudo apt install build-essential`. Linux also needs NVIDIA's [CUDA toolkit](https://developer.nvidia.com/cuda-downloads). It is ready when `nvcc --version` prints a version.
+It needs a C compiler. On a Mac run `xcode-select --install` if you have none. On Ubuntu or Debian run `sudo apt install build-essential`. Linux also needs NVIDIA's [CUDA toolkit](https://developer.nvidia.com/cuda-downloads). It is ready when `nvcc --version` prints a version. If the toolkit is installed and `nvcc` is not found run `export PATH="$PATH:/usr/local/cuda/bin"` first. NVIDIA's installer does not do that for you.
 
 2. Download the base model (1.5 GB). promptjit can train Qwen3 models and was tested with this one.
 
