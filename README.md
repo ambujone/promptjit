@@ -135,7 +135,7 @@ Two tests on other work did not pass all their marks. On receipts the small mode
 
 ## Use it with your app
 
-You need a Mac with Apple silicon or Linux with an NVIDIA GPU. The run above trained on Linux with an NVIDIA GPU and the one-time test of its models ran on a Mac. The steps below also ran from start to end on one of GitHub's Mac runners: the small model was trained and in use after about 10 minutes and answered 191 of 200 calls after a restart. When a new kind of message came it handed the work back and trained again by itself.
+You need a Mac with Apple silicon or Linux with an NVIDIA GPU. The run above trained on Linux with an NVIDIA GPU and the one-time test of its models ran on a Mac. The steps below also ran from start to end on one of GitHub's Mac runners with a made-up big model: the small model was trained and in use after about 10 minutes and answered 191 of 200 calls after a restart. When a new kind of message came it handed the work back and trained again by itself.
 
 Run the commands in the folder `promptjit` from [See it in a minute](#see-it-in-a-minute).
 
