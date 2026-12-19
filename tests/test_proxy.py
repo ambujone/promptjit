@@ -62,7 +62,8 @@ class BigHandler(http.server.BaseHTTPRequestHandler):
         if "hang" in text:
             time.sleep(2)
         answer = text.split()[0]
-        content = f"<think>hmm {answer}" if "unfinished" in text else f"<think>hmm secret</think>{answer}" if "think" in text else answer
+        content = f"<think>hmm {answer}" if "unfinished" in text else f"<think>hmm secret</think>{answer}" if "think" in text else \
+            f"{answer} extra" if "aloud" in text else answer
         model = next((name for name in ("big-2", "big-3") if name in text), "big-1")
         cost = dict(cost=self.server.cost, is_byok=False, cost_details=dict(upstream_inference_cost=None)) if self.server.cost else {}
         if not request.get("stream"):
@@ -671,6 +672,26 @@ class BigModel(ProxyTest):
             self.assertTrue(self.answer(self.word(5000 + i))[1])
         self.wait(lambda: self.group()["big_model"]["failed_in_a_row"] == 0)
         self.assertGreater(self.group()["checked_error"]["calls"], checked)
+
+
+class Unusable(ProxyTest):
+    def test_big_answers_that_fail_the_check_are_shown_and_still_count_against_the_small_model(self):
+        groups = [dict(name="sorting", match="Sort the", model="model", check=dict(allowed=["alpha"]))]
+        self.start(hot_after=0, groups=groups)
+        for i in range(60):
+            self.assertEqual(json.loads(self.ask(f"alpha aloud {self.word(i)}")[2])["choices"][0]["message"]["content"], "alpha extra")
+        self.wait(lambda: self.group()["shadow_progress"]["calls"] > 0 or self.group()["phase"] != "shadow")
+        big = self.group()["big_model"]
+        self.assertEqual((big["unusable"], big["models"], big["failed_checks"]), (60, {"big-1": 60}, 0))
+        self.assertEqual(big["note"], "50 of the last 50 answers of the big model do not fit the check in your config. They count against the small model.")
+        self.stop()
+        self.start(hot_after=0, groups=groups)
+        self.assertEqual(self.group()["big_model"]["unusable"], 60)
+
+    def test_a_group_without_a_check_has_no_such_answers(self):
+        self.start(hot_after=0)
+        self.ask("alpha aloud x")
+        self.assertEqual(self.group()["big_model"]["unusable"], 0)
 
 
 class Thinking(ProxyTest):
