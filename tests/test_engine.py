@@ -150,6 +150,14 @@ class Live(unittest.TestCase):
         self.assertEqual([group.live(group.epoch, 0.1, SKIP) for _ in range(2)], ["local", "local"])
         self.assertEqual(group.live(group.epoch, 0.1, CHECK), "check")
 
+    def test_a_failed_check_keeps_the_checks_after_a_wrong_answer(self):
+        group = serving()
+        group.check(group.epoch, "a", True)
+        self.assertEqual(group.live(group.epoch, 0.1, SKIP), "check")
+        group.check_failed(group.epoch)
+        taken = [group.live(group.epoch, 0.1, SKIP) for _ in range(30)]
+        self.assertEqual(taken.count("check"), 20)
+
     def test_a_new_model_starts_over(self):
         group = serving()
         group.new_model("better")

@@ -283,7 +283,7 @@ class Group:
         if self.phase == "live" and epoch == self.epoch:
             self.check_fails += 1
             self.check_wait = min(CHECK_WAIT, 2 ** min(self.check_fails - 1, 6))
-            self.burst = 1
+            self.burst += 1  # the failed check is still owed
 
     def report(self):
         """The numbers for the user. The error is None until something was checked."""
