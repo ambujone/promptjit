@@ -137,11 +137,15 @@ Two tests on other work did not pass all their marks. On receipts the small mode
 
 You need a Mac with Apple silicon or Linux with an NVIDIA GPU. The run above trained on Linux with an NVIDIA GPU and the one-time test of its models ran on a Mac. The steps below also ran from start to end on one of GitHub's Mac runners: the small model was trained and in use after about 10 minutes and answered 191 of 200 calls after a restart. When a new kind of message came it handed the work back and trained again by itself.
 
-1. Install frugl 0.5.8 or newer. Older versions do not give token probabilities. Without [Homebrew](https://brew.sh) you can [download it](https://ambujone.github.io/frugl/#install). It needs a C compiler. On a Mac run `xcode-select --install` if you have none.
+Run the commands in the folder `promptjit` from [See it in a minute](#see-it-in-a-minute).
+
+1. Install frugl 0.5.8 or newer. Older versions do not give token probabilities. Without [Homebrew](https://brew.sh) you can [download it](https://ambujone.github.io/frugl/#install).
 
 ```
 brew install ambujone/tap/frugl
 ```
+
+It needs a C compiler. On a Mac run `xcode-select --install` if you have none. On Ubuntu or Debian run `sudo apt install build-essential`. Linux also needs NVIDIA's [CUDA toolkit](https://developer.nvidia.com/cuda-downloads). It is ready when `nvcc --version` prints a version.
 
 2. Download the base model (1.5 GB). promptjit can train Qwen3 models and was tested with this one.
 
@@ -152,11 +156,21 @@ for f in config.json generation_config.json tokenizer_config.json tokenizer.json
 done
 ```
 
-3. Copy the example and fill in your own values. `frugl` is the program from step 1. Give its full path if you downloaded it. `match` is some text from your system prompt.
+3. Copy the example.
 
 ```
 cp examples/train.json my-config.json
 ```
+
+Open `my-config.json` and change these values:
+
+| setting | your value |
+|---|---|
+| `base_url` and `model` | the address and the name of your big model, see the table below |
+| `name` | any name for the work |
+| `match` | some text from your system prompt |
+| `small_system` | a short prompt for the small model. Delete the line to use your own system prompt |
+| `frugl` | the full path of frugl if you downloaded it |
 
 4. Set your key and start it.
 
