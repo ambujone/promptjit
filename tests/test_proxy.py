@@ -701,6 +701,26 @@ class Thinking(ProxyTest):
         self.assertEqual((big["cut_off"], big["models"]), (1, {}))
 
 
+class FixedHeaders(ProxyTest):
+    def test_fixed_headers_reach_the_big_model_with_calls_and_checks(self):
+        big = dict(base_url=f"http://127.0.0.1:{self.big.server_port}/inference/v1", model="auto", key_env="BIG_KEY", timeout=1,
+                   headers={"x-nexus-providers": "fireworks", "X-Other": "fixed"})
+        self.start(big_model=big)
+        body = json.dumps(dict(model="auto", messages=[dict(role="system", content=SYSTEM), dict(role="user", content="hi")]))
+        self.http("POST", "/v1/chat/completions", body, {"x-nexus-providers": "app", "X-Other": "app", "X-App": "kept"})
+        _, headers, _ = self.big.seen[-1]
+        lowered = {k.lower(): v for k, v in headers.items()}
+        self.assertEqual((lowered["x-nexus-providers"], lowered["x-other"], lowered["x-app"], lowered["authorization"]),
+                         ("fireworks", "fixed", "kept", f"Bearer {KEY}"))
+        self.take_over()
+        self.big.seen.clear()
+        for i in range(3000, 3150):
+            self.answer(self.word(i))
+        self.wait(lambda: self.group()["checked_error"]["calls"] > 0)
+        self.assertTrue(self.big.seen)
+        self.assertTrue(all({k.lower(): v for k, v in h.items()}["x-nexus-providers"] == "fireworks" for _, h, _ in self.big.seen))
+
+
 class Training(ProxyTest):
     def start(self, model=None, after=300, **more):
         super().start(**self.settings(model, after), **more)
@@ -1197,6 +1217,28 @@ class Config(unittest.TestCase):
                           groups=[dict(match="x", private="yes")])
             with self.assertRaisesRegex(ValueError, "private of a group must be true or false"):
                 build(config, folder)
+
+    def test_fixed_headers_refuse_authorization(self):
+        with tempfile.TemporaryDirectory() as folder:
+            big = dict(base_url="http://127.0.0.1:1/v1", model="m", key_env=None)
+            for headers, message in (({"Authorization": "Bearer x"}, "must not hold Authorization"),
+                                     ({"authorization": "Bearer x"}, "must not hold Authorization"),
+                                     ({"x-a": 1}, "must be an object of header names"), (["x-a"], "must be an object of header names")):
+                with self.assertRaisesRegex(ValueError, message):
+                    build(dict(state_dir="state", big_model=dict(big, headers=headers)), folder)
+            proxy = build(dict(state_dir="state", big_model=dict(big, headers={"x-nexus-providers": "fireworks"})), folder)
+            self.assertEqual(proxy.big.headers, {"x-nexus-providers": "fireworks"})
+            proxy.close()
+
+    def test_the_nexus_example_loads_and_does_not_train(self):
+        with open(os.path.join(os.path.dirname(HERE), "examples", "nexus.json")) as f:
+            config = json.load(f)
+        big = config["big_model"]
+        self.assertEqual((big["base_url"], big["model"], big["key_env"], big["headers"]),
+                         ("https://api.fireworks.ai/inference/v1", "auto", "FIREWORKS_API_KEY", {"x-nexus-providers": "fireworks"}))
+        self.assertNotIn("train", config)
+        self.assertNotIn("price", big)
+        self.assertEqual(len(config["groups"]), 1)
 
     def test_an_api_without_a_key(self):
         with tempfile.TemporaryDirectory() as folder:

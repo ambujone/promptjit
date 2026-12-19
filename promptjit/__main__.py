@@ -27,7 +27,7 @@ from .train import AFTER, LATEST, Trainer
 
 KEYS = {"port", "state_dir", "big_model", "frugl", "frugl_args", "local_timeout", "hot_after", "limit", "groups", "train", "local_cost_per_hour",
         "team_keys", "calls_per_minute", "spend_per_day", "redact", "keep_days", "approve"}
-BIG_KEYS = {"base_url", "model", "key_env", "key_file", "timeout", "price"}
+BIG_KEYS = {"base_url", "model", "key_env", "key_file", "timeout", "price", "headers"}
 GROUP_KEYS = {"name", "match", "model", "limit", "check", "small_system", "private"}
 TRAIN_KEYS = {"base", "after", "again_after", "args"}
 CUDA = "/usr/local/cuda/bin"  # where NVIDIA's installer puts nvcc. It does not add the folder to the PATH
@@ -59,6 +59,16 @@ def price_of(big):
     if not isinstance(price, dict) or set(price) != {"input", "output"}:
         raise ValueError('big_model.price needs "input" and "output", the dollars for one million tokens')
     return {k: money(v, f"big_model.price.{k}") for k, v in price.items()}
+
+
+def headers_of(big):
+    """Fixed headers for every call to the big model. They win over the same header of the app."""
+    headers = big.get("headers", {})
+    if not isinstance(headers, dict) or not all(isinstance(k, str) and k and isinstance(v, str) for k, v in headers.items()):
+        raise ValueError("big_model.headers must be an object of header names and text values")
+    if any(k.lower() == "authorization" for k in headers):
+        raise ValueError("big_model.headers must not hold Authorization. Put your key in key_env or key_file")
+    return headers
 
 
 def days_of(value):
@@ -123,7 +133,7 @@ def build(config, folder):
     if big["base_url"].startswith("https://api.example.com"):
         raise ValueError("base_url in the config is still the made-up one of the example. "
                          "Set it to the address of your big model, such as https://api.openai.com/v1")
-    key_env, price = big["key_env"], price_of(big)
+    key_env, price, fixed = big["key_env"], price_of(big), headers_of(big)
     hourly = config.get("local_cost_per_hour")
     hourly = hourly if hourly is None else money(hourly, "local_cost_per_hour")
     key = read_key(key_env, path(big["key_file"]) if big.get("key_file") else None)
@@ -165,7 +175,7 @@ def build(config, folder):
 
     def new_local(folder):
         return Local(frugl, folder, on_gpu(config.get("frugl_args", [])), state_dir, config.get("local_timeout", 20), [key_env or ""])
-    upstream = Big(big["base_url"], key, big.get("timeout", 120))
+    upstream = Big(big["base_url"], key, big.get("timeout", 120), fixed)
     proxy = Proxy(upstream, store, settings, Settings(None, "", limit, Guard(), None, None), new_local, config.get("hot_after", 50),
                   big["model"], trainer, (train.get("after", AFTER), train.get("again_after", 500)) if train else None, price=price, hourly=hourly,
                   spend_per_day=spend, redactor=redactor, keep_days=keep_days, state_dir=state_dir, manual=manual)

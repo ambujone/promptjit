@@ -31,8 +31,9 @@ def read_key(env, path):
 
 
 class Big:
-    def __init__(self, base_url, key, timeout):
+    def __init__(self, base_url, key, timeout, headers=None):
         self.url, self.timeout, self._key = urlsplit(base_url.rstrip("/")), timeout, key
+        self.headers = dict(headers or {})  # fixed headers that win over the app's
         if self.url.scheme not in ("http", "https") or not self.url.hostname:
             raise ValueError("base_url must start with http:// or https://")
 
@@ -40,9 +41,12 @@ class Big:
         """Returns the open reply. `path` follows the base URL. Without a key of its own it sends the app's."""
         kind = http.client.HTTPSConnection if self.url.scheme == "https" else http.client.HTTPConnection
         connection = kind(self.url.hostname, self.url.port, timeout=self.timeout)
-        sent = {k: v for k, v in headers.items() if k.lower() not in NOT_PASSED | ({"authorization"} if self._key else set())}
+        fixed = {k.lower() for k in self.headers}
+        sent = {k: v for k, v in headers.items()
+                if k.lower() not in NOT_PASSED | fixed | ({"authorization"} if self._key else set())}
         if self._key:
             sent["Authorization"] = f"Bearer {self._key}"
+        sent.update(self.headers)
         try:
             connection.request(method, self.url.path + path, body, sent)
             reply = connection.getresponse()
