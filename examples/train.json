@@ -6,7 +6,7 @@
     "key_env": "BIG_MODEL_API_KEY"
   },
   "frugl": "frugl",
-  "frugl_args": ["--backend", "metal", "--context", "1024"],
+  "frugl_args": ["--context", "1024"],
   "limit": 0.05,
   "hot_after": 50,
   "train": {
