@@ -18,7 +18,7 @@ from unittest import mock
 
 from promptjit import demo
 from promptjit.audit import verify
-from promptjit.__main__ import build, on_gpu
+from promptjit.__main__ import build, on_gpu, warnings_of
 from promptjit.big import answer_of
 from promptjit.guard import Guard
 from promptjit.proxy import Entry, LocalServer, Proxy, Settings, serve
@@ -1054,6 +1054,21 @@ class Config(unittest.TestCase):
             with mock.patch("sys.platform", platform):
                 self.assertEqual(on_gpu(["--context", "1024"]), gpu + ["--context", "1024"])
                 self.assertEqual(on_gpu(["--backend", "c"]), ["--backend", "c"])
+
+    def test_the_address_of_the_example_is_refused(self):
+        with open(os.path.join(os.path.dirname(HERE), "examples", "train.json")) as f:
+            with self.assertRaisesRegex(ValueError, "base_url in the config is still the made-up one"):
+                build(json.load(f), "")
+
+    def test_a_missing_key_and_a_missing_nvcc_are_named_at_the_start(self):
+        config = dict(big_model=dict(key_env="NO_SUCH_KEY"), train={}, frugl_args=["--backend", "cuda"])
+        with mock.patch("shutil.which", return_value=None):
+            key, nvcc = warnings_of(config)
+            self.assertIn("NO_SUCH_KEY is not set", key)
+            self.assertIn("no nvcc", nvcc)
+            self.assertEqual(list(warnings_of(dict(big_model=dict(key_env=None), frugl_args=["--backend", "cuda"]))), [])
+        with mock.patch("shutil.which", return_value="/usr/bin/nvcc"), mock.patch.dict(os.environ, NO_SUCH_KEY="x"):
+            self.assertEqual(list(warnings_of(config)), [])
 
     def test_prices_must_be_numbers_and_have_no_default(self):
         with tempfile.TemporaryDirectory() as folder:
