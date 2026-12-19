@@ -175,7 +175,13 @@ Any API in OpenAI's chat format can be the big model, in the cloud or on your ow
 | `model` | the model for calls that name none |
 | `key_env` | the environment variable with your key. With null the key that your app sends is passed on |
 
+Check the terms of your big model before you train on its answers. Some do not allow it.
+
 Add the price of your big model to see what promptjit saves. See [What it saves](#what-it-saves).
+
+If you have a small model already start from `examples/bank.json`. Its `model` is the folder of your model and nothing is trained. Without a `groups` entry promptjit passes calls on, logs them and shows which prompts repeat.
+
+frugl uses the GPU of the Mac or the NVIDIA GPU. To choose yourself put `"--backend"` and `"metal"`, `"cuda"` or `"c"` (the processor alone) in `frugl_args` and in the `args` of `train`.
 
 ### Use it with OpenRouter
 
@@ -207,12 +213,6 @@ model_list:
 ```
 
 In the promptjit config set `"key_env": null`. promptjit then passes on the key that LiteLLM sends. With [team keys](#share-it-with-a-team) `api_key` of the first route must be a team key and `key_env` stays set. When promptjit is down LiteLLM sends the calls on the second route as before. [integrations/litellm](integrations/litellm) has the details and a callback that takes the moved calls out of LiteLLM's spend.
-
-Check the terms of your big model before you train on its answers. Some do not allow it.
-
-On Linux set `"frugl_args": ["--backend", "cuda", "--context", "1024"]` and add `"args": ["--backend", "cuda"]` to `train`.
-
-If you have a small model already start from `examples/bank.json`. Its `model` is the folder of your model and nothing is trained. Without a `groups` entry promptjit passes calls on, logs them and shows which prompts repeat.
 
 ## Share it with a team
 
