@@ -140,10 +140,15 @@ class Live(unittest.TestCase):
             group.check(group.epoch, f"a{i}", i % 15 == 0)
         self.assertIn("over the limit", group.moves[-1][2])
 
-    def test_a_check_without_an_answer_is_owed(self):
+    def test_a_failed_check_waits_before_the_next_one(self):
         group = serving()
-        group.check_failed(group.epoch)
-        self.assertEqual([group.live(group.epoch, 0.1, SKIP) for _ in range(2)], ["check", "local"])
+        for wait in (1, 2, 4, 8, 16, 32, 60, 60):
+            group.check_failed(group.epoch)
+            self.assertEqual([group.live(group.epoch, 0.1, CHECK) for _ in range(wait)], ["local"] * wait)
+            self.assertEqual(group.live(group.epoch, 0.1, CHECK), "check")
+        group.check(group.epoch, "a", False)
+        self.assertEqual([group.live(group.epoch, 0.1, SKIP) for _ in range(2)], ["local", "local"])
+        self.assertEqual(group.live(group.epoch, 0.1, CHECK), "check")
 
     def test_a_new_model_starts_over(self):
         group = serving()
