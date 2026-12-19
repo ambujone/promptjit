@@ -80,10 +80,11 @@ def serve(port):
 def main():
     if len(sys.argv) > 2 or not (sys.argv[1:] or ["0"])[0].isdigit():
         sys.exit("usage: python3 -m promptjit.demo [port]")
+    port = int((sys.argv[1:] or [8401])[0])
     try:
-        server = serve(int((sys.argv[1:] or [8401])[0]))
+        server = serve(port)
     except OSError as e:
-        sys.exit(f"promptjit: {e}")
+        sys.exit(f"promptjit: {e}. For another port than {port}: python3 -m promptjit.demo 8402")
     print(f"a replay of a recorded run is at http://127.0.0.1:{server.server_port}, Ctrl-C stops it", flush=True)
     try:
         server.serve_forever()
