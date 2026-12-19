@@ -119,6 +119,9 @@ def build(config, folder):
     missing = [k for k in ("base_url", "model", "key_env") if k not in big]
     if missing:
         raise ValueError(f"big_model in the config needs {', '.join(missing)}")
+    if big["base_url"].startswith("https://api.example.com"):
+        raise ValueError("base_url in the config is still the made-up one of the example. "
+                         "Set it to the address of your big model, such as https://api.openai.com/v1")
     key_env, price = big["key_env"], price_of(big)
     hourly = config.get("local_cost_per_hour")
     hourly = hourly if hourly is None else money(hourly, "local_cost_per_hour")
@@ -137,7 +140,8 @@ def build(config, folder):
     if os.sep in frugl:
         frugl = path(frugl)
     if not shutil.which(frugl) and (config.get("train") or any(g.get("model") for g in config.get("groups", []))):
-        raise ValueError(f"there is no program {frugl}. Set \"frugl\" in the config to the full path of frugl")
+        raise ValueError(f"there is no program {frugl}. Install it with: brew install ambujone/tap/frugl. "
+                         "Or set \"frugl\" in the config to the full path of the one that you downloaded")
     store = Store(state_dir)
     stop_leftovers(state_dir)
     for group in config.get("groups", []):
@@ -155,7 +159,7 @@ def build(config, folder):
         if train.get("after", LATEST) < LATEST:
             raise ValueError(f"train needs at least {LATEST} messages, after is too small")
         if not os.path.isfile(os.path.join(path(train["base"]), "tokenizer.json")):
-            raise ValueError(f"no model folder {path(train['base'])}")
+            raise ValueError(f"no base model in {path(train['base'])}. Step 2 of \"Use it with your app\" in the README downloads it")
         trainer = Trainer(frugl, os.path.realpath(path(train["base"])), on_gpu(train.get("args", [])), state_dir, [key_env or ""])
 
     def new_local(folder):
@@ -166,6 +170,17 @@ def build(config, folder):
                   spend_per_day=spend, redactor=redactor, keep_days=keep_days, state_dir=state_dir, manual=manual)
     proxy.note_settings(policy(config, manual, redactor))
     return proxy
+
+
+def warnings_of(config):
+    """What would go wrong later without a word now."""
+    big = config["big_model"]
+    key_env = big["key_env"]
+    if key_env and not os.environ.get(key_env) and not big.get("key_file"):
+        yield f"{key_env} is not set here, so the big model gets the key that your app sends. To use your own set it and start again"
+    small = config.get("train") is not None or any(g.get("model") for g in config.get("groups", []))
+    if small and "cuda" in on_gpu(config.get("frugl_args", [])) and not shutil.which("nvcc"):
+        yield "there is no nvcc on the PATH. It comes with NVIDIA's CUDA toolkit and no small model can train or run without it"
 
 
 def access_of(config, folder, host, no_auth):
@@ -421,7 +436,10 @@ def main():
         if args[0] == "check":
             return check_logs(args[1:])
         with open(args[0]) as f:
-            config = json.load(f)
+            try:
+                config = json.load(f)
+            except json.JSONDecodeError as e:
+                raise ValueError(f"{args[0]} is not JSON: {e}") from None
         folder = os.path.dirname(os.path.abspath(args[0]))
         if command == "import":
             return import_logs(config, folder, args[2:])
@@ -452,6 +470,8 @@ def main():
     print(f"promptjit at http://{where}:{server.server_port}/v1, state at /status, Ctrl-C stops it", flush=True)
     if access.keys:
         print(f"Each call needs the key of one of the {len(access.keys)} teams in {config['team_keys']}", flush=True)
+    for warning in warnings_of(config):
+        print(f"Note: {warning}", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
