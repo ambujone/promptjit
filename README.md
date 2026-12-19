@@ -4,7 +4,7 @@
 
 **[Play the demo in your browser](https://ambujone.github.io/promptjit/)** · [See the dashboard](https://ambujone.github.io/promptjit/dashboard/) · [Use it with your app](#use-it-with-your-app)
 
-promptjit is an add-on for [frugl](https://github.com/ambujone/frugl). It sits between your app and a big AI and moves the work that repeats to a small AI that you own. You set how many mistakes are okay.
+promptjit is an open source LLM proxy. It sits between your app and a big AI and moves the API calls that repeat to a small model that you own. [frugl](https://github.com/ambujone/frugl) fine-tunes the small model on your own calls and runs it on your computer. You set how many mistakes are okay.
 
 | 859 of 1,000 | 3.1% | 100 calls |
 |---|---|---|
