@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>My tiny AI took 86% of the work from one 60 times its size | promptjit</title>
+<title>promptjit: move repeated LLM API calls to a small model you own</title>
 <link rel="canonical" href="https://ambujone.github.io/promptjit/">
-<meta name="description" content="promptjit moves repeated work from a big AI to a tiny one that you own. When something new comes up the work goes back. Play a recorded test in your browser. An add-on for frugl.">
+<meta name="description" content="Open source LLM proxy that fine-tunes a small model on your repeated API calls. It takes over when it passes a test and hands the work back when something new comes up.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://ambujone.github.io/promptjit/">
 <meta property="og:title" content="My tiny AI took 86% of the work from one 60 times its size">
@@ -24,7 +24,7 @@
   "SoftwareSourceCode"
  ],
  "name": "promptjit",
- "description": "promptjit moves the work that repeats from a big AI to a small AI that you own. You set how many mistakes are okay. It is an add-on for frugl.",
+ "description": "promptjit is an open source LLM proxy that moves repeated API calls from a big AI to a small model that you own. frugl fine-tunes the small model on your own calls. You set how many mistakes are okay.",
  "url": "https://ambujone.github.io/promptjit/",
  "image": "https://ambujone.github.io/promptjit/og.png",
  "codeRepository": "https://github.com/ambujone/promptjit",
@@ -338,7 +338,7 @@
   <li><h3>2. It has to prove itself</h3><p>The tiny AI answers new messages next to the big one and your app does not see it. It takes over when the test shows that its error is under your limit.</p></li>
   <li><h3>3. It hands the work back</h3><p>When it is not sure the big AI answers. Some of its other answers are compared too. If too many are unsure or wrong all the work goes back.</p></li>
 </ol>
-<p class="developers"><b>For developers:</b> it works like a JIT in Java or JavaScript. The big model is the interpreter and the small model
+<p class="developers"><b>For developers:</b> promptjit is an open source LLM proxy. It works like a JIT in Java or JavaScript. The big model is the interpreter and the small model
   is the compiled code for the prompts that you send thousands of times.</p>
 </section>
 

@@ -1,6 +1,6 @@
 # promptjit
 
-> promptjit is an add-on for frugl. It sits between your app and a big AI and moves the work that repeats to a small AI that you own. You set how many mistakes are okay.
+> promptjit is an open source LLM proxy that moves repeated API calls from a big AI to a small model that you own. frugl fine-tunes the small model on your own calls. You set how many mistakes are okay.
 
 In one test on messages from bank customers the tiny AI took 86% of the work from an AI 60 times its size. When something new came up it handed the work back. This is one test and other work will give other numbers.
 
@@ -14,6 +14,7 @@ It needs Python 3.9 or newer and frugl. Training needs a Mac with Apple silicon 
 - [Result of a real run](https://github.com/ambujone/promptjit#result-of-a-real-run): one run on bank messages and what it does not show
 - [Two more tests](https://github.com/ambujone/promptjit/blob/main/docs/more-tests.md): receipts failed and complaints passed three of four marks
 - [Use it with your app](https://github.com/ambujone/promptjit#use-it-with-your-app): install frugl, download the base model and set up the config
+- [Skill for coding agents](https://github.com/ambujone/promptjit/blob/main/skills/find-repeated-llm-calls/SKILL.md): how an agent checks old logs of LLM calls and says which prompts repeat. It needs no GPU and no API key
 
 ## Demos
 
