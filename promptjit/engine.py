@@ -21,6 +21,7 @@ KEEP = 3000          # shadow calls to remember, when most of them are copies
 MIN_SHARE = 0.2      # a threshold that keeps less than this share of calls is not worth serving
 CHECK_RATE = 0.10    # share of local answers compared with the big model
 BURST = 20           # local answers to check after a wrong one
+CHECK_WAIT = 60      # local answers to wait before the next check after failed checks at most
 WINDOW, TOO_MANY = 20, 5   # move back at 5 wrong in the last 20 checks
 ODDS, ALARM = 3, 7.0       # unsure calls: normal odds against three times the odds, alarm level of the CUSUM
 NEW_SHARE, NEW_ALARM = 0.3, 11.0  # answers not given in the trial: the share that the second CUSUM looks for, its alarm level
@@ -91,6 +92,7 @@ class Group:
         self.checks = []                    # [key, wrong] of the last checks of the model that served
         self.live_calls = self.live_unsure = 0
         self.new, self.new_score = None, 0.0  # the watch on new answers, off until a model goes live
+        self.check_fails = self.check_wait = 0  # failed checks in a row and local answers to wait before the next check
         self.approval = False               # a model that passes its trial waits for approve()
         self.pending = None                 # [threshold, unsure share, answers] of the model that waits
         self._start_shadow()
@@ -227,6 +229,7 @@ class Group:
             self.answers = {}
         self.new_score = 0.0
         self.burst = 0     # local answers that must be checked
+        self.check_fails = self.check_wait = 0
         self.checks = []
         self.checked = 0   # checks since the takeover
         self.live_calls = self.live_unsure = 0
@@ -253,6 +256,9 @@ class Group:
         if not sure or self.phase != "live":
             return "big"
         self.local += 1
+        if self.check_wait > 0:
+            self.check_wait -= 1
+            return "local"
         if self.burst > 0:
             self.burst -= 1
             return "check"
@@ -262,6 +268,7 @@ class Group:
         """The result of one checked local answer."""
         if self.phase != "live" or epoch != self.epoch:
             return
+        self.check_fails = self.check_wait = 0
         self.checks = (self.checks + [[key, wrong]])[-RECENT:]
         self.checked += 1
         if wrong:
@@ -272,9 +279,11 @@ class Group:
             self._move("waiting", "moved back: the checked error is over the limit")
 
     def check_failed(self, epoch):
-        """The big model did not answer a check, so the next local answer is checked instead."""
+        """The big model did not answer a check, so the next check waits for 1, 2, 4 ... local answers."""
         if self.phase == "live" and epoch == self.epoch:
-            self.burst += 1
+            self.check_fails += 1
+            self.check_wait = min(CHECK_WAIT, 2 ** min(self.check_fails - 1, 6))
+            self.burst = 1
 
     def report(self):
         """The numbers for the user. The error is None until something was checked."""

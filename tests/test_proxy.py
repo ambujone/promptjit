@@ -647,6 +647,29 @@ class BigModel(ProxyTest):
         self.assertEqual(big["cut_off"], 40)
         self.assertEqual(big["note"], "40 of the last 50 answers were cut off. Raise max_tokens in your app.")
 
+    def test_a_big_model_that_fails_checks_is_not_hammered(self):
+        self.start()
+        self.take_over()
+        for i in range(200):
+            if self.group()["big_model"]["failed_in_a_row"] >= 3:
+                break
+            self.assertTrue(self.answer(self.word(3000 + i) + " limited")[1])
+            time.sleep(0.02)
+        self.wait(lambda: self.group()["big_model"]["failed_in_a_row"] >= 3)
+        self.assertEqual(self.group()["phase"], "live")
+        self.assertEqual(self.group()["big_model"]["note"], "The last 3 checks got no answer, so the small model serves without checks.")
+        checks = len(self.big.seen)
+        failures = self.group()["big_model"]["failed_checks"]
+        for i in range(100):
+            self.assertTrue(self.answer(self.word(4000 + i) + " limited")[1])
+        self.wait(lambda: self.group()["big_model"]["failed_checks"] >= failures + 4)
+        self.assertLess(len(self.big.seen) - checks, 15)
+        checked = self.group()["checked_error"]["calls"]
+        for i in range(100):
+            self.assertTrue(self.answer(self.word(5000 + i))[1])
+        self.wait(lambda: self.group()["big_model"]["failed_in_a_row"] == 0)
+        self.assertGreater(self.group()["checked_error"]["calls"], checked)
+
 
 class Training(ProxyTest):
     def start(self, model=None, after=300, **more):
