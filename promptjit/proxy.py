@@ -36,6 +36,7 @@ CHAT = "/v1/chat/completions"
 START_TIMEOUT = 600  # seconds for a new model's server to start
 BUSY = ("queued", "preparing", "training", "testing")  # the states of a training that has not ended
 DAY = 24 * 3600
+RECENT_ANSWERS = 50  # replies of the big model that the note about cut off answers looks at
 ADMIN = ("/train", "/approve", "/rollback")  # the routes that change which model serves
 TRAINING = dict.fromkeys(("state", "started", "ended", "examples", "context", "step", "steps", "loss", "seconds_left", "held_out", "error"))
 
@@ -117,6 +118,8 @@ class Entry:
         self.versions = (state or {}).get("versions", [])  # see versions.py
         self.held = (state or {}).get("held", False)  # moved back to the big model by hand, so the next model waits for approval
         self.audited = (state or {}).get("audited", self.group.epoch)  # the epoch whose moves are in the lines and the versions
+        self.big_model = dict(models={}, cut_off=0, errors={}, failed_checks=0, failed_in_a_row=0, recent=[])
+        self.big_model.update((state or {}).get("big_model") or {})  # what the big model did for this group
         self.lines = (state or {}).get("lines", [])  # for the audit log, until they are written there
         self.unwritten = (state or {}).get("unwritten", [])  # the numbers of the versions whose report is not written yet
         self.reports_due = bool(self.unwritten)
@@ -146,7 +149,38 @@ class Entry:
                 move.append(time.time())
         return dict(fixed=self.fixed, shapes=self.shapes, group=vars(self.group), trained=self.trained, training=self.training,
                     before_wait=self.before_wait, train_seconds=self.train_seconds, since=self.since, versions=self.versions, held=self.held,
-                    audited=self.audited, lines=self.lines, unwritten=self.unwritten)
+                    audited=self.audited, big_model=self.big_model, lines=self.lines, unwritten=self.unwritten)
+
+    def big_reply(self, status, answer, model):
+        """Counts one reply of the big model: the model that gave the answer, or why there is none."""
+        big = self.big_model
+        if status != 200:
+            big["errors"][str(status)] = big["errors"].get(str(status), 0) + 1
+            return
+        big["recent"] = (big["recent"] + [answer is None])[-RECENT_ANSWERS:]
+        if answer is None:
+            big["cut_off"] += 1
+        elif model is not None:
+            big["models"][model] = big["models"].get(model, 0) + 1
+
+    def big_check(self, answer):
+        """Counts one check of a local answer: a failure in a row, or a working check that ends the run."""
+        if answer is None:
+            self.big_model["failed_checks"] += 1
+            self.big_model["failed_in_a_row"] += 1
+        else:
+            self.big_model["failed_in_a_row"] = 0
+
+    def big_report(self):
+        """What the big model did for the group, for /status."""
+        big, recent = self.big_model, self.big_model["recent"]
+        note = None
+        if big["failed_in_a_row"] >= 3:
+            note = f"The last {big['failed_in_a_row']} checks got no answer, so the small model serves without checks."
+        elif len(recent) >= 10 and 2 * sum(recent) >= len(recent):
+            note = f"{sum(recent)} of the last {len(recent)} answers were cut off. Raise max_tokens in your app."
+        return dict(models=dict(big["models"]), cut_off=big["cut_off"], errors=dict(big["errors"]), failed_checks=big["failed_checks"],
+                    failed_in_a_row=big["failed_in_a_row"], note=note)
 
     def current(self):
         """The version of the model that may try or serve, or None."""
@@ -469,6 +503,7 @@ class Proxy:
         with self.lock:
             call = self.store.call(name, key, "big", model, status, json.dumps(kept), hidden.text(answer), note, tokens, seconds, cost, team)
             savings.add(entry.costs, "big", tokens, cost)
+            entry.big_reply(status, answer, model)
             self._paid(tokens, cost)
             if answer is not None:
                 entry.add_shape(answer, hidden)
@@ -516,9 +551,11 @@ class Proxy:
             self._save(name, entry)
 
     def _check(self, name, entry, epoch, key, call, request, headers, small, doubt, hidden):
-        answer, _, usage = self.big.ask(request, headers)
+        answer, model, usage, status = self.big.ask(request, headers)
         wrong = answer is not None and not entry.settings.guard.same(request["messages"], small, answer)
         with self.lock:
+            entry.big_reply(status, answer, model)
+            entry.big_check(answer)
             if answer is None:
                 entry.group.check_failed(epoch)
             else:
@@ -759,6 +796,7 @@ class Proxy:
                 groups.append(dict(
                     id=name, name=entry.settings.name or entry.fixed[:80], **entry.group.report(),
                     wrong_means=entry.settings.guard.wrong_means,
+                    big_model=entry.big_report(),
                     model=local and local.model,
                     version=(entry.current() or {}).get("version"),
                     training=training,

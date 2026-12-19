@@ -57,22 +57,25 @@ class BigHandler(http.server.BaseHTTPRequestHandler):
         text = request["messages"][-1]["content"]
         if "limited" in text:
             return self.send(429, b'{"error": {"message": "slow down"}}', Content_Type="application/json", Retry_After="7", X_Trace="t1")
+        if "quota" in text:
+            return self.send(402, b'{"error": {"message": "plan used up"}}', Content_Type="application/json", Retry_After="11", X_Trace="t2")
         if "hang" in text:
             time.sleep(2)
         answer = text.split()[0]
+        model = next((name for name in ("big-2", "big-3") if name in text), "big-1")
         cost = dict(cost=self.server.cost, is_byok=False, cost_details=dict(upstream_inference_cost=None)) if self.server.cost else {}
         if not request.get("stream"):
-            reply = dict(id="b1", object="chat.completion", model="big-1", extra={"kept": 1}, usage=dict(prompt_tokens=7, completion_tokens=1, **cost),
-                         choices=[dict(index=0, message=dict(role="assistant", content=answer), finish_reason="stop")])
+            reply = dict(id="b1", object="chat.completion", model=model, extra={"kept": 1}, usage=dict(prompt_tokens=7, completion_tokens=1, **cost),
+                         choices=[dict(index=0, message=dict(role="assistant", content=answer), finish_reason="length" if "cut" in text else "stop")])
             return self.send(200, json.dumps(reply).encode(), Content_Type="application/json")
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Transfer-Encoding", "chunked")
         self.end_headers()
         parts = [dict(delta=dict(content=c), index=0, finish_reason=None) for c in answer] + [dict(delta={}, index=0, finish_reason="stop")]
-        chunks = [dict(model="big-1", choices=[part]) for part in parts]
+        chunks = [dict(model=model, choices=[part]) for part in parts]
         if (request.get("stream_options") or {}).get("include_usage") or cost:
-            chunks.append(dict(model="big-1", choices=[], usage=dict(prompt_tokens=9, completion_tokens=len(answer), **cost)))
+            chunks.append(dict(model=model, choices=[], usage=dict(prompt_tokens=9, completion_tokens=len(answer), **cost)))
         for i, chunk in enumerate(chunks):
             if "cut" in text and i == 2:
                 self.close_connection = True
@@ -321,7 +324,7 @@ class Compiling(ProxyTest):
         status = self.status()
         group = status["groups"][0]
         self.assertEqual(set(group), {"id", "name", "phase", "limit", "calls", "local", "big", "unsure_share", "checked_error", "takeover_proof",
-                                      "shadow_progress", "wrong_means", "model", "version", "training", "moves", "savings"})
+                                      "shadow_progress", "wrong_means", "big_model", "model", "version", "training", "moves", "savings"})
         self.assertIsNone(group["training"])
         self.assertEqual((group["name"], group["phase"], group["limit"]), ("sorting", "live", 0.05))
         self.assertEqual((group["local"], group["big"]), (1, group["calls"] - 1))
@@ -598,6 +601,51 @@ class OpenRouter(ProxyTest):
         self.assertEqual(db.execute("SELECT DISTINCT cost FROM calls WHERE served = 'big' AND status = 200").fetchall(), [(0.001,)])
         self.assertEqual(db.execute("SELECT DISTINCT checks.cost FROM checks JOIN calls ON calls.id = checks.call "
                                     "WHERE served = 'local'").fetchall(), [(0.001,)])
+
+
+class BigModel(ProxyTest):
+    def test_the_models_that_answered_are_counted_and_kept_after_a_restart(self):
+        self.start()
+        self.answer("alpha big-2")
+        self.answer("beta big-3")
+        self.answer("gamma")
+        big = self.group()["big_model"]
+        self.assertEqual(big["models"], {"big-2": 1, "big-3": 1, "big-1": 1})
+        self.assertEqual((big["cut_off"], big["errors"], big["failed_checks"], big["failed_in_a_row"]), (0, {}, 0, 0))
+        self.assertIsNone(big["note"])
+        self.stop()
+        self.start()
+        self.assertEqual(self.group()["big_model"]["models"], {"big-2": 1, "big-3": 1, "big-1": 1})
+
+    def test_answers_to_checks_count_too(self):
+        self.start()
+        self.take_over()
+        before = self.group()["big_model"]["models"].get("big-3", 0)
+        for i in range(3000, 3150):
+            self.answer(self.word(i) + " big-3")
+        self.wait(lambda: self.group()["checked_error"]["calls"] > 0)
+        self.assertGreater(self.group()["big_model"]["models"].get("big-3", 0), before)
+
+    def test_cut_off_replies_and_errors_are_counted_and_passed_on(self):
+        self.start()
+        status, _, body = self.ask("x cut")
+        reply = json.loads(body)
+        self.assertEqual((status, reply["choices"][0]["finish_reason"], reply["choices"][0]["message"]["content"]), (200, "length", "x"))
+        status, headers, body = self.ask("x limited")
+        self.assertEqual((status, headers["Retry-After"], headers["X-Trace"], body), (429, "7", "t1", b'{"error": {"message": "slow down"}}'))
+        status, headers, body = self.ask("x quota")
+        self.assertEqual((status, headers["Retry-After"], headers["X-Trace"], body), (402, "11", "t2", b'{"error": {"message": "plan used up"}}'))
+        big = self.group()["big_model"]
+        self.assertEqual((big["cut_off"], big["errors"]), (1, {"429": 1, "402": 1}))
+        self.assertEqual(big["models"], {})
+
+    def test_a_note_says_when_answers_are_cut_off(self):
+        self.start(hot_after=1000)
+        for i in range(50):
+            self.ask(self.word(i) + (" cut" if i < 40 else ""))
+        big = self.group()["big_model"]
+        self.assertEqual(big["cut_off"], 40)
+        self.assertEqual(big["note"], "40 of the last 50 answers were cut off. Raise max_tokens in your app.")
 
 
 class Training(ProxyTest):

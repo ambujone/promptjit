@@ -2,6 +2,7 @@
 import http.client
 import json
 import os
+import socket
 from urllib.parse import urlsplit
 
 PRIVATE = "x-promptjit-private"  # a call with this header is not logged
@@ -51,16 +52,18 @@ class Big:
         return reply
 
     def ask(self, request, headers):
-        """One whole reply as (answer, model, usage). The answer is None if there is no usable one."""
+        """One whole reply as (answer, model, usage, status). The answer is None if there is no usable one."""
         body = {k: v for k, v in request.items() if k not in ("stream", "stream_options")}
         try:
             reply = self.open("POST", "/chat/completions", json.dumps(body).encode(), headers)
             try:
-                return answer_of(reply.read(), False) if reply.status == 200 else (None, None, None)
+                return (*answer_of(reply.read(), False), reply.status) if reply.status == 200 else (None, None, None, reply.status)
             finally:
                 reply.connection.close()
+        except socket.timeout:
+            return None, None, None, 504
         except (OSError, http.client.HTTPException):
-            return None, None, None
+            return None, None, None, 502
 
 
 def answer_of(data, stream):
