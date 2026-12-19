@@ -118,7 +118,7 @@ class Entry:
         self.versions = (state or {}).get("versions", [])  # see versions.py
         self.held = (state or {}).get("held", False)  # moved back to the big model by hand, so the next model waits for approval
         self.audited = (state or {}).get("audited", self.group.epoch)  # the epoch whose moves are in the lines and the versions
-        self.big_model = dict(models={}, cut_off=0, errors={}, failed_checks=0, failed_in_a_row=0, recent=[])
+        self.big_model = dict(models={}, cut_off=0, errors={}, failed_checks=0, failed_in_a_row=0, unusable=0, recent=[], recent_unusable=[])
         self.big_model.update((state or {}).get("big_model") or {})  # what the big model did for this group
         self.lines = (state or {}).get("lines", [])  # for the audit log, until they are written there
         self.unwritten = (state or {}).get("unwritten", [])  # the numbers of the versions whose report is not written yet
@@ -151,17 +151,21 @@ class Entry:
                     before_wait=self.before_wait, train_seconds=self.train_seconds, since=self.since, versions=self.versions, held=self.held,
                     audited=self.audited, big_model=self.big_model, lines=self.lines, unwritten=self.unwritten)
 
-    def big_reply(self, status, answer, model):
+    def big_reply(self, status, answer, model, unusable=False):
         """Counts one reply of the big model: the model that gave the answer, or why there is none."""
         big = self.big_model
         if status != 200:
             big["errors"][str(status)] = big["errors"].get(str(status), 0) + 1
             return
         big["recent"] = (big["recent"] + [answer is None])[-RECENT_ANSWERS:]
+        big["recent_unusable"] = (big["recent_unusable"] + [unusable])[-RECENT_ANSWERS:]
         if answer is None:
             big["cut_off"] += 1
-        elif model is not None:
-            big["models"][model] = big["models"].get(model, 0) + 1
+        else:
+            if model is not None:
+                big["models"][model] = big["models"].get(model, 0) + 1
+            if unusable:
+                big["unusable"] += 1
 
     def big_check(self, answer):
         """Counts one check of a local answer: a failure in a row, or a working check that ends the run."""
@@ -174,13 +178,17 @@ class Entry:
     def big_report(self):
         """What the big model did for the group, for /status."""
         big, recent = self.big_model, self.big_model["recent"]
+        unusable = self.big_model["recent_unusable"]
         note = None
         if big["failed_in_a_row"] >= 3:
             note = f"The last {big['failed_in_a_row']} checks got no answer, so the small model serves without checks."
+        elif len(unusable) >= 10 and 2 * sum(unusable) > len(unusable):
+            note = (f"{sum(unusable)} of the last {len(unusable)} answers of the big model do not fit the check in your config. "
+                    "They count against the small model.")
         elif len(recent) >= 10 and 2 * sum(recent) >= len(recent):
             note = f"{sum(recent)} of the last {len(recent)} answers were cut off. Raise max_tokens in your app."
         return dict(models=dict(big["models"]), cut_off=big["cut_off"], errors=dict(big["errors"]), failed_checks=big["failed_checks"],
-                    failed_in_a_row=big["failed_in_a_row"], note=note)
+                    failed_in_a_row=big["failed_in_a_row"], unusable=big["unusable"], note=note)
 
     def current(self):
         """The version of the model that may try or serve, or None."""
@@ -497,13 +505,14 @@ class Proxy:
         if self.over_spend():
             return app.over_spend()
         status, answer, model, usage = app.forward("POST", "/chat/completions", body)
+        unusable = answer is not None and guard.misfit(request["messages"], answer)
         wrong = None not in (small, answer) and not guard.same(request["messages"], small, answer)
         tokens = savings.tokens(usage, request["messages"], answer) if status == 200 else (None, None, None)
         cost = savings.cost_of(usage) if status == 200 else None
         with self.lock:
             call = self.store.call(name, key, "big", model, status, json.dumps(kept), hidden.text(answer), note, tokens, seconds, cost, team)
             savings.add(entry.costs, "big", tokens, cost)
-            entry.big_reply(status, answer, model)
+            entry.big_reply(status, answer, model, unusable)
             self._paid(tokens, cost)
             if answer is not None:
                 entry.add_shape(answer, hidden)
@@ -552,9 +561,10 @@ class Proxy:
 
     def _check(self, name, entry, epoch, key, call, request, headers, small, doubt, hidden):
         answer, model, usage, status = self.big.ask(request, headers)
+        unusable = answer is not None and entry.settings.guard.misfit(request["messages"], answer)
         wrong = answer is not None and not entry.settings.guard.same(request["messages"], small, answer)
         with self.lock:
-            entry.big_reply(status, answer, model)
+            entry.big_reply(status, answer, model, unusable)
             entry.big_check(answer)
             if answer is None:
                 entry.group.check_failed(epoch)

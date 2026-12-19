@@ -153,6 +153,11 @@ class Guard:
             return self._ask_user(self.user.check, messages, answer)
         return shape(answer, redaction) in shapes
 
+    def misfit(self, messages, answer):
+        """Whether an answer of the big model fails the check of the config. The learned shapes are no such check."""
+        own = self.schema is not None or self.allowed is not None or hasattr(self.user, "check")
+        return own and not self.ok(messages, answer, ())
+
     def same(self, messages, small, big):
         if hasattr(self.user, "same"):
             return self._ask_user(self.user.same, messages, small, big)
