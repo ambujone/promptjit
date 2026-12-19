@@ -62,20 +62,22 @@ class BigHandler(http.server.BaseHTTPRequestHandler):
         if "hang" in text:
             time.sleep(2)
         answer = text.split()[0]
+        content = f"<think>hmm {answer}" if "unfinished" in text else f"<think>hmm secret</think>{answer}" if "think" in text else answer
         model = next((name for name in ("big-2", "big-3") if name in text), "big-1")
         cost = dict(cost=self.server.cost, is_byok=False, cost_details=dict(upstream_inference_cost=None)) if self.server.cost else {}
         if not request.get("stream"):
             reply = dict(id="b1", object="chat.completion", model=model, extra={"kept": 1}, usage=dict(prompt_tokens=7, completion_tokens=1, **cost),
-                         choices=[dict(index=0, message=dict(role="assistant", content=answer), finish_reason="length" if "cut" in text else "stop")])
+                         choices=[dict(index=0, message=dict(role="assistant", content=content),
+                                       finish_reason="length" if "cut" in text else "stop")])
             return self.send(200, json.dumps(reply).encode(), Content_Type="application/json")
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Transfer-Encoding", "chunked")
         self.end_headers()
-        parts = [dict(delta=dict(content=c), index=0, finish_reason=None) for c in answer] + [dict(delta={}, index=0, finish_reason="stop")]
+        parts = [dict(delta=dict(content=c), index=0, finish_reason=None) for c in content] + [dict(delta={}, index=0, finish_reason="stop")]
         chunks = [dict(model=model, choices=[part]) for part in parts]
         if (request.get("stream_options") or {}).get("include_usage") or cost:
-            chunks.append(dict(model=model, choices=[], usage=dict(prompt_tokens=9, completion_tokens=len(answer), **cost)))
+            chunks.append(dict(model=model, choices=[], usage=dict(prompt_tokens=9, completion_tokens=len(content), **cost)))
         for i, chunk in enumerate(chunks):
             if "cut" in text and i == 2:
                 self.close_connection = True
@@ -669,6 +671,34 @@ class BigModel(ProxyTest):
             self.assertTrue(self.answer(self.word(5000 + i))[1])
         self.wait(lambda: self.group()["big_model"]["failed_in_a_row"] == 0)
         self.assertGreater(self.group()["checked_error"]["calls"], checked)
+
+
+class Thinking(ProxyTest):
+    def test_a_leading_think_block_is_cut_from_the_logged_and_compared_answer(self):
+        self.start(hot_after=0)
+        status, _, body = self.ask("alpha think")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["choices"][0]["message"]["content"], "<think>hmm secret</think>alpha")
+        status, _, body = self.ask("beta think", stream=True)
+        self.assertEqual(status, 200)
+        chunks = [json.loads(line[6:]) for line in body.decode().split("\n") if line.startswith("data: {")]
+        self.assertEqual("".join((c["choices"][0]["delta"].get("content") or "") for c in chunks if c["choices"]),
+                         "<think>hmm secret</think>beta")
+        self.wait(lambda: self.group()["shadow_progress"]["calls"] == 2)
+        self.stop()
+        db = sqlite3.connect(os.path.join(self.folder.name, "state", "calls.db"))
+        self.assertEqual(db.execute("SELECT answer FROM calls WHERE served = 'big' ORDER BY id").fetchall(), [("alpha",), ("beta",)])
+        self.assertEqual(db.execute("SELECT small, big, wrong FROM checks ORDER BY rowid").fetchall(),
+                         [("alpha", "alpha", 0), ("beta", "beta", 0)])
+        db.close()
+
+    def test_a_think_block_without_an_end_is_no_answer(self):
+        self.start(hot_after=1000)
+        status, _, body = self.ask("alpha unfinished")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["choices"][0]["message"]["content"], "<think>hmm alpha")
+        big = self.group()["big_model"]
+        self.assertEqual((big["cut_off"], big["models"]), (1, {}))
 
 
 class Training(ProxyTest):
