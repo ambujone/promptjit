@@ -30,6 +30,7 @@ KEYS = {"port", "state_dir", "big_model", "frugl", "frugl_args", "local_timeout"
 BIG_KEYS = {"base_url", "model", "key_env", "key_file", "timeout", "price"}
 GROUP_KEYS = {"name", "match", "model", "limit", "check", "small_system", "private"}
 TRAIN_KEYS = {"base", "after", "again_after", "args"}
+CUDA = "/usr/local/cuda/bin"  # where NVIDIA's installer puts nvcc. It does not add the folder to the PATH
 
 
 def known(found, keys, where):
@@ -180,7 +181,10 @@ def warnings_of(config):
         yield f"{key_env} is not set here, so the big model gets the key that your app sends. To use your own set it and start again"
     small = config.get("train") is not None or any(g.get("model") for g in config.get("groups", []))
     if small and "cuda" in on_gpu(config.get("frugl_args", [])) and not shutil.which("nvcc"):
-        yield "there is no nvcc on the PATH. It comes with NVIDIA's CUDA toolkit and no small model can train or run without it"
+        if shutil.which("nvcc", path=CUDA):
+            yield f'nvcc is in {CUDA} but that folder is not on the PATH. Stop promptjit, run export PATH="$PATH:{CUDA}" and start it again'
+        else:
+            yield "there is no nvcc on the PATH. It comes with NVIDIA's CUDA toolkit and no small model can train or run without it"
 
 
 def access_of(config, folder, host, no_auth):
