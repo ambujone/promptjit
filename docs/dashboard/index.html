@@ -164,6 +164,11 @@ footer a { color: inherit; }
       <table id="money"><tbody id="money-rows"></tbody></table>
       <p class="soft" id="savings-note"></p>
     </section>
+    <section class="card" id="big-model" hidden>
+      <h2>The big model</h2>
+      <p id="big-note"></p>
+      <p class="soft" id="big-models"></p>
+    </section>
     <section class="card">
       <h2>How much the small model does</h2>
       <p class="soft" id="share-note"></p>
@@ -387,6 +392,13 @@ function show() {
   const range = scale(group), call = data.replay ? shown : group.calls, seen = view(group, call), now = seen.now;
   $("name").textContent = data.groups.length > 1 ? "" : group.name;
   savings(group);
+  const big = group.big_model, models = big ? Object.entries(big.models || {}).sort((a, b) => b[1] - a[1]) : [];
+  $("big-model").hidden = !big || (!big.note && !models.length);
+  if (big) {
+    $("big-note").textContent = big.note || "";
+    $("big-note").hidden = !big.note;
+    $("big-models").textContent = models.length ? "Answers by model: " + models.map(([name, n]) => `${name}: ${count(n)}`).join(", ") : "";
+  }
 
   const more = {cold: "This prompt has few calls so far.", waiting: "No small model may try now.",
                 shadow: "A small model is on trial next to it.", pending: "A small model passed its trial. It starts when you run approve.",
