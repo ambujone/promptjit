@@ -18,7 +18,7 @@ from unittest import mock
 
 from promptjit import demo
 from promptjit.audit import verify
-from promptjit.__main__ import build
+from promptjit.__main__ import build, on_gpu
 from promptjit.big import answer_of
 from promptjit.guard import Guard
 from promptjit.proxy import Entry, LocalServer, Proxy, Settings, serve
@@ -1048,6 +1048,12 @@ class Config(unittest.TestCase):
                           big_model=dict(base_url="http://127.0.0.1:1/v1", model="m", key_env=None))
             with self.assertRaisesRegex(ValueError, "there is no program .*frugl/target/release/frugl"):
                 build(config, folder)
+
+    def test_frugl_uses_the_gpu_of_this_computer(self):
+        for platform, gpu in (("darwin", ["--backend", "metal"]), ("linux", ["--backend", "cuda"]), ("win32", [])):
+            with mock.patch("sys.platform", platform):
+                self.assertEqual(on_gpu(["--context", "1024"]), gpu + ["--context", "1024"])
+                self.assertEqual(on_gpu(["--backend", "c"]), ["--backend", "c"])
 
     def test_prices_must_be_numbers_and_have_no_default(self):
         with tempfile.TemporaryDirectory() as folder:

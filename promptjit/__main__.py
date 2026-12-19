@@ -104,6 +104,12 @@ def policy(config, manual, redactor):
                 train={k: v for k, v in (config.get("train") or {}).items() if k != "args"} or None)
 
 
+def on_gpu(args):
+    """frugl's arguments with the GPU of this computer, unless they name a backend."""
+    gpu = {"darwin": "metal", "linux": "cuda"}.get(sys.platform)
+    return args if gpu is None or "--backend" in args else ["--backend", gpu, *args]
+
+
 def build(config, folder):
     """Returns the proxy with its local servers started. Paths in the config are relative to `folder`."""
     path = lambda p: os.path.join(folder, os.path.expanduser(p))
@@ -134,7 +140,6 @@ def build(config, folder):
         raise ValueError(f"there is no program {frugl}. Set \"frugl\" in the config to the full path of frugl")
     store = Store(state_dir)
     stop_leftovers(state_dir)
-    metal = ["--backend", "metal"] if sys.platform == "darwin" else []
     for group in config.get("groups", []):
         known(group, GROUP_KEYS, "a group")
         check, model = group.get("check"), group.get("model")
@@ -151,10 +156,10 @@ def build(config, folder):
             raise ValueError(f"train needs at least {LATEST} messages, after is too small")
         if not os.path.isfile(os.path.join(path(train["base"]), "tokenizer.json")):
             raise ValueError(f"no model folder {path(train['base'])}")
-        trainer = Trainer(frugl, os.path.realpath(path(train["base"])), train.get("args", metal), state_dir, [key_env or ""])
+        trainer = Trainer(frugl, os.path.realpath(path(train["base"])), on_gpu(train.get("args", [])), state_dir, [key_env or ""])
 
     def new_local(folder):
-        return Local(frugl, folder, config.get("frugl_args", metal), state_dir, config.get("local_timeout", 20), [key_env or ""])
+        return Local(frugl, folder, on_gpu(config.get("frugl_args", [])), state_dir, config.get("local_timeout", 20), [key_env or ""])
     upstream = Big(big["base_url"], key, big.get("timeout", 120))
     proxy = Proxy(upstream, store, settings, Settings(None, "", limit, Guard(), None, None), new_local, config.get("hot_after", 50),
                   big["model"], trainer, (train.get("after", AFTER), train.get("again_after", 500)) if train else None, price=price, hourly=hourly,
