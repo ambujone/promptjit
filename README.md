@@ -40,6 +40,12 @@ Open http://127.0.0.1:8401. It replays the recorded test below through the real 
 
 If you keep logs of your calls to a big model you can see what promptjit would move before you set anything up. It needs no GPU and no config. Nothing is sent anywhere.
 
+`calls.jsonl` is your own file with one call on each line:
+
+```
+{"messages": [{"role": "system", "content": "Sort the message."}, {"role": "user", "content": "I lost my card"}, {"role": "assistant", "content": "card_lost"}]}
+```
+
 ```
 python3 -m promptjit check calls.jsonl
 ```
@@ -59,7 +65,7 @@ Prompts that could train hold 93% of the calls and 81% of the spend.
 
 That is a made-up log to show the output.
 
-It reads OpenAI's chat format, OpenAI batch files (give the input and the output file) and the standard logging payload of LiteLLM. It groups the calls as the proxy does. For each prompt that repeats it shows the calls, the separate messages and whether there are enough answers to train. Tokens and spend are shown when the log has them. The spend comes from LiteLLM's `response_cost` or from the `usage.cost` that OpenRouter puts in each reply. It also counts the calls that only the big model can answer because they use tools or images.
+It reads OpenAI's chat format as above, OpenAI batch files (give the input and the output file) and the standard logging payload of LiteLLM. It groups the calls as the proxy does. For each prompt that repeats it shows the calls, the separate messages and whether there are enough answers to train. Tokens and spend are shown when the log has them. The spend comes from LiteLLM's `response_cost` or from the `usage.cost` that OpenRouter puts in each reply. It also counts the calls that only the big model can answer because they use tools or images.
 
 If the log has token counts but no costs give the price of your big model in dollars for one million tokens in and out:
 
