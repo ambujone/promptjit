@@ -1,12 +1,12 @@
 # <img src="docs/favicon.svg" height="48" align="absmiddle" alt=""> promptjit
 
-### Save 55% of the AI bill
+### You could be losing $10,560 every year
 
-**Do you send the same type of task to a big AI all day? Then you could lose $10,560 every year with a bill of $2,000 a month.**
-
-Put promptjit in between. The easy tasks go to a tiny AI on your computer and the hard ones to the big AI that you already use. **Own the tiny AI. Rent the big one only for the hard work.**
+Do you send the same type of task to a big AI all day? With a bill of $2,000 a month that is what you could lose without promptjit.
 
 [![Save 55% of the AI bill. Own the tiny AI. Rent the big one only for the hard work. promptjit is an add-on for frugl](docs/og.png)](https://ambujone.github.io/promptjit/)
+
+**Put promptjit in between.** The easy tasks go to a tiny AI on your computer and the hard ones to the big AI that you already use. You own the tiny AI and rent the big one only for the hard work.
 
 **[See what you lose without it](https://ambujone.github.io/promptjit/#bill)** · [Watch the work move](https://ambujone.github.io/promptjit/#demo) · [Check your old logs](#check-your-old-logs) · [Use it with your app](#use-it-with-your-app)
 
