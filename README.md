@@ -164,7 +164,7 @@ What this does not show:
 - It is one run. In replays of the same answers in other orders the bill usually fell by a little less (about 48%).
 - The bill is calculated from the tokens at list price and excludes discounts. With prompt caching both bills are smaller. The power of the laptop is not counted.
 - The tiny AI started without the usual trial, because there were no 300 new receipts for it. The limit was 10% and a [check](#how-it-decides) sent receipts on when the prices did not add up.
-- With a limit of 5% a long run would hand this work back to Claude Opus after about 1,000 receipts in the replays and with 10% after about 6,000.
+- With the rules of that day and a limit of 5% a long run would hand this work back to Claude Opus after about 1,000 receipts in the replays and with 10% after about 6,000.
 
 ## Use it with your app
 
@@ -449,11 +449,11 @@ The Python file may define `check(messages, answer)` and `same(messages, small, 
 - New messages then test the threshold after 150, 300, 600 and 1,200 of them. The small model takes over when the upper bound of its error is under the limit. The 5% risk of a wrong takeover is split over the four tests. Each new model gets its own 5%.
 - Near-identical messages count once. They match after removing case, numbers, names and punctuation. Messages from the training, the held-out ones and imported ones are no proof when they come again.
 
-**Live phase.** The small model answers the calls it is sure about. A random 10% of them also go to the big model to compare. All calls move back when one of these happens:
+**Live phase.** The small model answers the calls it is sure about. A random 10% of them also go to the big model to compare. It is 3% once these checks prove that the error is under your limit, so a good tiny AI costs you less over time. All calls move back when one of these happens:
 
 - Too many calls are unsure. This is a running score and needs no checks.
 - Too many answers are ones that the small model never gave in its trial. A new kind of message often gets them. This is a second running score. It counts only short answers such as labels and is off for free text.
-- 5 of the last 20 checks are wrong. After one wrong check the next 20 local answers are checked too.
+- Too many of the last 20 checks are wrong: 5 for a limit of 5% and 7 for 10%. After one wrong check the next 5 local answers are checked too and after two close together the next 20.
 - The checked error is over the limit. This is looked at every 100 checks.
 
 A model that was moved back or refused does not try again. With a `train` part promptjit trains a new one. Without it put a new model in the folder and restart promptjit.
@@ -463,6 +463,8 @@ The limit holds on average over checked calls and not for each answer.
 The second running score came later. Its settings are the best of about 25 tried on the first bank model's answers from the one-time test above. Expect less on your data. With half the messages new it moved all calls back after 12 calls (median) instead of 17. It moved back by mistake within 300 normal calls in 4.4% of 500 orders as before.
 
 It was then replayed on recorded answers to consumer complaints. The normal unsure share was set at 64.7% from held-out complaints. The old rules moved back within 100 calls in 6.2% of 500 orders (median 693 calls). With the second score it was all of them (median 25 calls) and none moved back by mistake within 300 calls. The idea for the score came from the report on these same answers. This is a check and not new proof.
+
+The fewer checks came last. With them both replays still moved all calls back within 100 calls in all 500 orders, after 12 and 25 calls (median). On the bank messages it moved back by mistake within 300 normal calls in 2.2% of the orders. An error that grows slowly is noticed later, see [Limits](#limits).
 
 ## What it saves
 
@@ -671,15 +673,15 @@ python3 -m tests.make_site                          # the recorded results of th
 - It took over in 132, after 750 shadow calls (median). In the other 68 its error could not be shown to be under 5%. With 150 held-out messages to pick the threshold it was the same 132 orders and 600 calls.
 - It then kept 82.5% of calls and 2.2% of those differed from the big model (medians). None of the 132 was over 5%.
 - New kinds of question were noticed after 9 calls (median) and always within 100.
-- With half of the calls in Spanish it noticed within 100 calls in 81.6% of runs.
-- With nothing changed it moved back by mistake within 300 calls in 4.2% of runs and within 2,000 calls in 24.4%.
+- With half of the calls in Spanish it noticed within 100 calls in 80.1% of runs.
+- With nothing changed it moved back by mistake within 300 calls in 3.0% of runs and within 2,000 calls in 25.6%.
 
 The alarm levels were picked on these same messages with another model. Expect other numbers on your data.
 
 ## Limits
 
 - `frugl serve` runs one call at a time. When more than four wait the rest go to the big model.
-- An error that grows slowly is noticed late. A model that goes from 3% to 10% wrong while sure of itself needs about 170 calls (median) and often more.
+- An error that grows slowly is noticed late. A model that goes from 3% to 10% wrong while sure of itself needs about 330 calls (median) and often more.
 - The alarm levels were measured with a limit of 5%. The config takes 1% to 20%.
 - The small model always answers with temperature 0.
 - An answer of the big model that was cut off by `max_tokens` is not used for training or checks.
