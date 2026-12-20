@@ -2,9 +2,9 @@
 
 ### Save 55% of the AI bill
 
-Own the tiny AI. Rent the big one only for the hard work. You keep the big AI that
-you already use and promptjit moves the calls that repeat to a tiny AI on your
-computer.
+**Do you send the same type of task to a big AI all day? Then you could lose $10,560 every year with a bill of $2,000 a month.**
+
+Put promptjit in between. The easy tasks go to a tiny AI on your computer and the hard ones to the big AI that you already use. **Own the tiny AI. Rent the big one only for the hard work.**
 
 [![Save 55% of the AI bill. Own the tiny AI. Rent the big one only for the hard work. promptjit is an add-on for frugl](docs/og.png)](https://ambujone.github.io/promptjit/)
 
@@ -24,11 +24,14 @@ computer.
 
 These are examples on real public data and not customers. Only the receipts test measured money. Your work will give other numbers.
 
+The $10,560 is an example: $2,000 a month for 12 months with 80% of it the same type of task and 55% saved on that part as in the receipts test. [Put in your own bill](https://ambujone.github.io/promptjit/#bill).
+
 ## How it works
 
-1. **It learns from the big AI.** Your app works as before. promptjit keeps the questions and the answers and frugl trains a small model on them.
-2. **The small model has to prove itself.** It answers new messages next to the big one and your app does not see it. It takes over when the test shows that its error is under your limit.
-3. **It hands the work back.** Calls that it is not sure about go to the big model. Some of its other answers are compared too. If too many are unsure or wrong all calls go back.
+1. **Your tiny AI takes a test on your calls.** Your app works as before. promptjit keeps the questions and the answers of the big AI and frugl trains a tiny AI on them. Then the tiny AI answers new calls next to the big one and your app does not see it.
+2. **It passed. It takes over the work.** This happens only when the test shows that its error is under the limit that you set. Calls that it is not sure about still go to the big AI.
+3. **New topic? The big AI gets it back.** Some answers of the tiny AI are compared with the big one. If too many are unsure or wrong all calls go back.
+4. **It learns the new topic and returns.** promptjit trains a new tiny AI with the new calls. It has to pass the test again before it gets any work.
 
 It works like a JIT in Java or JavaScript. The big model is the interpreter and the small model is the compiled code for the prompts that you send thousands of times.
 
