@@ -8,7 +8,7 @@ computer.
 
 [![Save 55% of the AI bill. Own the tiny AI. Rent the big one only for the hard work. promptjit is an add-on for frugl](docs/og.png)](https://ambujone.github.io/promptjit/)
 
-**[See what you could keep](https://ambujone.github.io/promptjit/#bill)** · [Watch the work move](https://ambujone.github.io/promptjit/#demo) · [Check your old logs](#check-your-old-logs) · [Use it with your app](#use-it-with-your-app)
+**[See what you lose without it](https://ambujone.github.io/promptjit/#bill)** · [Watch the work move](https://ambujone.github.io/promptjit/#demo) · [Check your old logs](#check-your-old-logs) · [Use it with your app](#use-it-with-your-app)
 
 <img src="https://raw.githubusercontent.com/ambujone/frugl/main/docs/favicon.svg" height="24" align="absmiddle" alt=""> **An add-on for [frugl](https://github.com/ambujone/frugl).** frugl trains the tiny AI and runs it on your computer. promptjit decides which calls it gets.
 
