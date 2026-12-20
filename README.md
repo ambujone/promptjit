@@ -1,16 +1,28 @@
-# promptjit
+# <img src="docs/favicon.svg" height="48" align="absmiddle" alt=""> promptjit
 
-[![My tiny AI took 86% of the work from an AI 60 times its size. When something new came up it handed the work back. Of 1,000 new messages the tiny AI answered 859 and the AI 60 times its size answered 141](docs/og.png)](https://ambujone.github.io/promptjit/)
+### Save 55% of the AI bill
 
-**[Play the demo in your browser](https://ambujone.github.io/promptjit/)** · [See the dashboard](https://ambujone.github.io/promptjit/dashboard/) · [Use it with your app](#use-it-with-your-app)
+Own the tiny AI. Rent the big one only for the hard work. You keep the big AI that
+you already use and promptjit moves the calls that repeat to a tiny AI on your
+computer.
 
-promptjit is an open source LLM proxy. It sits between your app and a big AI and moves the API calls that repeat to a small model that you own. [frugl](https://github.com/ambujone/frugl) fine-tunes the small model on your own calls and runs it on your computer. You set how many mistakes are okay.
+[![Save 55% of the AI bill. Own the tiny AI. Rent the big one only for the hard work. promptjit is an add-on for frugl](docs/og.png)](https://ambujone.github.io/promptjit/)
 
-| 859 of 1,000 | 3.1% | 100 calls |
+**[See what you could keep](https://ambujone.github.io/promptjit/#bill)** · [Watch the work move](https://ambujone.github.io/promptjit/#demo) · [Check your old logs](#check-your-old-logs) · [Use it with your app](#use-it-with-your-app)
+
+<img src="https://raw.githubusercontent.com/ambujone/frugl/main/docs/favicon.svg" height="24" align="absmiddle" alt=""> **An add-on for [frugl](https://github.com/ambujone/frugl).** frugl trains the tiny AI and runs it on your computer. promptjit decides which calls it gets.
+
+[![tests](https://github.com/ambujone/promptjit/actions/workflows/tests.yml/badge.svg)](https://github.com/ambujone/promptjit/actions/workflows/tests.yml)
+
+### See it on real work
+
+| A team that | What the tiny AI took | How it went |
 |---|---|---|
-| new messages answered by the tiny AI | of those answers differed from the big AI's | or fewer until all work was back at the big AI after a new topic came up |
+| types receipts | **124 of 187 receipts** | **The bill fell by 55%.** 167 right together and 169 with Claude Opus alone. [The test](#test-on-receipts-with-a-real-bill) |
+| sorts messages from bank customers | **859 of 1,000 messages** | 3.1% of its answers differed from an AI 60 times its size. [The test](#test-on-messages-that-nobody-had-used-before) |
+| sorts complaints about banks and loans | **304 of 600 complaints** | None of its answers differed from the big AI. [The test](docs/more-tests.md#complaints-to-one-label) |
 
-This is one test on messages from bank customers. Other work will give other numbers. [How it was measured](#test-on-messages-that-nobody-had-used-before)
+These are examples on real public data and not customers. Only the receipts test measured money. Your work will give other numbers.
 
 ## How it works
 
@@ -19,6 +31,8 @@ This is one test on messages from bank customers. Other work will give other num
 3. **It hands the work back.** Calls that it is not sure about go to the big model. Some of its other answers are compared too. If too many are unsure or wrong all calls go back.
 
 It works like a JIT in Java or JavaScript. The big model is the interpreter and the small model is the compiled code for the prompts that you send thousands of times.
+
+For developers: promptjit is an open source LLM proxy. Your app talks to it as it talks to OpenAI's API.
 
 promptjit uses the Python standard library and frugl, which trains and runs the small model. There is nothing to install with pip.
 
@@ -131,7 +145,26 @@ On the new topic alone the first model is unsure about most messages. It answers
 
 The 500 orders draw from the same 1,300 messages. They are bank messages from 2020 and other data will give other numbers.
 
-Two tests on other work did not pass all their marks. On receipts the small model was too weak and got no calls. On consumer complaints it answered 304 of 600 and none of those differed but the move back was too slow. [Two more tests](docs/more-tests.md) has the numbers and what changed since.
+Two tests on other work did not pass all their marks. On receipts another small model, trained on the answers of a big one, was too weak and got no calls. On consumer complaints it answered 304 of 600 and none of those differed but the move back was too slow. [Two more tests](docs/more-tests.md) has the numbers and what changed since.
+
+## Test on receipts with a real bill
+
+One live run on 2026-12-20 with the 187 test receipts of [CORD v2](https://huggingface.co/datasets/naver-clova-ix/cord-v2), one at a time over HTTP through promptjit to the live Claude Opus 5.5. The tiny AI was Qwen3-0.6B, trained with frugl on 600 other receipts that people had marked. It ran on a MacBook Air. A receipt counts as right when every item, count, price and total is right. The two marks were written down first: at least 166 right and at most 55% of the bill.
+
+| who read the receipts | right | bill for Claude Opus |
+|---|---|---|
+| Claude Opus alone | 169 of 187 | $1.675 |
+| promptjit: the tiny AI and Claude Opus | 167 of 187 | $0.755 (55% less) |
+| the tiny AI alone | 154 of 187 | none |
+
+The tiny AI answered 124 receipts and 7 of those were wrong. Claude Opus answered 63 and 13 of those were wrong. The bill includes 11 answers of the tiny AI that Claude Opus checked. [All answers of this run](https://ambujone.github.io/frugl/jobs/receipt-promptjit.json)
+
+What this does not show:
+
+- It is one run. In replays of the same answers in other orders the bill usually fell by a little less (about 48%).
+- The bill is calculated from the tokens at list price and excludes discounts. With prompt caching both bills are smaller. The power of the laptop is not counted.
+- The tiny AI started without the usual trial, because there were no 300 new receipts for it. The limit was 10% and a [check](#how-it-decides) sent receipts on when the prices did not add up.
+- With a limit of 5% a long run would hand this work back to Claude Opus after about 1,000 receipts in the replays and with 10% after about 6,000.
 
 ## Use it with your app
 
