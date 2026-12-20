@@ -53,6 +53,10 @@ By default promptjit listens on 127.0.0.1 and has no password. Every program on 
 
 With team keys every route needs one except the dashboard page and `/healthz`. The page holds no data and asks for a key. There is one kind of key. Each team can read the numbers of all groups, start a training, approve a model and roll one back. The audit log names the team that did it. See [Share it with a team](README.md#share-it-with-a-team).
 
+## Text from strangers
+
+Text from strangers can contain hidden commands that fool a small AI. Keep the mistake limit low for such text and check important answers.
+
 ## Your duties
 
 promptjit is software that you run yourself. There is no promptjit service and so no SOC 2, ISO 27001 or HIPAA report for it. These parts are up to you:
