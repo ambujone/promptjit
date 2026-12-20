@@ -94,7 +94,7 @@ HEAD = f"""<title>Replay of a recorded promptjit run | promptjit</title>
 <meta property="og:image" content="{SITE}og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Two squares drawn to scale. Of 1,000 new messages the tiny AI answered 859 and the AI 60 times its size answered 141.">
+<meta property="og:image:alt" content="Save 55% of the AI bill. Own the tiny AI. Rent the big one only for the hard work. A small glowing sun next to a huge blue planet.">
 <meta name="twitter:card" content="summary_large_image">"""
 NOSCRIPT = f"""  </header>
   <noscript><p>This page replays one recorded promptjit run and needs JavaScript. <a href="https://github.com/ambujone/promptjit#result-of-a-real-run">The table on GitHub</a> has the same run.</p></noscript>"""

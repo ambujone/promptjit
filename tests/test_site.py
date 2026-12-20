@@ -54,7 +54,7 @@ class Page(unittest.TestCase):
     def test_it_loads_nothing_from_elsewhere(self):
         page = read("index.html")
         loaded = re.findall(r'(?:src|srcset)="([^"]+)"', page) + re.findall(r'<link rel="(?!canonical)[^>]*href="([^"]+)"', page)
-        self.assertEqual(sorted(loaded), ["favicon.svg", "run.js"])
+        self.assertEqual(sorted(loaded), ["favicon.svg", "planet.js", "run.js"])
         for word in ("innerHTML", "@import", "url(", "fetch("):
             self.assertNotIn(word, page)
 
