@@ -151,8 +151,9 @@
   .bill { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px 56px; padding: 32px; align-items: center; }
   .bill label { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-weight: 600; font-size: 19px; }
   .bill label output { font-size: 30px; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
-  .bill label + input { margin-bottom: 20px; }
-  .keep b { display: block; background: linear-gradient(170deg, #fff0c9 12%, #ffb457 45%, #f46a1f 88%); -webkit-background-clip: text; background-clip: text; color: transparent; width: fit-content; padding-right: 0.06em; font-size: clamp(56px, 8.6vw, 104px); font-weight: 800; letter-spacing: -0.05em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .bill .ends { margin: -4px 0 24px; }
+  .keep { container-type: inline-size; }
+  .keep b { display: block; background: linear-gradient(170deg, #fff0c9 12%, #ffb457 45%, #f46a1f 88%); -webkit-background-clip: text; background-clip: text; color: transparent; width: fit-content; padding-right: 0.06em; font-size: min(104px, 100cqw / (var(--n, 7) * 0.58)); font-weight: 800; letter-spacing: -0.05em; line-height: 1; font-variant-numeric: tabular-nums; }
   .keep > span { display: block; font-size: 21px; font-weight: 700; }
   .pay { display: flex; height: 44px; border-radius: 10px; overflow: hidden; margin: 20px 0 8px; font-size: 15px; font-weight: 700; color: #0f0f11; }
   .pay i { font-style: normal; display: flex; align-items: center; padding: 0 12px; white-space: nowrap; overflow: hidden; min-width: 0; }
@@ -280,7 +281,8 @@
 <div class="stage bill">
   <div>
     <label for="spend">Your AI bill each month <output id="spend-now" for="spend">$2,000</output></label>
-    <input type="range" id="spend" min="0" max="18" step="1" value="8">
+    <input type="range" id="spend" min="0" max="25" step="1" value="8">
+    <div class="ends"><span>$100</span><span>$1 million</span></div>
     <label for="same">How much of it is the same small job <output id="same-now" for="same">80%</output></label>
     <input type="range" id="same" min="10" max="100" step="5" value="80">
   </div>
@@ -631,7 +633,7 @@ function choose() {
 $("percent").oninput = choose;
 choose();
 
-const BILLS = [100, 200, 300, 400, 500, 750, 1000, 1500, 2000, 3000, 4000, 5000, 7500, 10000, 15000, 20000, 30000, 50000, 100000], SAVED = 0.55;
+const BILLS = [100, 200, 300, 400, 500, 750, 1000, 1500, 2000, 3000, 4000, 5000, 7500, 10000, 15000, 20000, 30000, 50000, 75000, 100000, 150000, 200000, 300000, 500000, 750000, 1000000], SAVED = 0.55;
 function bill() {
   const spend = BILLS[$("spend").value], same = $("same").value / 100, saved = Math.round(spend * same * SAVED), money = n => "$" + count(n);
   $("spend-now").textContent = money(spend);
@@ -640,6 +642,7 @@ function bill() {
   $("same").setAttribute("aria-valuetext", Math.round(100 * same) + "%");
   for (const id of ["spend", "same"]) $(id).style.setProperty("--at", 100 * ($(id).value - $(id).min) / ($(id).max - $(id).min) + "%");
   $("kept").textContent = money(saved * 12);
+  $("kept").style.setProperty("--n", money(saved * 12).length);
   $("rent").textContent = money(spend - saved);
   $("own").textContent = money(saved);
   $("own").style.width = 100 * saved / spend + "%";
