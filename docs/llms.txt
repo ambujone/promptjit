@@ -1,8 +1,8 @@
 # promptjit
 
-> promptjit is an open source LLM proxy that moves repeated API calls from a big AI to a small model that you own. frugl fine-tunes the small model on your own calls. You set how many mistakes are okay.
+> promptjit is an open source LLM proxy and an add-on for frugl. It moves repeated API calls from a big AI to a small model that you own. frugl trains the small model on your own calls or your own data. You set how many mistakes are okay.
 
-In one test on messages from bank customers the tiny AI took 86% of the work from an AI 60 times its size. When something new came up it handed the work back. This is one test and other work will give other numbers.
+In one live run on 187 real receipts the bill for the big AI fell by 55%. The small model and Claude Opus together got 167 right and Claude Opus alone got 169. In another test on messages from bank customers the small model took 859 of 1,000 from an AI 60 times its size. Other work will give other numbers.
 
 It learns from the big AI's answers and frugl trains a small model on them. The small model answers new messages next to the big one until a test shows that its error is under your limit. Calls that it is not sure about go to the big model and some of its other answers are checked. If too many are unsure or wrong all calls go back.
 
@@ -11,6 +11,7 @@ It needs Python 3.9 or newer and frugl. Training needs a Mac with Apple silicon 
 ## Docs
 
 - [promptjit on GitHub](https://github.com/ambujone/promptjit): the README has the setup, the rules, all results and the limits
+- [Test on receipts with a real bill](https://github.com/ambujone/promptjit#test-on-receipts-with-a-real-bill): the 55%, how it was counted and what it does not show
 - [Result of a real run](https://github.com/ambujone/promptjit#result-of-a-real-run): one run on bank messages and what it does not show
 - [Two more tests](https://github.com/ambujone/promptjit/blob/main/docs/more-tests.md): receipts failed and complaints passed three of four marks
 - [Use it with your app](https://github.com/ambujone/promptjit#use-it-with-your-app): install frugl, download the base model and set up the config
