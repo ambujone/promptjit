@@ -31,7 +31,7 @@ Team keys are in the file that `team_keys` names. promptjit does not copy them t
 ## What leaves the machine
 
 - The calls that promptjit passes on to the big model at `base_url`. Your key and the other headers that your app sent go with them. A team key does not. The fixed `headers` of `big_model` go with every call, also the checks, and win over the same header of the app. No key belongs in them and promptjit refuses `Authorization` there.
-- About 10% of the answers of the small model, as a copy of the app's call to the big model to check them. After a wrong answer the next 20 are checked.
+- About 10% of the answers of the small model, as a copy of the app's call to the big model to check them. It is 3% once these checks prove that the error is under your limit. After a wrong answer the next 5 are checked and after two close together the next 20.
 
 Nothing else. promptjit sends no usage data and does not look for updates. The small model runs on this machine through `frugl serve`, which listens on 127.0.0.1 only. Training runs on this machine too. The dashboard links to the promptjit and frugl web pages but loads nothing from them.
 
