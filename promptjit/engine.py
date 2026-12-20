@@ -20,9 +20,11 @@ CONFIRM = (150, 300, 600, 1200)  # then test it after this many new separate mes
 KEEP = 3000          # shadow calls to remember, when most of them are copies
 MIN_SHARE = 0.2      # a threshold that keeps less than this share of calls is not worth serving
 CHECK_RATE = 0.10    # share of local answers compared with the big model
-BURST = 20           # local answers to check after a wrong one
+PROVED_RATE = 0.03   # the share once the checks themselves prove that the error is under the limit
+FEW, BURST = 5, 20   # local answers to check after a wrong one, and after two wrong ones close together
+CLOSE = 6            # two wrong ones are close together within this many checks
 CHECK_WAIT = 60      # local answers to wait before the next check after failed checks at most
-WINDOW, TOO_MANY = 20, 5   # move back at 5 wrong in the last 20 checks
+WINDOW, WINDOW_RISK = 20, 0.003  # move back at more wrong ones in the last 20 checks than a model right at the limit has at this risk
 ODDS, ALARM = 3, 7.0       # unsure calls: normal odds against three times the odds, alarm level of the CUSUM
 NEW_SHARE, NEW_ALARM = 0.3, 11.0  # answers not given in the trial: the share that the second CUSUM looks for, its alarm level
 NEW_RISK = 0.01            # the normal share of such answers is their upper bound at this risk
@@ -55,6 +57,11 @@ def upper_bound(k, n, risk):
         mid = (low + high) / 2
         low, high = (mid, high) if binom_cdf(k, n, mid) > risk else (low, mid)
     return high
+
+
+def too_many(limit):
+    """The wrong answers in the last WINDOW checks that move the calls back: 5 for a limit of 5% and 7 for 10%."""
+    return next(k for k in range(1, WINDOW + 1) if 1 - binom_cdf(k - 1, WINDOW, limit) < WINDOW_RISK)
 
 
 class Tally:
@@ -93,6 +100,7 @@ class Group:
         self.live_calls = self.live_unsure = 0
         self.new, self.new_score = None, 0.0  # the watch on new answers, off until a model goes live
         self.check_fails = self.check_wait = 0  # failed checks in a row and local answers to wait before the next check
+        self.proved = False                 # the checks since the takeover prove that the error is under the limit
         self.approval = False               # a model that passes its trial waits for approve()
         self.pending = None                 # [threshold, unsure share, answers] of the model that waits
         self._start_shadow()
@@ -232,6 +240,7 @@ class Group:
         self.check_fails = self.check_wait = 0
         self.checks = []
         self.checked = 0   # checks since the takeover
+        self.proved = False
         self.live_calls = self.live_unsure = 0
         self._move("live", reason)
 
@@ -262,7 +271,7 @@ class Group:
         if self.burst > 0:
             self.burst -= 1
             return "check"
-        return "check" if rng.random() < CHECK_RATE else "local"
+        return "check" if rng.random() < (PROVED_RATE if self.proved else CHECK_RATE) else "local"
 
     def check(self, epoch, key, wrong):
         """The result of one checked local answer."""
@@ -272,11 +281,16 @@ class Group:
         self.checks = (self.checks + [[key, wrong]])[-RECENT:]
         self.checked += 1
         if wrong:
-            self.burst = BURST
-        if sum(w for _, w in self.checks[-WINDOW:]) >= TOO_MANY:
-            self._move("waiting", f"moved back: {TOO_MANY} wrong in the last {WINDOW} checks")
-        elif self.checked % LOOK_EVERY == 0 and Tally(self.checks).rate > self.limit:
-            self._move("waiting", "moved back: the checked error is over the limit")
+            close = sum(w for _, w in self.checks[-CLOSE:]) > 1
+            self.burst = max(self.burst, BURST if close else FEW)
+        recent = sum(w for _, w in self.checks[-WINDOW:])
+        if recent >= too_many(self.limit):
+            self._move("waiting", f"moved back: {recent} wrong in the last {WINDOW} checks")
+        elif self.checked % LOOK_EVERY == 0:
+            tally = Tally(self.checks)
+            self.proved = tally.bound() <= self.limit
+            if tally.rate > self.limit:
+                self._move("waiting", "moved back: the checked error is over the limit")
 
     def check_failed(self, epoch):
         """The big model did not answer a check, so the next check waits for 1, 2, 4 ... local answers."""

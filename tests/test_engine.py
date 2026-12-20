@@ -5,7 +5,7 @@ import random
 import tempfile
 import unittest
 
-from promptjit.engine import BURST, Group, Tally, upper_bound
+from promptjit.engine import BURST, CHECK_RATE, FEW, PROVED_RATE, Group, Tally, too_many, upper_bound
 from promptjit.replay import play, read
 
 
@@ -122,16 +122,51 @@ class Live(unittest.TestCase):
         self.assertEqual(calls, 8)
         self.assertIn("unsure", group.moves[-1][2])
 
-    def test_a_wrong_check_starts_a_burst_and_five_move_back(self):
+    def test_a_wrong_check_starts_a_few_more_and_five_move_back(self):
         group = serving()
         group.check(group.epoch, "a", True)
-        answers = [group.live(group.epoch, 0.1, SKIP) for _ in range(BURST + 1)]
-        self.assertEqual(answers, ["check"] * BURST + ["local"])
+        answers = [group.live(group.epoch, 0.1, SKIP) for _ in range(FEW + 1)]
+        self.assertEqual(answers, ["check"] * FEW + ["local"])
         for i in range(4):
             self.assertEqual(group.phase, "live")
             group.check(group.epoch, f"b{i}", True)
         self.assertEqual(group.phase, "waiting")
         self.assertEqual(group.live(group.epoch, 0.1, SKIP), "big")
+
+    def test_two_wrong_checks_close_together_start_a_long_burst(self):
+        for between, checks in ((4, BURST), (5, FEW)):
+            group = serving()
+            group.check(group.epoch, "a", True)
+            for i in range(between):
+                group.live(group.epoch, 0.1, SKIP)
+                group.check(group.epoch, f"b{i}", False)
+            group.check(group.epoch, "c", True)
+            answers = [group.live(group.epoch, 0.1, SKIP) for _ in range(checks + 1)]
+            self.assertEqual(answers, ["check"] * checks + ["local"])
+
+    def test_the_alarm_fits_the_limit(self):
+        self.assertEqual([too_many(limit) for limit in (0.01, 0.05, 0.10, 0.20)], [3, 5, 7, 10])
+        group = serving()
+        group.limit = 0.10
+        for i in range(7):
+            self.assertEqual(group.phase, "live")
+            group.check(group.epoch, f"a{i}", True)
+        self.assertIn("7 wrong in the last 20 checks", group.moves[-1][2])
+
+    def test_fewer_checks_once_they_prove_the_error(self):
+        between = Always((PROVED_RATE + CHECK_RATE) / 2)
+        for wrong, how in ((0, "local"), (4, "check")):  # 4 of 100 are under the limit but do not prove it
+            group = serving()
+            for i in range(100):
+                self.assertEqual(group.live(group.epoch, 0.1, between), "check")
+                group.check(group.epoch, f"a{i}", i % 25 == 24 and wrong > 0)
+            group.burst = 0
+            self.assertEqual((group.phase, group.live(group.epoch, 0.1, between)), ("live", how))
+
+    def test_a_state_from_before_the_proof_still_loads(self):
+        state = dict(vars(serving()))
+        del state["proved"]
+        self.assertEqual(Group.load(state).live(1, 0.1, SKIP) in ("local", "big"), True)
 
     def test_a_checked_error_over_the_limit_moves_back(self):
         group = serving()
@@ -156,7 +191,7 @@ class Live(unittest.TestCase):
         self.assertEqual(group.live(group.epoch, 0.1, SKIP), "check")
         group.check_failed(group.epoch)
         taken = [group.live(group.epoch, 0.1, SKIP) for _ in range(30)]
-        self.assertEqual(taken.count("check"), 20)
+        self.assertEqual(taken.count("check"), FEW)
 
     def test_a_new_model_starts_over(self):
         group = serving()
