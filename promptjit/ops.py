@@ -142,18 +142,26 @@ class Ops:
         for g, labels in groups:
             for kind in ("input", "output"):
                 out.sample("promptjit_big_model_tokens_total", g["savings"]["big_tokens"][kind], **labels, kind=kind)
+        out.family("promptjit_big_model_cached_tokens_total", "counter", "Input tokens that the big model read from its cache or wrote to it.")
+        for g, labels in groups:
+            for kind in ("read", "write"):
+                out.sample("promptjit_big_model_cached_tokens_total", g["savings"]["big_tokens"]["cache_" + kind], **labels, kind=kind)
         money = [(g["savings"]["money"], labels) for g, labels in groups if g["savings"]["money"]]
         out.family("promptjit_big_model_spend_dollars", "gauge", "Estimate of what the big model cost for answers and for checks of local answers.")
         for m, labels in money:
             out.sample("promptjit_big_model_spend_dollars", m["big"], **labels, kind="answers")
             out.sample("promptjit_big_model_spend_dollars", m["checks"], **labels, kind="checks")
-        out.family("promptjit_spend_avoided_dollars", "gauge", "Estimate of what the local answers would have cost at the big model.")
+        out.family("promptjit_spend_avoided_dollars", "gauge", "Estimate of what the local answers would have cost at the big model with its cache.")
         out.family("promptjit_machine_dollars", "gauge", "Estimate of what the small model's machine cost for answers and training.")
-        out.family("promptjit_saved_dollars", "gauge", "Estimate of the savings: avoided minus checks and machine. Below 0 it lost money.")
+        out.family("promptjit_saved_dollars", "gauge", "Estimate of what the small model saved: avoided minus checks and machine. Below 0 it lost money. "
+                   "What caching saved is not in it.")
+        out.family("promptjit_saved_by_caching_dollars", "gauge", "Estimate of what the cache of the big model saved. It needs cache_read in the price.")
         for m, labels in money:
             out.sample("promptjit_spend_avoided_dollars", m["avoided"], **labels)
             out.sample("promptjit_machine_dollars", m["machine"], **labels)
             out.sample("promptjit_saved_dollars", m["saved"], **labels)
+            if m["saved_by_caching"] is not None:
+                out.sample("promptjit_saved_by_caching_dollars", m["saved_by_caching"], **labels)
         return out.text()
 
 
