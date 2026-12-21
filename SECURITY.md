@@ -16,7 +16,7 @@ promptjit keeps everything in one folder on your disk. It is `~/.promptjit` unle
 |---|---|
 | `calls.db` | Every call that promptjit logged: the request with its prompts and the answer after [redaction](README.md#what-promptjit-keeps), the model that answered, the team whose key it carried, the status, the token counts (with those that the big model read from its cache or wrote to it) and the cost. Both answers of each comparison of the small and the big model. The records that you imported from a spreadsheet after the same redaction, marked as your own. The state of each group and the points of the dashboard's charts. A private call is not logged. |
 | `calls.db-wal`, `calls.db-shm` | SQLite's working files of the same log. They hold the latest calls too. |
-| `models/` | The small models that promptjit trained. They learned from your prompts and answers. Deleting calls from the log does not remove what a model learned from them. |
+| `models/` | The small models that promptjit trained. They learned from your prompts and answers. Deleting calls from the log does not remove what a model learned from them. A word model is a text file, `words.jsonl`, that only your user can read. It lists the answers and every word or pair of words that came in two or more messages after redaction. Names are in it too when they came twice. `delete --group` and `delete --all` remove the models. |
 | `audit.jsonl` | One line for each approval, rollback, new model, change of phase, `delete` and change of the settings with the team that asked. One line for each time that a team asked for a change that only an admin may make. The settings lines hold your `groups` from the config after redaction, such as the text in `match`, `small_system` and the allowed answers. They hold no key. No line holds a message or an answer. `delete` does not remove this file but adds a line to it. |
 | `reports/` | A report on each small model that you brought. The models that promptjit trained have theirs in their own folder. A report names the group and holds counts, error rates and times but no messages. A group without a name in the config is named by the first 80 characters of its system prompt after redaction. `delete` removes the reports of the groups that it deletes. |
 | `training/` | The prompts and answers of a training while it runs. It is removed when the training ends and at the next start. |
@@ -24,7 +24,7 @@ promptjit keeps everything in one folder on your disk. It is `~/.promptjit` unle
 
 promptjit creates the folder so that only your user can open it and the log so that only your user can read it. If the folder exists already promptjit does not change who can open it.
 
-Your API key for the big model is never written to the folder. promptjit reads it from the environment variable in `key_env` or from `key_file`. It sends it only to the big model. The frugl programs that it starts do not get it.
+Your API key for the big model is never written to the folder. promptjit reads it from the environment variable in `key_env` or from `key_file`. It sends it only to the big model. The programs that it starts to train and run small models do not get it.
 
 Team keys are in the file that `team_keys` names. promptjit does not copy them to its folder and keeps only a hash of each in memory. It does not check who can read that file.
 
@@ -34,7 +34,7 @@ Team keys are in the file that `team_keys` names. promptjit does not copy them t
 - When the big model is `api.anthropic.com` a call may go there in Anthropic's own format with a mark that asks Claude to cache the system prompt. It holds the same text as the app's call and the same key. Anthropic keeps the cached prompt [for at least 5 minutes after its last use](https://platform.claude.com/docs/en/build-with-claude/prompt-caching#data-retention) and only in memory. If this form does not work the app's call goes out too. A private call is never sent this way. To know which system prompts repeat promptjit keeps a hash of each in memory.
 - About 10% of the answers of the small model, as a copy of the app's call to the big model to check them. It is 3% once these checks prove that the error is under your limit. After a wrong answer the next 5 are checked and after two close together the next 20.
 
-Nothing else. promptjit sends no usage data and does not look for updates. The small model runs on this machine through `frugl serve`, which listens on 127.0.0.1 only. Training runs on this machine too. The dashboard links to the promptjit and frugl web pages but loads nothing from them.
+Nothing else. promptjit sends no usage data and does not look for updates. The small model runs on this machine through `frugl serve`, which listens on 127.0.0.1 only. A word model runs inside promptjit. Its training gets the messages through a pipe and writes no copy of them to the disk. Training runs on this machine too. The dashboard links to the promptjit and frugl web pages but loads nothing from them.
 
 You download frugl and the base model yourself once. See [the offline guide](docs/offline.md) for a machine with no internet.
 
@@ -75,7 +75,7 @@ promptjit is software that you run yourself. There is no promptjit service and s
 
 ## Terms of the big model
 
-promptjit trains a small model on the answers of your big model. The terms of some providers limit how you may use their output to train other models. The terms differ by provider and by plan and they change. Read the ones that apply to your account before you turn on training:
+promptjit trains a small model on the answers of your big model. That holds for a word model too. The terms of some providers limit how you may use their output to train other models. The terms differ by provider and by plan and they change. Read the ones that apply to your account before you turn on training:
 
 - OpenAI: [Services Agreement](https://openai.com/policies/services-agreement/) and [Terms of Use](https://openai.com/policies/terms-of-use/)
 - Anthropic: [Commercial Terms](https://www.anthropic.com/legal/commercial-terms) and [Consumer Terms](https://www.anthropic.com/legal/consumer-terms)
