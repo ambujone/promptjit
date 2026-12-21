@@ -22,7 +22,7 @@ from promptjit.audit import verify
 from promptjit.__main__ import build, on_gpu, warnings_of
 from promptjit.big import answer_of
 from promptjit.guard import Guard
-from promptjit.proxy import Entry, LocalServer, Proxy, Settings, serve
+from promptjit.proxy import Entry, Handler, LocalServer, Proxy, Settings, serve
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KEY = "secret-key-123"
@@ -269,11 +269,35 @@ class Passing(ProxyTest):
         self.assertTrue(rest.endswith(b"data: [DONE]\n\n"))
         connection.close()
 
+    def test_a_stream_for_a_front_proxy_that_speaks_http_1_0(self):
+        self.start()
+        body = json.dumps(dict(stream=True, messages=[dict(role="system", content=SYSTEM), dict(role="user", content="abc")])).encode()
+        with socket.create_connection(("127.0.0.1", self.port), timeout=10) as s:
+            s.sendall(b"POST /v1/chat/completions HTTP/1.0\r\nHost: 127.0.0.1\r\nContent-Length: %d\r\n\r\n" % len(body) + body)
+            head, _, rest = s.makefile("rb").read().partition(b"\r\n\r\n")
+        self.assertNotIn(b"chunked", head)
+        self.assertTrue(rest.startswith(b"data: ") and rest.endswith(b"data: [DONE]\n\n"), rest)
+
+    def test_an_app_that_leaves_after_the_last_event_got_its_answer(self):
+        events = b'data: {"model": "m", "choices": [{"delta": {"content": "ab"}, "finish_reason": "stop"}]}\n\ndata: [DONE]\n\n'
+        parts, sent = [events, b""], []
+
+        def write(data):
+            if data == b"0\r\n\r\n":
+                raise BrokenPipeError
+            sent.append(data)
+        reply = mock.Mock(status=200, headers={"Content-Type": "text/event-stream"}, read1=lambda size: parts.pop(0), usage=None)
+        app = mock.Mock(headers={}, request_version="HTTP/1.1")
+        app.proxy.big.open.return_value, app.wfile.write = reply, write
+        self.assertEqual(Handler.forward(app, "POST", "/chat/completions", b"{}"), (200, "ab", "m", None))
+        self.assertEqual(sent, [b"", b"%x\r\n%s\r\n" % (len(events), events)])
+
     def test_a_cut_stream_is_no_sample(self):
         self.start()
         for i in range(8):
-            _, _, body = self.ask(self.word(i + 100) + " cut", stream=True)
-            self.assertNotIn(b"[DONE]", body)
+            with self.assertRaises(http.client.IncompleteRead) as broken:  # the app must not take half an answer for a whole one
+                self.ask(self.word(i + 100) + " cut", stream=True)
+            self.assertIn(b"data: ", broken.exception.partial)
         self.assertEqual(self.answer("last")[0], "last")
         self.wait(lambda: (self.group()["shadow_progress"] or {}).get("calls") == 1)
 
