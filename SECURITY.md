@@ -14,7 +14,7 @@ promptjit keeps everything in one folder on your disk. It is `~/.promptjit` unle
 
 | file | what it holds |
 |---|---|
-| `calls.db` | Every call that promptjit logged: the request with its prompts and the answer after [redaction](README.md#what-promptjit-keeps), the model that answered, the team whose key it carried, the status, the token counts and the cost. Both answers of each comparison of the small and the big model. The state of each group and the points of the dashboard's charts. A private call is not logged. |
+| `calls.db` | Every call that promptjit logged: the request with its prompts and the answer after [redaction](README.md#what-promptjit-keeps), the model that answered, the team whose key it carried, the status, the token counts and the cost. Both answers of each comparison of the small and the big model. The records that you imported from a spreadsheet after the same redaction, marked as your own. The state of each group and the points of the dashboard's charts. A private call is not logged. |
 | `calls.db-wal`, `calls.db-shm` | SQLite's working files of the same log. They hold the latest calls too. |
 | `models/` | The small models that promptjit trained. They learned from your prompts and answers. Deleting calls from the log does not remove what a model learned from them. |
 | `audit.jsonl` | One line for each approval, rollback, new model, change of phase, `delete` and change of the settings with the team that asked. The settings lines hold your `groups` from the config after redaction, such as the text in `match`, `small_system` and the allowed answers. They hold no key. No line holds a message or an answer. `delete` does not remove this file but adds a line to it. |
@@ -79,6 +79,8 @@ promptjit trains a small model on the answers of your big model. The terms of so
 - OpenAI: [Services Agreement](https://openai.com/policies/services-agreement/) and [Terms of Use](https://openai.com/policies/terms-of-use/)
 - Anthropic: [Commercial Terms](https://www.anthropic.com/legal/commercial-terms) and [Consumer Terms](https://www.anthropic.com/legal/consumer-terms)
 - Google: [Gemini API Additional Terms](https://ai.google.dev/gemini-api/terms) and [Google Cloud Service Terms](https://cloud.google.com/terms/service-terms) for Vertex AI
+
+To keep these answers out of the training import your own records and set `"learn_from": "own"`. promptjit then trains on those records alone and uses the big model's answers to compare. See [Keep the big AI's answers out of the training](README.md#keep-the-big-ais-answers-out-of-the-training). promptjit cannot tell who wrote the records that you import. A model that was trained before the change stays in use.
 
 Ask your provider or a lawyer when you are not sure. This page is not legal advice.
 

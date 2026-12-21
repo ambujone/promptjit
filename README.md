@@ -8,7 +8,7 @@ Do you send the same type of task to a big AI all day? With a bill of $2,000 a m
 
 **Put promptjit in between.** The easy tasks go to a tiny AI on your computer and the hard ones to the big AI that you already use. You own the tiny AI and rent the big one only for the hard work.
 
-**[See what you lose without it](https://ambujone.github.io/promptjit/#bill)** · [Watch the work move](https://ambujone.github.io/promptjit/#demo) · [Check your old logs](#check-your-old-logs) · [Use it with your app](#use-it-with-your-app)
+**[See what you lose without it](https://ambujone.github.io/promptjit/#bill)** · [Watch the work move](https://ambujone.github.io/promptjit/#demo) · [Check your old logs](#check-your-old-logs) · [Train it on your own records](#train-it-on-your-own-records) · [Use it with your app](#use-it-with-your-app)
 
 <img src="https://raw.githubusercontent.com/ambujone/frugl/main/docs/favicon.svg" height="24" align="absmiddle" alt=""> **An add-on for [frugl](https://github.com/ambujone/frugl).** frugl trains the tiny AI and runs it on your computer. promptjit decides which calls it gets.
 
@@ -100,6 +100,8 @@ python3 -m promptjit my-config.json import calls.jsonl
 
 The first training then does not wait for 2,000 new messages. Imported answers are only training data. They never count in the trial and the small model still has to prove itself on new calls. A call that is imported twice is kept once.
 
+The file can also be one JSON list of such calls. `import` takes the same files as `check`. For a spreadsheet see [Train it on your own records](#train-it-on-your-own-records).
+
 ### Let your coding agent do it
 
 This adds a [skill](skills/find-repeated-llm-calls/SKILL.md) to Claude Code, Codex, Cursor and other coding agents. It needs Node.js.
@@ -109,6 +111,55 @@ npx skills add ambujone/promptjit
 ```
 
 Then ask: "Which of my LLM calls repeat? The log is calls.jsonl." The agent runs the same check and explains the result. The check sends nothing anywhere but the company behind your agent gets what the agent reads. That is the table above with the first 60 characters of each prompt.
+
+## Train it on your own records
+
+Do you have a spreadsheet with questions and the right answers, such as sorted tickets or typed receipts? The tiny AI can learn from it.
+
+1. Do steps 1 to 4 of [Use it with your app](#use-it-with-your-app). Send one call of your app through promptjit and stop it with Ctrl-C. Now promptjit knows the prompt that goes with your records.
+2. Save the spreadsheet as CSV. In Excel that is Save As and then CSV UTF-8.
+3. Import it. `text` and `label` stand for the names at the top of your two columns:
+
+```
+python3 -m promptjit my-config.json import records.csv --question text --answer label
+```
+
+4. Start promptjit again. With 300 records or more you can start the training yourself:
+
+```
+python3 -m promptjit my-config.json train "bank messages"
+```
+
+Your records are training data and never count in the trial. The tiny AI still has to prove itself on new calls.
+
+The import says how many rows it took. It leaves out rows without a question or an answer and names each kind with its row numbers. It also shows a row next to a call of your app. The two must look the same, because the tiny AI learns from the rows and then gets the calls. If your app puts words around the question write them too:
+
+```
+python3 -m promptjit my-config.json import records.csv --question "Message: {text}" --answer label
+```
+
+- `{text}` stands for the column. You can name several columns and `\n` starts a new line. When ten or more different calls in the log all have such words and the rows do not, nothing is imported.
+- An answer in JSON can come from several columns: `--answer '{"shop": "{shop}", "total": {total}}'`.
+- If the log holds more than one prompt add `--group` with the name from your config.
+- If your app cannot send a call yet put its system prompt in a file and add `--system prompt.txt`. Run the same import again without `--system` once a call is in the log. It compares the two and takes no row twice.
+- You can import a longer or corrected file later. The new answer to the same question counts.
+
+Import answers that people or your own software wrote. promptjit cannot see if a big AI wrote them.
+
+### Keep the big AI's answers out of the training
+
+By default promptjit trains on your records and on the answers of the big AI. Some AI providers limit training on their answers. This setting keeps them out:
+
+```
+"train": {"base": "~/models/Qwen3-0.6B", "learn_from": "own"}
+```
+
+The tiny AI then learns from your imported records alone. They also pick its threshold. The answers of the big AI are still logged and compared with those of the tiny AI in the trial and in the checks.
+
+- An answer counts as wrong when it differs from the big AI, even if your record is right. If your records and the big AI often disagree the tiny AI does not pass its trial.
+- After a move back the next training waits for 500 new records (`again_after`) and not for new calls. Import them and start promptjit again.
+- Answers from old logs do not count as your own, because a log does not say who wrote them. The same holds for everything that you imported before this setting existed.
+- A tiny AI that was trained before the change keeps its work. To stop it use `rollback --to big`.
 
 ## Result of a real run
 
@@ -354,7 +405,7 @@ To run promptjit with no internet see [the offline guide](docs/offline.md).
 
 ## How it trains
 
-The training starts by itself when a group is hot, no model may try and the big model has answered `after` separate messages (2,000). Messages from `import` count too. You can also start it with 300 or more:
+The training starts by itself when a group is hot, no model may try and the big model has answered `after` separate messages (2,000). Messages from `import` count too. With [`"learn_from": "own"`](#keep-the-big-ais-answers-out-of-the-training) your own records alone count. You can also start it with 300 or more:
 
 ```
 python3 -m promptjit my-config.json train "bank messages"
@@ -362,7 +413,7 @@ python3 -m promptjit my-config.json train "bank messages"
 
 The command talks to the promptjit that is running. These are the steps:
 
-1. It takes the logged calls with the big model's answers and the imported ones. Answers that fail your check are left out.
+1. It takes the logged calls with the big model's answers and the imported ones. With `"learn_from": "own"` it takes your own records and nothing else. Answers that fail your check are left out.
 2. It holds out every other one of the latest 300 new messages. Imported calls count as older than the live ones. Near-identical copies of a message stay on one side.
 3. frugl trains on the rest for three rounds (LoRA with rank 16). The longest 1% of the calls are left out because they make every step slower.
 4. The new model goes to a new folder in `~/.promptjit/models`. It answers the 150 held-out messages and these pick the threshold. If no threshold fits the model is refused and nothing changes.
@@ -404,7 +455,7 @@ python3 -m promptjit my-config.json models
 
 Each version has a report as JSON and as a short model card in Markdown. A trained model has `report.json` and `report.md` in its folder. A model from the config has them in `~/.promptjit/reports`. The report holds:
 
-- for a trained model how many examples it got, how many of them were imported, the SHA-256 of the training set and how many held-out messages differ from the big model
+- for a trained model how many examples it got, how many of them were imported or your own records, the SHA-256 of the training set and how many held-out messages differ from the known answer
 - the trial: the calls it was sure about, the wrong ones, the error rate and its upper bound at 98.75% confidence next to your limit
 - when it was approved, when it started and stopped serving, why it stopped and the checked error at that point
 
@@ -540,7 +591,7 @@ Your own Python check sees the original text when your app calls and the redacte
 
 **Private calls.** A call with the header `X-Promptjit-Private: 1` goes to the big model and promptjit keeps no text of it. The same holds for every call of a group with `"private": true`. They are never trained on. They count toward `spend_per_day` until promptjit restarts. `/status` shows their number since the start as `private_calls`. Calls that were logged before you made a group private stay until you delete them. `import` leaves out the calls of private groups. The header is not passed on to the big model.
 
-**Old calls.** With `--keep-days 30` the text of calls older than 30 days is removed at the start and then once a day. Their counts, tokens, costs and team names stay. So the savings do not change. `"keep_days": 30` in the config does the same.
+**Old calls.** With `--keep-days 30` the text of calls older than 30 days is removed at the start and then once a day. Their counts, tokens, costs and team names stay. So the savings do not change. `"keep_days": 30` in the config does the same. Your imported records are removed too, 30 days after the import. You can import them again.
 
 ```
 python3 -m promptjit my-config.json --keep-days 30
@@ -606,7 +657,8 @@ Each group has:
 | field | meaning |
 |---|---|
 | `state` | `collecting`, `queued`, `preparing`, `training`, `testing` (the held-out messages), `swapped in`, `refused`, `failed` or `stopped` |
-| `answers`, `need` | separate messages that the big model answered (imported ones count) and how many start the next training. `need` is null while one runs and after an error |
+| `answers`, `need` | separate messages that the big model answered (imported ones count) and how many start the next training. With `"learn_from": "own"` both count your own records. `need` is null while one runs and after an error |
+| `learn_from` | `all` or `own` as in the config |
 | `started`, `ended` | times of the last training |
 | `examples`, `context` | calls it trains on and the tokens that each may have |
 | `step`, `steps`, `loss` | progress. frugl reports it about 20 times |
