@@ -27,14 +27,25 @@ def keys_from(text):
 
 class Keys(unittest.TestCase):
     def test_a_text_file_and_a_json_file_give_the_same_teams(self):
-        self.assertEqual(keys_from(TEAMS), {digest(SEARCH): "search", digest(SUPPORT): "support"})
+        self.assertEqual(keys_from(TEAMS), ({digest(SEARCH): "search", digest(SUPPORT): "support"}, []))
         self.assertEqual(keys_from(json.dumps(dict(search=SEARCH, support=SUPPORT))), keys_from(TEAMS))
+
+    def test_a_text_file_and_a_json_file_mark_the_same_admins(self):
+        marked = keys_from(f"search {SEARCH}\nsupport  {SUPPORT}  admin\n")
+        self.assertEqual(marked, ({digest(SEARCH): "search", digest(SUPPORT): "support"}, ["support"]))
+        self.assertEqual(keys_from(json.dumps(dict(search=SEARCH, support=dict(key=SUPPORT, admin=True)))), marked)
+        self.assertEqual(keys_from(json.dumps(dict(search=dict(key=SEARCH), support=dict(key=SUPPORT, admin=False)))), keys_from(TEAMS))
 
     def test_only_the_digests_are_kept(self):
         self.assertNotIn(SEARCH, repr(keys_from(TEAMS)))
 
     def test_a_wrong_file_is_named_with_its_line(self):
         for text, message in ((f"search {SEARCH}\nsupport\n", "line 2 .* must be a team and its key"),
+                              (f"search {SEARCH} admn\n", "line 1 .* Only the word admin may follow"),
+                              (f"search {SEARCH} admin too\n", "line 1 .* Only the word admin may follow"),
+                              (json.dumps(dict(search=dict(key=SEARCH, admin="yes"))), "team 'search' .* true or false"),
+                              (json.dumps(dict(search=dict(key=SEARCH, admn=True))), "team 'search' .* may hold only"),
+                              (json.dumps(dict(search=dict(admin=True))), "team 'search' .* at least 16 characters"),
                               ("search short\n", "line 1 .* at least 16 characters"),
                               (f"search {SEARCH}\nsupport {SEARCH}\n", "line 2 .* is there twice"),
                               (f"search {SEARCH}\nsearch {SUPPORT}\n", "line 2 .* has a key already"),
@@ -45,7 +56,7 @@ class Keys(unittest.TestCase):
                 keys_from(text)
 
     def test_a_key_is_found_only_as_a_bearer_key(self):
-        access = Access(keys_from(TEAMS))
+        access = Access(keys_from(TEAMS)[0])
         self.assertEqual([access.team(h) for h in (f"Bearer {SEARCH}", f"bearer  {SUPPORT} ", f"Basic {SEARCH}", SEARCH, "Bearer ", None,
                                                    f"Bearer {SEARCH}x")],
                          ["search", "support", None, None, None, None, None])
@@ -113,10 +124,11 @@ class Config(unittest.TestCase):
 
 class Shared(ProxyTest):
     """promptjit with team keys, over real sockets."""
+    teams = TEAMS
 
     def start(self, wait=False, **more):
         with open(os.path.join(self.folder.name, "teams.txt"), "w") as f:
-            f.write(TEAMS)
+            f.write(self.teams)
         super().start(wait, **dict(dict(team_keys="teams.txt"), **more))
 
     def needs_key(self, method, path, body=None):
@@ -176,6 +188,30 @@ class Shared(ProxyTest):
         self.assertEqual((self.audit()[-1]["event"], self.audit()[-1]["team"]), ("rollback", "support"))
         self.assertTrue(json.loads(self.http("GET", "/models")[2])["groups"][0]["held"])
 
+    def test_only_an_admin_may_train_approve_and_roll_back(self):
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        self.teams = TEAMS.replace(SUPPORT, SUPPORT + " admin")
+        self.start(port=port)
+        self.key = SEARCH
+        self.assertEqual(self.http("POST", "/v1/chat/completions", self.chat_body())[0], 200)
+        for asked in ("train", "approve", "rollback"):
+            status, _, reply = self.http("POST", "/" + asked, '{"to": "big"}')
+            self.assertEqual((status, json.loads(reply)["error"]["code"]), (403, "admin_key_required"))
+            self.assertIn("team search may not train, approve or roll back", json.loads(reply)["error"]["message"])
+            self.assertEqual({k: self.audit()[-1][k] for k in ("event", "asked", "team")}, dict(event="refused", asked=asked, team="search"))
+        groups = json.loads(self.http("GET", "/models")[2])["groups"]  # it may still read
+        self.assertFalse(groups[0]["held"])
+        self.assertEqual(self.audit()[0]["settings"]["admins"], ["support"])
+
+        result = self.run_promptjit(dict(port=port), command=["rollback", "--to", "big"], env=dict(PROMPTJIT_KEY=SEARCH))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Put the key of such a team in the environment as PROMPTJIT_KEY", result.stderr)
+        result = self.run_promptjit(dict(port=port), command=["rollback", "--to", "big"], env=dict(PROMPTJIT_KEY=SUPPORT))
+        self.assertIn("the big model answers all calls", result.stdout)
+        self.assertEqual((self.audit()[-1]["event"], self.audit()[-1]["team"]), ("rollback", "support"))
+
     def test_chat_needs_a_key_and_the_big_model_gets_its_own(self):
         status, reply = self.needs_key("POST", "/v1/chat/completions", self.chat_body())
         self.assertEqual((status, json.loads(reply)["choices"][0]["message"]["content"]), (200, "hello"))
@@ -223,7 +259,7 @@ class Shared(ProxyTest):
 
     def run_promptjit(self, config, *args, env=None, command=()):
         with open(os.path.join(self.folder.name, "teams.txt"), "w") as f:
-            f.write(TEAMS)
+            f.write(self.teams)
         path = self.write_config(**config)
         return subprocess.run([sys.executable, "-m", "promptjit", path, *args, *command], cwd=os.path.dirname(HERE), capture_output=True,
                               text=True, timeout=30, env={**os.environ, "BIG_KEY": KEY, **(env or {})})

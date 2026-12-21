@@ -17,26 +17,33 @@ def digest(key):
 
 
 def read_keys(path):
-    """{digest of a key: team} from a file. The keys themselves are not kept.
+    """({digest of a key: team}, the teams marked admin) from a file. The keys themselves are not kept.
 
-    The file has one team on each line as "team key". # starts a comment. A file that starts with { is JSON: {"team": "key"}.
+    The file has one team on each line as "team key" or "team key admin". # starts a comment.
+    A file that starts with { is JSON: {"team": "key"} or {"team": {"key": "key", "admin": true}}.
     """
     with open(path, encoding="utf-8") as f:
         text = f.read()
     if text.lstrip().startswith("{"):
         try:
-            pairs = list(json.loads(text).items())
+            found = json.loads(text)
         except ValueError as e:
             raise ValueError(f"the key file {path} is no JSON object: {e}") from None
-        where = [f"team {team!r}" for team, _ in pairs]
+        for team, value in found.items():
+            if isinstance(value, dict) and (set(value) - {"key", "admin"} or type(value.get("admin", False)) is not bool):
+                raise ValueError(f'team {team!r} of {path} may hold only "key" and "admin", which is true or false')
+        rows = [(team, value.get("key"), value.get("admin", False)) if isinstance(value, dict) else (team, value, False)
+                for team, value in found.items()]
+        where = [f"team {team!r}" for team in found]
     else:
         lines = [(n, line.split()) for n, line in enumerate(text.splitlines(), 1) if line.strip() and not line.lstrip().startswith("#")]
-        if any(len(words) != 2 for _, words in lines):
-            n = next(n for n, words in lines if len(words) != 2)
-            raise ValueError(f"line {n} of the key file {path} must be a team and its key with a space between them")
-        pairs, where = [tuple(words) for _, words in lines], [f"line {n}" for n, _ in lines]
+        for n, words in lines:
+            if len(words) != 2 and words[2:] != ["admin"]:
+                raise ValueError(f"line {n} of the key file {path} must be a team and its key with a space between them. "
+                                 "Only the word admin may follow")
+        rows, where = [(words[0], words[1], len(words) == 3) for _, words in lines], [f"line {n}" for n, _ in lines]
     keys = {}
-    for (team, key), at in zip(pairs, where):
+    for (team, key, _), at in zip(rows, where):
         if not isinstance(key, str) or len(key) < SHORTEST:
             raise ValueError(f"the key at {at} of {path} needs at least {SHORTEST} characters")
         if digest(key) in keys:
@@ -46,7 +53,7 @@ def read_keys(path):
         keys[digest(key)] = team
     if not keys:
         raise ValueError(f"the key file {path} has no keys")
-    return keys
+    return keys, sorted(team for team, _, admin in rows if admin)
 
 
 def loopback(host):
@@ -76,10 +83,10 @@ class Rate:
 
 
 class Access:
-    """keys: from read_keys, or None when anyone may call. local: True when promptjit listens on this computer only."""
+    """keys, admins: from read_keys. Without keys anyone may call. local: True when promptjit listens on this computer only."""
 
-    def __init__(self, keys=None, local=True, calls_per_minute=None):
-        self.keys, self.local = keys, local
+    def __init__(self, keys=None, local=True, calls_per_minute=None, admins=()):
+        self.keys, self.local, self.admins = keys, local, admins
         self.rate = Rate(calls_per_minute) if calls_per_minute else None
 
     def team(self, authorization):
@@ -92,6 +99,10 @@ class Access:
             if hmac.compare_digest(known, presented):
                 found = team
         return found
+
+    def may_change(self, team):
+        """True when the team may train, approve and roll back. When no team is marked admin all of them may."""
+        return not self.admins or team in self.admins
 
 
 class Spend:

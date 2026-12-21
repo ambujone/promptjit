@@ -360,6 +360,15 @@ class Proxy:
             changed = sorted(k for k in set(settings) | set(last or {}) if settings.get(k) != (last or {}).get(k))
             self.audit.write("settings", changed=changed, settings=settings)
 
+    def refused(self, team, asked):
+        """Notes in the audit log that a team asked for a change that only an admin may make."""
+        if self.audit is None:
+            return
+        try:
+            self.audit.write("refused", asked=asked, team=team)
+        except OSError as e:
+            print(f"promptjit: the audit log cannot be written, so it does not show that team {team} was refused: {e}", flush=True)
+
     @contextlib.contextmanager
     def _by_hand(self, name, entry, **action):
         """For a change that a person asked for. If its line cannot be written to the audit log the group stays as it was."""
@@ -929,6 +938,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def admin(self, path, body, team=None):
         """Every route in ADMIN comes here, so that one check of who asks covers them all. team: the team whose key the request carried, for the audit log."""
+        if not self.access.may_change(team):
+            self.proxy.refused(team, path[1:])
+            return self.error(403, f"team {team} may not train, approve or roll back. Only a team that is marked admin in the key file may",
+                              "invalid_request_error", "admin_key_required")
         try:
             asked = json.loads(body or b"{}")
             if path == "/train":
