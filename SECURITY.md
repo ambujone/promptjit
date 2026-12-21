@@ -66,7 +66,7 @@ promptjit is software that you run yourself. There is no promptjit service and s
 |---|---|---|
 | TLS | promptjit speaks plain HTTP. | Put a proxy with TLS in front when apps on other computers have to reach it. nginx, Caddy and Envoy can do it. Keep promptjit itself where only that proxy can reach it. |
 | Disk encryption | The log and the models hold your prompts and answers in plain files. | Keep the folder on an encrypted disk or volume. FileVault, LUKS and encrypted cloud volumes work. |
-| Backups | The log is the training data and the proof of each model. | Stop promptjit and copy the whole folder. A backup holds the same prompts. Protect it in the same way. |
+| Backups | The log is the training data and the proof of each model. | Stop promptjit and copy the whole folder with its file times. See [Backup and restore](docs/production.md#backup-and-restore). A backup holds the same prompts. Protect it in the same way. |
 | The key | Whoever has it can spend money at the big model. | Keep it in the environment or in a `key_file` that only your user can read. |
 | The audit log | Its chain of hashes shows a changed line. Someone who can write the file can still write a whole new chain. | Copy the lines or the last hash to another system. See [Audit log](README.md#audit-log). |
 | Team keys | Whoever has one can spend through promptjit and read `/status`. An admin key also changes which model serves. Without an admin every key does. | Mark one team as `admin`. Use long random keys and let only promptjit's user read the file. After a change restart promptjit. Do not use `--no-auth` on a network. Set `calls_per_minute` and `spend_per_day`. |
