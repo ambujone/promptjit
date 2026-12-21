@@ -1217,6 +1217,11 @@ class Config(unittest.TestCase):
         with mock.patch("shutil.which", return_value="/usr/bin/nvcc"), mock.patch.dict(os.environ, NO_SUCH_KEY="x"):
             self.assertEqual(list(warnings_of(config)), [])
 
+    def test_learn_from_must_be_all_or_own(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaisesRegex(ValueError, 'learn_from must be "all" or "own"'):
+                build(dict(state_dir="state", big_model=dict(base_url="http://127.0.0.1:1/v1", model="m", key_env=None), train=dict(learn_from="mine")), folder)
+
     def test_prices_must_be_numbers_and_have_no_default(self):
         with tempfile.TemporaryDirectory() as folder:
             big = dict(base_url="http://127.0.0.1:1/v1", model="m", key_env=None)

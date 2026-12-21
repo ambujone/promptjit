@@ -407,7 +407,7 @@ function show() {
   else if (job && job.state === "failed" && ["cold", "waiting"].includes(now.phase))
     $("phase-more").textContent = `The last training failed: ${job.error}. Once that is fixed start it again with the command train.`;
   else if (job && job.need && now.phase === "waiting")
-    $("phase-more").textContent = `${count(job.answers)} of the ${count(job.need)} messages for the next training are there.`;
+    $("phase-more").textContent = `${count(job.answers)} of the ${count(job.need)} ${job.learn_from === "own" ? "own records" : "messages"} for the next training are there.`;
   $("share").textContent = percent(now.share, 0);
   $("share").className = now.share ? "value small" : "value";
   $("share-bar").firstChild.style.width = percent(now.share);

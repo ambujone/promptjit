@@ -29,7 +29,7 @@ KEYS = {"port", "state_dir", "big_model", "frugl", "frugl_args", "local_timeout"
         "team_keys", "calls_per_minute", "spend_per_day", "redact", "keep_days", "approve"}
 BIG_KEYS = {"base_url", "model", "key_env", "key_file", "timeout", "price", "headers"}
 GROUP_KEYS = {"name", "match", "model", "limit", "check", "small_system", "private"}
-TRAIN_KEYS = {"base", "after", "again_after", "args"}
+TRAIN_KEYS = {"base", "after", "again_after", "args", "learn_from"}
 CUDA = "/usr/local/cuda/bin"  # where NVIDIA's installer puts nvcc. It does not add the folder to the PATH
 
 
@@ -105,6 +105,14 @@ def approve_of(config):
     return mode == "manual"
 
 
+def own_only(config):
+    """True when a model may learn from the user's own records only and from no answer of the big model."""
+    learn = (config.get("train") or {}).get("learn_from", "all")
+    if learn not in ("all", "own"):
+        raise ValueError('learn_from must be "all" or "own"')
+    return learn == "own"
+
+
 def policy(config, manual, redactor):
     """The settings that decide which model serves and who may call, for the audit log. They hold no key and their text is redacted."""
     big, hidden = config.get("big_model", {}), redactor.start()
@@ -147,7 +155,7 @@ def build(config, folder):
     redactor, keep_days = redactor_of(config, folder), config.get("keep_days")
     keep_days = keep_days if keep_days is None else days_of(keep_days)
     state_dir, limit, manual = state_dir_of(config, folder), limit_of(config.get("limit", 0.05)), approve_of(config)
-    frugl, settings = config.get("frugl", "frugl"), []
+    frugl, settings, own = config.get("frugl", "frugl"), [], own_only(config)
     if os.sep in frugl:
         frugl = path(frugl)
     if not shutil.which(frugl) and (config.get("train") or any(g.get("model") for g in config.get("groups", []))):
@@ -178,7 +186,7 @@ def build(config, folder):
     upstream = Big(big["base_url"], key, big.get("timeout", 120), fixed)
     proxy = Proxy(upstream, store, settings, Settings(None, "", limit, Guard(), None, None), new_local, config.get("hot_after", 50),
                   big["model"], trainer, (train.get("after", AFTER), train.get("again_after", 500)) if train else None, price=price, hourly=hourly,
-                  spend_per_day=spend, redactor=redactor, keep_days=keep_days, state_dir=state_dir, manual=manual)
+                  spend_per_day=spend, redactor=redactor, keep_days=keep_days, state_dir=state_dir, manual=manual, own=own)
     proxy.note_settings(policy(config, manual, redactor))
     return proxy
 
@@ -228,15 +236,22 @@ def import_logs(config, folder, paths):
     try:
         calls = kept(read(paths, broken), redactor, lambda fixed: private_of(group_of(fixed)), private)
         added = check.load(store, calls, config.get("big_model", {}).get("model"), lambda fixed: group_of(fixed).get("name"),
-                           (train or {}).get("after", AFTER))
+                           (train or {}).get("after", AFTER), own=own_only(config))
     finally:
         store.close()
     for line in broken:
         print(f"could not read {line}")
     if private[0]:
         print(f"Left out {check.count(private[0], 'call')} of private groups.")
-    if not added:
-        return
+    if added and own_only(config):
+        print('No training uses these answers. learn_from is "own" and a log does not say who wrote them. They only show how the big model answers.')
+    elif added:
+        next_steps(config)
+
+
+def next_steps(config):
+    """What to do after an import."""
+    train = config.get("train")
     if train is None:
         print("Add a train part to the config so that promptjit can train on them.")
         return
