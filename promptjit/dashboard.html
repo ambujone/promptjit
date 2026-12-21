@@ -139,7 +139,8 @@ footer a { color: inherit; }
       <p class="soft" id="all-groups"></p>
       <dl id="stats">
         <div><dt>Calls moved to the small model</dt><dd class="stat" id="moved"></dd><dd class="soft" id="moved-more"></dd></div>
-        <div><dt>Saved so far</dt><dd class="stat" id="saved"></dd></div>
+        <div><dt>Saved by the tiny AI</dt><dd class="stat" id="saved"></dd></div>
+        <div><dt>Saved by caching</dt><dd class="stat" id="cached"></dd><dd class="soft">at the big model, not counted in the other number</dd></div>
         <div><dt>1,000 calls with the big model alone</dt><dd class="stat" id="before"></dd></div>
         <div><dt>1,000 calls now</dt><dd class="stat" id="now"></dd><dd class="soft" id="now-more"></dd></div>
       </dl>
@@ -341,19 +342,22 @@ function savings(group) {
   $("moved").textContent = count(s.moved);
   $("moved-more").textContent = `of ${count(s.calls)} calls`;
   for (const id of ["saved", "before", "now"]) $(id).closest("div").hidden = !m;
+  const caching = m && m.saved_by_caching != null && s.big_tokens.cache_read + s.big_tokens.cache_write > 0;
+  $("cached").closest("div").hidden = !caching;
   $("money").hidden = !m;
   if (m) {
     // Enough decimals that the largest amount shows two digits, so small test runs do not read $0.00
-    const largest = Math.max(...[m.avoided, m.checks, m.machine, m.saved, m.per_1000_before, m.per_1000_now || 0].map(Math.abs));
+    const largest = Math.max(...[m.avoided, m.checks, m.machine, m.saved, m.per_1000_before, m.per_1000_now || 0, m.saved_by_caching || 0].map(Math.abs));
     const digits = largest ? Math.min(6, Math.max(2, 1 - Math.floor(Math.log10(largest)))) : 2, money = x => dollars(x, digits);
     $("saved").textContent = money(m.saved);
+    if (caching) $("cached").textContent = money(m.saved_by_caching);
     $("before").textContent = money(m.per_1000_before);
     $("now").textContent = m.per_1000_now == null ? "too early" : money(m.per_1000_now);
     $("now-more").textContent = m.per_1000_now == null ? "It needs 100 calls after the last change." : `since call ${count(m.now_since)}`;
     $("money-rows").replaceChildren();
     const machine = `Your machine: ${hours(s.local_hours)} of answers` + (s.training_hours ? ` and ${hours(s.training_hours)} of training` : "");
     for (const [what, value, sum] of [["Big model calls that were not made", m.avoided], ["Checks of local answers, paid to the big model", -m.checks],
-                                      [machine, -m.machine], ["Saved", m.saved, true]]) {
+                                      [machine, -m.machine], ["Saved by the tiny AI", m.saved, true]]) {
       row([what, money(value)], $("money-rows"));
       $("money-rows").lastChild.firstChild.className = "";
       if (sum) $("money-rows").lastChild.className = "sum";
@@ -362,6 +366,7 @@ function savings(group) {
   const t = s.big_tokens;
   const priced = total && total.price, rest = t.calls - s.api_costs;
   $("savings-note").textContent = "These numbers are estimates. A local answer counts as an average call of this prompt at the big model." +
+    (t.cache_read ? ` The big model read ${count(t.cache_read)} of its ${count(t.input)} input tokens from its cache.` : "") +
     (s.api_costs ? ` The API reported the cost of ${count(s.api_costs)} of ${count(t.calls)} big model calls.` : "") +
     (s.api_costs && rest ? (priced ? " The others count at the price in your config." : " The others count as an average call with a cost.") : "") +
     (t.guessed ? ` The tokens of ${count(t.guessed)} of ${count(t.calls)} big model calls were counted from the length of the text because the reply had no count.` : "");
