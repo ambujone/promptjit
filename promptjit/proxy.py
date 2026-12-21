@@ -996,6 +996,7 @@ class Handler(BaseHTTPRequestHandler):
         except (OSError, http.client.HTTPException) as e:
             return self.error(502, f"the big model cannot be reached: {type(e).__name__}") or (502, None, None, None)
         stream = "text/event-stream" in reply.headers.get("Content-Type", "")
+        chunked = stream and self.request_version == "HTTP/1.1"
         try:
             try:
                 data = b"" if stream else reply.read()
@@ -1006,9 +1007,10 @@ class Handler(BaseHTTPRequestHandler):
                 if name.lower() not in NOT_PASSED | {"date", "server"}:
                     self.send_header(name, value)
             if stream:
-                # The end of the stream is the end of the connection.
                 self.send_header("Connection", "close")
                 self.close_connection = True
+                if chunked:
+                    self.send_header("Transfer-Encoding", "chunked")
             else:
                 self.send_header("Content-Length", str(len(data)))
             self.end_headers()
@@ -1017,10 +1019,13 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     part = reply.read1(65536)
                 except (OSError, http.client.HTTPException):
-                    break  # the app sees a stream without its end, as it would without promptjit
+                    break  # without the empty last chunk, so that the app's client sees that the stream broke off
                 if not part:
+                    if chunked:
+                        with contextlib.suppress(OSError):  # an app that has its whole answer may be gone
+                            self.wfile.write(b"0\r\n\r\n")
                     break
-                self.wfile.write(part)
+                self.wfile.write(b"%x\r\n%s\r\n" % (len(part), part) if chunked else part)
                 data += part
         finally:
             reply.connection.close()
