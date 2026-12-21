@@ -253,6 +253,27 @@ What this does not show:
 
 ## Use it with your app
 
+### Start in two minutes with no model
+
+See first which of your calls repeat. This needs only Python: no GPU, no frugl and no download. The big model still answers every call.
+
+```
+cp examples/log-only.json my-config.json
+```
+
+Put the address and the name of your big model in `my-config.json`. Then set your key and start it:
+
+```
+export BIG_MODEL_API_KEY=...
+python3 -m promptjit my-config.json
+```
+
+Point your app at `http://127.0.0.1:8400/v1`. The dashboard at http://127.0.0.1:8400 shows the prompts that repeat.
+
+When one repeats often add `groups` and `train` from `examples/train.json` to the same file and follow the steps below. The answers that promptjit kept until then count for the first training.
+
+### Let the tiny AI take over
+
 You need a Mac with Apple silicon or Linux with an NVIDIA GPU. The run above trained on Linux with an NVIDIA GPU and the one-time test of its models ran on a Mac. The steps below also ran from start to end on one of GitHub's Mac runners with a made-up big model: the small model was trained and in use after about 10 minutes and answered 191 of 200 calls after a restart. When a new kind of message came it handed the work back and trained again by itself. The same steps also ran on Ubuntu 24.04 with an NVIDIA T4, CUDA 13.0 and frugl 0.5.9, again with a made-up big model. The first training took 4 minutes and the second 5. Training used up to 4.3 GB of GPU memory and the small model answered 197 of 200 calls after a restart.
 
 Run the commands in the folder `promptjit` from [See it in a minute](#see-it-in-a-minute).
@@ -311,7 +332,7 @@ Check the terms of your big model before you train on its answers. Some do not a
 
 Add the price of your big model to see what promptjit saves. See [What it saves](#what-it-saves).
 
-If you have a small model already start from `examples/bank.json`. Its `model` is the folder of your model and nothing is trained. Without a `groups` entry promptjit passes calls on, logs them and shows which prompts repeat.
+If you have a small model already start from `examples/bank.json`. Its `model` is the folder of your model and nothing is trained.
 
 frugl uses the GPU of the Mac or the NVIDIA GPU. To choose yourself put `"--backend"` and `"metal"`, `"cuda"` or `"c"` (the processor alone) in `frugl_args` and in the `args` of `train`.
 
