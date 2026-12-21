@@ -165,7 +165,7 @@
   .ask blockquote { margin: 0; padding: 20px 24px; background: var(--panel); border-radius: 18px 18px 18px 4px; white-space: pre-line; overflow-wrap: anywhere; }
 
   /* The examples */
-  .cases { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin: 24px 0 0; }
+  .cases { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin: 24px 0 0; }
   .cases article { border: 1px solid var(--line); border-radius: 18px; background: var(--card); box-shadow: var(--shadow); padding: 22px 24px 20px; display: flex; flex-direction: column; }
   .cases h3 { font-size: 21px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; min-height: 2.4em; }
   .cases b.n { display: block; background: linear-gradient(170deg, #fff0c9 12%, #ffb457 45%, #f46a1f 88%); -webkit-background-clip: text; background-clip: text; color: transparent; width: fit-content; padding-right: 0.06em; font-size: clamp(46px, 5.4vw, 64px); font-weight: 800; letter-spacing: -0.045em; line-height: 1; }
@@ -208,6 +208,7 @@
   footer p { max-width: none; }
   footer a { color: inherit; }
 
+  @media (min-width: 1100px) { .cases h3, .cases .what { min-height: 0; } }
   @media (max-width: 760px) {
     main > section { padding-top: 56px; }
     #demo { scroll-margin-top: -44px; }
@@ -272,8 +273,8 @@
   <a class="button" id="go" href="#demo">Watch the work move</a></p>
 </div>
 <ul class="wows">
-  <li><b>167 of 187</b><span>real receipts right with the tiny AI and Claude Opus together. Claude Opus alone got 169 at full price.</span></li>
-  <li><b>124 of 187</b><span>answered by the tiny AI. The hard ones went to Claude Opus. That is how the bill fell by 55%.</span></li>
+  <li><b>167 of 187</b><span>real receipts right with the tiny AI and Claude Opus together and 55% less to pay. Claude Opus alone got 169.</span></li>
+  <li><b>480 of 500</b><span>medical papers sorted right by both together in another test. Claude Opus alone got 473 and its bill was more than four times as high.</span></li>
   <li><b>859 of 1,000</b><span>messages from bank customers answered by the tiny AI in another test. The hard ones went to an AI 60 times its size.</span></li>
 </ul>
 </div>
@@ -313,8 +314,14 @@
 
 <section id="examples" aria-labelledby="examples-title">
 <h2 id="examples-title">See it on real work</h2>
-<p class="sub">Three teams that could be yours. The work is real and public and so are the numbers.</p>
+<p class="sub">Four teams that could be yours. The work is real and public and so are the numbers.</p>
 <div class="cases">
+<article>
+  <h3>A research lab sorts medical papers</h3>
+  <b class="n">79%</b><p class="what">less to pay than with Claude Opus alone</p>
+  <ul><li>The tiny AI did 478 of 500 papers</li><li>480 right together and 473 with Claude Opus alone</li><li>It passed its trial and took over by itself</li></ul>
+  <p class="data">Real papers from <a href="https://pubmed.ncbi.nlm.nih.gov/">PubMed</a>. <a href="https://github.com/ambujone/promptjit/blob/main/docs/research-lab.md">All marks of this test</a></p>
+</article>
 <article>
   <h3>A finance team types receipts</h3>
   <b class="n">55%</b><p class="what">less to pay than with Claude Opus alone</p>
@@ -334,8 +341,8 @@
   <p class="data">Real complaints from the <a href="https://www.consumerfinance.gov/data-research/consumer-complaints/">CFPB</a>. <a href="https://github.com/ambujone/promptjit/blob/main/docs/more-tests.md">All marks of this test</a></p>
 </article>
 </div>
-<p class="muted">These are examples on public data and not customers. Only the receipts test measured money.
-  It was one live run at list price without discounts. It started without the usual trial and with a limit of 10%.
+<p class="muted">These are examples on public data and not customers. The tests with papers and receipts measured money.
+  Each was one live run at list price without discounts and with a limit of 10%. The receipts started without the usual trial.
   <a href="https://ambujone.github.io/frugl/jobs.html">Four more jobs for a tiny AI</a> are on the frugl page.</p>
 </section>
 
@@ -461,7 +468,7 @@ python3 -m promptjit my-config.json</code></pre></li>
 <div class="limits">
 <ul>
   <li><b>That you save 55%.</b> It is one live run on 187 receipts at list price. Another order of the same receipts changes the bill and other work will give other numbers.</li>
-  <li><b>That it works on your data.</b> These are three kinds of public data. In an earlier receipts test the tiny AI was too weak and got no calls.</li>
+  <li><b>That it works on your data.</b> These are four kinds of public data. In an earlier receipts test the tiny AI was too weak and got no calls.</li>
   <li><b>Who is right.</b> On messages and complaints the tests count how often the two AIs differ. The big AI makes mistakes too.</li>
   <li><b>That 3.1% is exact.</b> With 859 answers the real number could be up to 4.3%.</li>
   <li><b>That nothing slips through.</b> Alone on the new topic the tiny AI answered 22 of 300 messages and 14 of those
@@ -483,7 +490,7 @@ python3 -m promptjit my-config.json</code></pre></li>
 <p>Made by Ambuj A. promptjit is an add-on for <a href="https://ambujone.github.io/frugl/">frugl</a>, an open-source language and compiler for training AI models. MIT license.</p>
 <p>The recorded results come from <a href="https://github.com/PolyAI-LDN/task-specific-datasets">Banking77</a> (CC BY 4.0), the Qwen3-30B answers
   published by <a href="https://huggingface.co/datasets/mikan-research/banking77-distill">Mikan</a> (CC BY 4.0) and
-  <a href="https://github.com/clinc/oos-eval">CLINC150</a> (CC BY 3.0). The messages are left out. The receipts are from CORD v2 by NAVER Clova (CC BY 4.0).</p>
+  <a href="https://github.com/clinc/oos-eval">CLINC150</a> (CC BY 3.0). The messages are left out. The receipts are from CORD v2 by NAVER Clova (CC BY 4.0). The papers are from PubMed of the U.S. National Library of Medicine.</p>
 </footer>
 </main>
 <script src="planet.js"></script>

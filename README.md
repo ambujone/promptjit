@@ -18,11 +18,12 @@ Do you send the same type of task to a big AI all day? With a bill of $2,000 a m
 
 | A team that | What the tiny AI took | How it went |
 |---|---|---|
+| sorts medical papers for research | **478 of 500 papers** | **The bill fell by 79%.** 480 right together and 473 with Claude Opus alone. [The test](docs/research-lab.md) |
 | types receipts | **124 of 187 receipts** | **The bill fell by 55%.** 167 right together and 169 with Claude Opus alone. [The test](#test-on-receipts-with-a-real-bill) |
 | sorts messages from bank customers | **859 of 1,000 messages** | 3.1% of its answers differed from an AI 60 times its size. [The test](#test-on-messages-that-nobody-had-used-before) |
 | sorts complaints about banks and loans | **304 of 600 complaints** | None of its answers differed from the big AI. [The test](docs/more-tests.md#complaints-to-one-label) |
 
-These are examples on real public data and not customers. Only the receipts test measured money. Your work will give other numbers.
+These are examples on real public data and not customers. The tests with papers and receipts measured money, at list price. Your work will give other numbers.
 
 The $10,560 is an example: $2,000 a month for 12 months with 80% of it the same type of task and 55% saved on that part as in the receipts test. [Put in your own bill](https://ambujone.github.io/promptjit/#bill).
 
