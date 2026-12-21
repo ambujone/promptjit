@@ -1282,6 +1282,15 @@ class Config(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "there is no program .*frugl/target/release/frugl"):
                 build(config, folder)
 
+    def test_a_port_that_is_taken_is_said_in_plain_words(self):
+        with tempfile.TemporaryDirectory() as folder, LocalServer(("127.0.0.1", 0), BigHandler) as other:
+            path = os.path.join(folder, "config.json")
+            with open(path, "w") as f:
+                json.dump(dict(port=other.server_port, state_dir="state", big_model=dict(base_url="http://127.0.0.1:1/v1", model="m", key_env=None)), f)
+            done = subprocess.run([sys.executable, "-m", "promptjit", path], cwd=os.path.dirname(HERE), capture_output=True, text=True)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn(f'port {other.server_port} is taken by another program. Stop it or set "port" in {path} to another', done.stderr)
+
     def test_frugl_uses_the_gpu_of_this_computer(self):
         for platform, gpu in (("darwin", ["--backend", "metal"]), ("linux", ["--backend", "cuda"]), ("win32", [])):
             with mock.patch("sys.platform", platform):
