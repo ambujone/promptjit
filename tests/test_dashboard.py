@@ -39,7 +39,7 @@ class Replay(unittest.TestCase):
 
     def test_the_server_shows_the_page_and_says_that_it_is_a_replay(self):
         server = demo.serve(0)
-        threading.Thread(target=server.serve_forever, daemon=True).start()
+        threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
         try:
             replies = []
             for method, path in (("GET", "/"), ("GET", "/history"), ("POST", "/v1/chat/completions")):
