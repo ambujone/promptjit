@@ -32,7 +32,7 @@ model_list:
   # the two routes of gpt-4o-mini from the README and then:
   - model_name: other-provider
     litellm_params:
-      model: anthropic/claude-haiku-4-5
+      model: anthropic/claude-opus-5-5
       api_key: os.environ/ANTHROPIC_API_KEY
 litellm_settings:
   fallbacks: [{"gpt-4o-mini": ["other-provider"]}]
