@@ -1305,6 +1305,18 @@ class Config(unittest.TestCase):
         with mock.patch("shutil.which", return_value="/usr/bin/nvcc"), mock.patch.dict(os.environ, NO_SUCH_KEY="x"):
             self.assertEqual(list(warnings_of(config)), [])
 
+    def test_training_on_a_model_with_limits_in_its_terms_is_said_once(self):
+        def notes(train, **big):
+            return [w for w in warnings_of(dict(big_model=dict(big, key_env=None), train=train, frugl_args=["--backend", "c"])) if "SECURITY.md" in w]
+        for maker, big in (("Anthropic", dict(base_url="https://api.anthropic.com/v1", model="x")),
+                           ("Anthropic", dict(base_url="https://openrouter.ai/api/v1", model="anthropic/claude-opus-5.5")),
+                           ("OpenAI", dict(base_url="https://api.openai.com/v1", model="x")),
+                           ("OpenAI", dict(base_url="https://openrouter.ai/api/v1", model="openai/gpt-4o-mini"))):
+            self.assertEqual([maker in n for n in notes({}, **big)], [True])
+            self.assertEqual((notes(dict(learn_from="own"), **big), notes(None, **big)), ([], []))
+        for model in ("Qwen/Qwen3.6-35B", "openai/gpt-oss-120b", "auto"):
+            self.assertEqual(notes({}, base_url="https://openrouter.ai/api/v1", model=model), [])
+
     def test_learn_from_must_be_all_or_own(self):
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaisesRegex(ValueError, 'learn_from must be "all" or "own"'):
