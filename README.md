@@ -38,7 +38,7 @@ The $10,560 is an example: $2,000 a month for 12 months with 80% of it the same 
 
 ## Quickstarts
 
-Install it once. This works on a Mac and on Linux and needs no GPU:
+**Stop paying a big AI for easy work.** Pick what you want to do first. Install it once on a Mac or on Linux. It needs no GPU:
 
 ```
 brew install ambujone/tap/promptjit
@@ -46,19 +46,21 @@ brew install ambujone/tap/promptjit
 
 Without [Homebrew](https://brew.sh) use [uv](https://docs.astral.sh/uv/getting-started/installation/): `uv tool install git+https://github.com/ambujone/promptjit`. Or clone this repo and write `python3 -m promptjit` where this page says `promptjit`. Both need only Python 3.9 or newer.
 
-### Watch a tiny AI take over the work
+### Watch 86% of the work leave the big AI
 
-You need no key and no model. Start it and open http://127.0.0.1:8401:
+In this recorded test the tiny AI answered 259 of 300 bank messages after it took over. You need no key and no model. Start it and open http://127.0.0.1:8401:
 
 ```
 promptjit demo
 ```
 
-It replays [a recorded test](docs/results.md#result-of-a-real-run) through the real decision code. Ctrl-C stops it.
+It replays [the test](docs/results.md#result-of-a-real-run) through the real decision code. Ctrl-C stops it.
 
 ![The dashboard in the middle of the replay](docs/dashboard.png)
 
 ### See how much of your bill you could save
+
+**The bill fell by 79% for medical papers and by 55% for receipts** in our tests. What about your calls? This takes about a minute.
 
 Do you keep logs of your calls? Your file needs [one call on each line](#check-your-old-logs). Logs of LiteLLM and batch files of OpenAI work too:
 
@@ -68,9 +70,9 @@ promptjit check calls.jsonl
 
 You see which prompts repeat, what they cost if your log has it and how many of those calls a tiny AI could take. Nothing is sent anywhere.
 
-### Find the calls that repeat in your app
+### Find out what you lose every month
 
-You have no logs? Put promptjit in front of your app and it finds them. Give the address and the name of the big AI that you use now:
+With a bill of $2,000 a month you could be losing $10,560 every year. You have no logs? Put promptjit in front of your app and it finds them. Give the address and the name of the big AI that you use now:
 
 ```
 promptjit new https://openrouter.ai/api/v1 openai/gpt-4o-mini
@@ -86,7 +88,9 @@ client = OpenAI(base_url="http://127.0.0.1:8400/v1", api_key="any")
 
 The big AI still answers every call. Open http://127.0.0.1:8400 to see the prompts that repeat.
 
-### Give the easy calls to a tiny AI that you own
+### Own the tiny AI that does the easy work
+
+**473 of 500 medical papers right for the tiny AI alone and 473 for Claude Opus alone.** The tiny AI runs on your computer and you pay nothing for its calls.
 
 You need a Mac with Apple silicon or Linux with an NVIDIA GPU. frugl trains the tiny AI on your calls. It gets work only after it passes a test on new ones. [Set it up in five steps](#let-the-tiny-ai-take-over).
 
@@ -226,7 +230,7 @@ The tiny AI then learns from your imported records alone. They also pick its thr
 
 ## Use it with your app
 
-See first [which of your calls repeat](#find-the-calls-that-repeat-in-your-app). When one repeats often add `groups` and `train` from [`examples/train.json`](examples/train.json) to `my-config.json` and follow the steps below. The answers that promptjit kept until then count for the first training.
+See first [which of your calls repeat](#find-out-what-you-lose-every-month). When one repeats often add `groups` and `train` from [`examples/train.json`](examples/train.json) to `my-config.json` and follow the steps below. The answers that promptjit kept until then count for the first training.
 
 ### Let the tiny AI take over
 
