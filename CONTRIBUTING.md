@@ -29,6 +29,8 @@ GitHub runs the tests on Python 3.9 and 3.13 for every pull request. It also bui
 
 If you change the rules in `engine.py`, also run `python3 -m tests.measure`. It tries bad models on purpose and takes about ten minutes. Then run `python3 -m tests.make_site`, which writes the recorded results of the web page again.
 
+`python3 -m tests.load` measures how much time promptjit adds to a call, with a made-up big AI that costs nothing. It takes about a minute. Add `--stream` for streamed replies.
+
 ## Where things live
 
 | file in `promptjit/` | what it does |
