@@ -1382,12 +1382,13 @@ class Config(unittest.TestCase):
                     build(json.load(f), "")
 
     def test_a_missing_key_and_a_missing_nvcc_are_named_at_the_start(self):
-        config = dict(big_model=dict(key_env="NO_SUCH_KEY"), train={}, frugl_args=["--backend", "cuda"])
+        config = dict(big_model=dict(key_env="NO_SUCH_KEY"), train=dict(base="base"), frugl_args=["--backend", "cuda"])
         with mock.patch("shutil.which", return_value=None):
             key, nvcc = warnings_of(config)
             self.assertIn("NO_SUCH_KEY is not set", key)
             self.assertIn("no nvcc", nvcc)
             self.assertEqual(list(warnings_of(dict(big_model=dict(key_env=None), frugl_args=["--backend", "cuda"]))), [])
+            self.assertEqual(list(warnings_of(dict(config, big_model=dict(key_env=None), train={}))), [])  # a word model needs no GPU
         with mock.patch("shutil.which", side_effect=lambda program, path=None: path and f"{path}/{program}"):
             self.assertIn('export PATH="$PATH:/usr/local/cuda/bin"', list(warnings_of(config))[1])
         with mock.patch("shutil.which", return_value="/usr/bin/nvcc"), mock.patch.dict(os.environ, NO_SUCH_KEY="x"):
@@ -1409,6 +1410,11 @@ class Config(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaisesRegex(ValueError, 'learn_from must be "all" or "own"'):
                 build(dict(state_dir="state", big_model=dict(base_url="http://127.0.0.1:1/v1", model="m", key_env=None), train=dict(learn_from="mine")), folder)
+
+    def test_the_settings_for_frugl_need_a_base_model(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaisesRegex(ValueError, 'after and args of train are for frugl and need "base"'):
+                build(dict(state_dir="state", big_model=dict(base_url="http://127.0.0.1:1/v1", model="m", key_env=None), train=dict(after=500)), folder)
 
     def test_prices_must_be_numbers_and_have_no_default(self):
         with tempfile.TemporaryDirectory() as folder:
