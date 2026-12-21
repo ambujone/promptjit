@@ -6,6 +6,7 @@ These kinds of line are read, in any mix:
   OpenAI batch        the input file {"custom_id", "method", "url", "body"} and the output file
                       {"custom_id", "response": {"status_code", "body"}}, matched on custom_id
   LiteLLM             the standard logging payload {"messages", "response", "response_cost", "model", ...}
+A file that is one JSON list of such objects is read too.
 The cost of a call is LiteLLM's response_cost or the usage.cost that OpenRouter puts in each reply.
 A file that ends with .gz is read as gzip.
 """
@@ -30,24 +31,17 @@ def read(paths, broken):
     for path in paths:
         opener = gzip.open if path.endswith(".gz") else open
         with opener(path, "rt", encoding="utf-8", errors="replace") as f:
-            for number, line in enumerate(f, 1):
-                if not line.strip():
-                    continue
-                try:
-                    record = json.loads(line)
-                except ValueError:
-                    broken.append(f"{path} line {number}: not JSON")
-                    continue
+            for where, record in _records(f, path, broken):
                 if not isinstance(record, dict):
-                    broken.append(f"{path} line {number}: not a JSON object")
+                    broken.append(f"{where}: not a JSON object")
                 elif isinstance(record.get("custom_id"), str) and "body" in record:
                     batch.setdefault(record["custom_id"], record)
                 elif isinstance(record.get("custom_id"), str) and ("response" in record or "error" in record):
-                    answers[record["custom_id"]] = (record, f"{path} line {number}")
+                    answers[record["custom_id"]] = (record, where)
                 else:
                     call = _call(record.get("standard_logging_object", record))
                     if call is None:
-                        broken.append(f"{path} line {number}: not a call of a kind promptjit knows")
+                        broken.append(f"{where}: not a call of a kind promptjit knows")
                     else:
                         yield call
     for custom_id, record in batch.items():
@@ -56,6 +50,30 @@ def read(paths, broken):
         yield Call(record["body"] if isinstance(record["body"], dict) else {}, _answer(body), _usage(body), _cost(body))
     for _, where in answers.values():
         broken.append(f"{where}: a batch answer without its request. Give the batch input file too")
+
+
+def _records(f, path, broken):
+    """Yields (where it is, the JSON value) of each line, or of each item when the whole file is one list."""
+    start = f.read(1)
+    while start.isspace():
+        start = f.read(1)
+    f.seek(0)
+    if start == "[":
+        try:
+            whole = json.load(f)
+        except ValueError:  # lines, and the first one is a list
+            whole = None
+            f.seek(0)
+        if whole is not None:
+            for number, record in enumerate(whole, 1):
+                yield f"{path} item {number}", record
+            return
+    for number, line in enumerate(f, 1):
+        if line.strip():
+            try:
+                yield f"{path} line {number}", json.loads(line)
+            except ValueError:
+                broken.append(f"{path} line {number}: not JSON")
 
 
 def _call(record):

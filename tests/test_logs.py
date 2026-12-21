@@ -99,6 +99,15 @@ class Reading(Files):
         self.assertEqual(broken, [f"{path} line 2: not JSON", f"{path} line 4: not a JSON object",
                                   f"{path} line 5: not a call of a kind promptjit knows"])
 
+    def test_a_file_that_is_one_list_of_calls(self):
+        for indent in (None, 2):
+            path = self.write("calls.json", ["\n" + json.dumps([chat("x"), "no call", chat("y")], indent=indent)])
+            calls, broken = self.read(path)
+            self.assertEqual([c.request["messages"][1]["content"] for c in calls], ["x", "y"])
+            self.assertEqual(broken, [f"{path} item 2: not a JSON object"])
+        calls, broken = self.read(self.write("calls.jsonl", ["[1, 2]\n", chat("x")]))  # lines whose first one is a list
+        self.assertEqual((len(calls), len(broken)), (1, 1))
+
     def test_gzip(self):
         calls, _ = self.read(self.write("calls.jsonl.gz", [chat("x")], gzip.open))
         self.assertEqual(calls[0].answer, "a")
