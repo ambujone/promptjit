@@ -256,7 +256,7 @@ def import_files(config, folder, args):
                 raise ValueError(f"{arg} needs a value")
         else:
             raise ValueError(f"import does not know {arg}")
-    if not asked and not any(p.lower().endswith((".csv", ".tsv", ".xls", ".xlsx")) for p in paths):
+    if not asked and not any(p.lower().endswith(check.SHEETS) for p in paths):
         return import_logs(config, folder, paths)
     if len(paths) != 1:
         raise ValueError("import takes one spreadsheet at a time")
@@ -427,10 +427,10 @@ def check_logs(args):
         try:
             price = dict(input=float(args[1]), output=float(args[2]))
         except (IndexError, ValueError):
-            raise ValueError("--price needs two numbers: the dollars for one million tokens in and out") from None
+            raise ValueError("--price needs two numbers, the dollars for one million tokens in and out, such as --price 2.50 10") from None
         price, args = {k: money(v, "--price") for k, v in price.items()}, args[3:]
     if not args:
-        raise ValueError("give the log files to check")
+        raise ValueError("give a file with old calls, such as: python3 -m promptjit check calls.jsonl")
     broken = []
     check.check(read(args, broken), broken, args, price)
 
@@ -529,7 +529,7 @@ def main():
         args, host, no_auth, keep_days, mode = options(args)
     command = "check" if args[:1] == ["check"] else (args[1:2] or [None])[0]
     fits = {None: len(args) == 1, "train": len(args) <= 3, "approve": len(args) <= 3, "rollback": len(args) <= 5, "models": len(args) == 2,
-            "import": len(args) >= 3, "audit": len(args) >= 3, "delete": len(args) >= 3, "check": len(args) >= 2}
+            "import": len(args) >= 3, "audit": len(args) >= 3, "delete": len(args) >= 3, "check": True}
     if not args or args[0].startswith("-") or not fits.get(command) or mode is not None and command:
         sys.exit(f"usage: {__doc__}")
     try:
@@ -555,6 +555,10 @@ def main():
             config["approve"] = mode
         access = access_of(config, folder, host, no_auth)
         proxy = build(config, folder)
+    except FileNotFoundError as e:
+        sys.exit(f"promptjit: there is no file {e.filename}")
+    except IsADirectoryError as e:
+        sys.exit(f"promptjit: {e.filename} is a folder. Give a file in it")
     except (OSError, ValueError, KeyError) as e:
         sys.exit(f"promptjit: {e if not isinstance(e, KeyError) else f'the config has no {e}'}")
     try:

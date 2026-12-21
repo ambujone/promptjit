@@ -2,14 +2,17 @@
 import gzip
 import json
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 
 from promptjit import prompts
-from promptjit.check import check, grouped, load
+from promptjit.check import EXAMPLE, check, grouped, load
 from promptjit.logs import read
 from promptjit.store import Store
 
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SYSTEM = "Sort the message."
 
 
@@ -150,6 +153,34 @@ class Checking(Files):
         request = dict(model="m", messages=chat("Hi, I am Bob. Card 2")["messages"][:2])
         fixed, message = prompts.split(request)
         self.assertEqual(found, [(prompts.group_id(request, fixed), prompts.message_key(message))] * 2 + [(None, None)])
+
+
+class Command(Files):
+    """What `check` tells someone who gave it something else than a log."""
+
+    def fails(self, *args):
+        done = subprocess.run([sys.executable, "-m", "promptjit", "check", *args], cwd=HERE, capture_output=True, text=True)
+        self.assertEqual((done.returncode, done.stdout), (1, ""))
+        return done.stderr
+
+    def test_no_call_could_be_read(self):
+        for name, lines, why in (("a.jsonl", [], "nothing is in"), ("b.jsonl", ["hello\n"], "line 1: not JSON"), ("c.csv", ["text,label\n"], "not JSON")):
+            says = self.fails(self.write(name, lines))
+            self.assertIn(why, says)
+            self.assertIn(f"one call as JSON on each line, such as {EXAMPLE}", says)
+            self.assertEqual("import records.csv --question COLUMN" in says, name == "c.csv")
+
+    def test_the_example_is_a_call_that_can_train(self):
+        calls, _ = self.read(self.write("calls.jsonl", [EXAMPLE]))
+        self.assertEqual((prompts.split(calls[0].request), calls[0].answer), (("Sort the message.", "I lost my card"), "card_lost"))
+
+    def test_no_file_a_missing_one_and_a_folder(self):
+        self.assertIn("give a file with old calls, such as: python3 -m promptjit check calls.jsonl", self.fails())
+        self.assertEqual(self.fails("/no/calls.jsonl"), "promptjit: there is no file /no/calls.jsonl\n")
+        self.assertEqual(self.fails(self.folder.name), f"promptjit: {self.folder.name} is a folder. Give a file in it\n")
+
+    def test_a_price_needs_two_numbers(self):
+        self.assertIn("such as --price 2.50 10", self.fails("--price", "2.50", "calls.jsonl"))
 
 
 class Importing(Files):

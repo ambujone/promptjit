@@ -12,7 +12,10 @@ import json
 from . import prompts, savings
 from .train import AFTER, LATEST
 
+SHEETS = (".csv", ".tsv", ".xls", ".xlsx")
 SHOWN = 15  # prompts in the table
+EXAMPLE = ('{"messages": [{"role": "system", "content": "Sort the message."}, {"role": "user", "content": "I lost my card"}, '
+           '{"role": "assistant", "content": "card_lost"}]}')
 WHY = {"tools": ("uses tools", "use tools"), "several answers": ("asks for several answers", "ask for several answers"),
        "token probabilities": ("asks for token probabilities", "ask for token probabilities"),
        "images or audio": ("sends images or audio", "send images or audio"), "no fixed prompt": ("has no fixed prompt", "have no fixed prompt"),
@@ -66,6 +69,7 @@ def check(calls, broken, paths, price=None, out=print):
     """Prints which prompts in old calls repeat and if they have enough answers to train.
 
     price: {"input", "output"} dollars for one million tokens, for calls whose log has no cost. Or None.
+    It is an error when no call could be read.
     """
     groups, reasons, total = {}, collections.Counter(), dict(calls=0, tokens=0, cost=0.0)
     with_tokens = with_cost = False
@@ -91,6 +95,13 @@ def check(calls, broken, paths, price=None, out=print):
         else:
             g["keys"].add(key)
 
+    if not total["calls"]:
+        says = (f"no call could be read ({broken[0] if broken else 'nothing is in ' + ' '.join(paths)}). check wants one call as JSON on each line, "
+                f"such as {EXAMPLE}")
+        if any(path.lower().endswith(SHEETS) for path in paths):
+            says += ("\nFor a spreadsheet of your own records there is: python3 -m promptjit my-config.json import records.csv "
+                     "--question COLUMN --answer COLUMN")
+        raise ValueError(says)
     out(f"Read {count(total['calls'], 'call')} from {count(len(paths), 'file')}.")
     if broken:
         out(f"{count(len(broken), 'line')} could not be read:")
@@ -98,8 +109,6 @@ def check(calls, broken, paths, price=None, out=print):
             out(f"  {line}")
         if len(broken) > 5:
             out(f"  and {len(broken) - 5:,} more")
-    if not total["calls"]:
-        return
 
     ranked = sorted(groups.values(), key=lambda g: (-g["calls"], -len(g["keys"])))
     repeat = [g for g in ranked if g["calls"] > 1]
