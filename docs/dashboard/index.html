@@ -404,15 +404,18 @@ function show() {
                 live: "The calls it is unsure about still go to the big model. Some of the rest go to both and are compared."};
   $("phase").textContent = now.phase === "live" ? "The small model" : "The big model";
   $("phase").className = now.phase === "live" ? "value small" : "value big";
-  $("phase-more").textContent = more[now.phase];
+  const words = !data.replay && group.model_kind === "words" && ["shadow", "pending", "live"].includes(now.phase);
+  $("phase-more").textContent = more[now.phase] + (words ? " It is a word model that needs no GPU." : "");
   const job = data.replay ? null : group.training;
   if (job && ["queued", "preparing", "training", "testing"].includes(job.state))
     $("phase-more").textContent = job.state === "training" && job.step ? `A new small model is training: step ${job.step} of ${job.steps}, about ${Math.ceil(job.seconds_left / 60)} minutes left.`
                                                          : `A new small model is in the making: ${job.state}.`;
   else if (job && job.state === "failed" && ["cold", "waiting"].includes(now.phase))
     $("phase-more").textContent = `The last training failed: ${job.error}. Once that is fixed start it again with the command train.`;
+  else if (job && job.error && job.kind === "words" && now.phase === "waiting")
+    $("phase-more").textContent = `The last training gave no model: ${job.error}. It tries again with ${count(job.need)} messages.`;
   else if (job && job.need && now.phase === "waiting")
-    $("phase-more").textContent = `${count(job.answers)} of the ${count(job.need)} ${job.learn_from === "own" ? "own records" : "messages"} for the next training are there.`;
+    $("phase-more").textContent = `${count(job.answers)} of the ${count(job.words_need > job.answers ? Math.min(job.need, job.words_need) : job.need)} ${job.learn_from === "own" ? "own records" : "messages"} for the next training are there.`;
   $("share").textContent = percent(now.share, 0);
   $("share").className = now.share ? "value small" : "value";
   $("share-bar").firstChild.style.width = percent(now.share);
