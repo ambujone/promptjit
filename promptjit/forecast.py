@@ -1,0 +1,93 @@
+"""How much of a prompt's work a tiny AI could take, from old answers alone.
+
+A word model in plain Python learns from most of the old answers and answers the rest. It needs no GPU and no
+download and takes seconds. It knows only words and pairs of words, so a trained small model should do better.
+
+It works for prompts whose answers come again and again, such as labels. For free text there is no forecast.
+"""
+import collections
+import math
+import random
+import re
+
+from .engine import Group, Tally
+from .guard import same
+
+LEAST, MOST = 300, 5000  # separate messages: fewer say too little and more take too long
+HELD = 1000              # answers kept aside at most, one in five
+REPEATS = 10             # a label comes this often on average, or the answers are no labels
+WORDS = 600              # words read of a message
+EPOCHS, RATE = 12, 4.0
+
+
+def features(text):
+    words = re.findall(r"[^\W\d_]+|\d", text.lower())[:WORDS]
+    return collections.Counter(words + [f"{a} {b}" for a, b in zip(words, words[1:])])
+
+
+class Words:
+    """A softmax over tf-idf weights of words and pairs of words. pairs: (text, label)."""
+
+    def __init__(self, pairs):
+        counts = [features(text) for text, _ in pairs]
+        seen = collections.Counter(word for c in counts for word in c)
+        self.rarity = {word: math.log(len(pairs) / n) + 1 for word, n in seen.items() if n > 1}
+        self.labels = sorted({label for _, label in pairs})
+        index = {label: i for i, label in enumerate(self.labels)}
+        self.start = [0.0] * len(self.labels)
+        self.weights = {word: self.start for word in self.rarity}
+        rows = [(self.vector(c), index[label]) for c, (_, label) in zip(counts, pairs)]
+        order = random.Random(0)
+        for epoch in range(EPOCHS):
+            order.shuffle(rows)
+            rate = RATE * (1 - epoch / EPOCHS)
+            for vector, right in rows:
+                error = self.chances(vector)
+                error[right] -= 1
+                for word, x in vector:
+                    step = rate * x
+                    self.weights[word] = [w - step * e for w, e in zip(self.weights[word], error)]
+                self.start = [w - 0.1 * rate * e for w, e in zip(self.start, error)]
+
+    def vector(self, counts):
+        values = [(word, (1 + math.log(n)) * self.rarity[word]) for word, n in counts.items() if word in self.rarity]
+        length = math.sqrt(sum(x * x for _, x in values)) or 1
+        return [(word, x / length) for word, x in values]
+
+    def chances(self, vector):
+        scores = self.start
+        for word, x in vector:
+            scores = [s + x * w for s, w in zip(scores, self.weights[word])]
+        top = max(scores)
+        parts = [math.exp(s - top) for s in scores]
+        whole = sum(parts)
+        return [p / whole for p in parts]
+
+    def answer(self, text):
+        """(label, doubt)"""
+        chances = self.chances(self.vector(features(text)))
+        best = max(range(len(chances)), key=chances.__getitem__)
+        return self.labels[best], 1 - chances[best]
+
+
+def forecast(answers, limit=0.05):
+    """dict(learned, asked, taken, wrong) for {key: (message, answer)} of one prompt, or None when old answers cannot tell.
+
+    The threshold is picked on one half of the answers kept aside and counted on the other half, and the other way round.
+    """
+    rows = list(answers.items())[-MOST:]
+    if len(rows) < LEAST or len({answer.strip().lower() for _, (_, answer) in rows}) > len(rows) / REPEATS:
+        return None
+    random.Random(1).shuffle(rows)
+    held = min(HELD, len(rows) // 5)
+    model = Words([(message, answer.strip()) for _, (message, answer) in rows[held:]])
+    samples = []
+    for key, (message, answer) in rows[:held]:
+        guess, doubt = model.answer(message)
+        samples.append((key, doubt, not same(guess, answer)))
+    halves, taken = (samples[::2], samples[1::2]), []
+    for pick, count in (halves, halves[::-1]):
+        threshold = Group(limit).pick(pick)
+        if threshold is not None:
+            taken += [(key, wrong) for key, doubt, wrong in count if doubt <= threshold]
+    return dict(learned=len(rows) - held, asked=held, taken=len(taken), wrong=sum(w for _, w in taken), rate=Tally(taken).rate)
