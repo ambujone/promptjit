@@ -92,7 +92,7 @@ class Entry:
         self.settings, self.fixed = settings, fixed
         self.group = Group.load(state["group"]) if state else Group(settings.limit, hot_after)
         self.shapes = state["shapes"] if state else []
-        self.answered = set(answered)  # keys of the messages that the big model answered
+        self.answered = set(answered)  # keys of the messages whose answers may train a model
         self.before_wait = (state or {}).get("before_wait", 0)  # answered messages when a model was last allowed to try
         self.training = (state or {}).get("training") or dict(state="collecting")
         if self.training["state"] in BUSY:
@@ -194,11 +194,14 @@ class Entry:
         """The version of the model that may try or serve, or None."""
         return versions.find(self.versions, self.files) if self.local else None
 
-    def train_at(self, after, again_after):
-        """How many separate messages start the next training by themselves, or None if only the user can."""
+    def train_at(self, after, again_after, own=False):
+        """How many separate messages start the next training by themselves, or None if only the user can.
+
+        own: the messages are the user's own records. A training that counted other ones says nothing about them.
+        """
         if self.training["state"] == "failed":
             return None
-        before = self.training.get("messages")  # at the start of the last training that ended
+        before = self.training.get("messages") if self.training.get("own", False) == own else None  # at the start of the last one that ended
         if before is None:
             return after
         # A model that served and was moved back needs messages from after that. A refused one needs far more of all kinds.
@@ -208,7 +211,7 @@ class Entry:
 class Proxy:
     def __init__(self, big, store, settings, default, new_local, hot_after=50, model=None, trainer=None, train_after=(2000, 500), seed=None,
                  price=None, hourly=None, spend_per_day=None, redactor=None, keep_days=None, state_dir=None,
-                 manual=False):
+                 manual=False, own=False):
         """settings: a list of Settings. default: the Settings of all other groups. new_local: folder -> Local.
 
         price: the big model's {"input", "output"} dollars for one million tokens, or None. hourly: the dollars that an hour of the small model costs, or None.
@@ -217,6 +220,7 @@ class Proxy:
         keep_days: the text of older calls is removed at the start and once a day. None keeps it.
         state_dir: the folder of the audit log and of the reports on models from the config. Without it neither is written.
         manual: a model that passes its trial waits for approve() instead of serving.
+        own: models learn from the user's own records only. The big model's answers are then only compared with theirs.
         """
         self.audit = Audit(os.path.join(state_dir, "audit.jsonl")) if state_dir else None
         self.audit_fails = False  # the last line could not be written
@@ -229,7 +233,7 @@ class Proxy:
         self.ungrouped = self.private = self.shadow_jobs = 0
         self.shadows, self.checks, self.trainings = ThreadPoolExecutor(1), ThreadPoolExecutor(4), ThreadPoolExecutor(1)
         self.new_local, self.locals = new_local, {}  # the running local servers by model folder
-        self.trainer, self.train_after = trainer, train_after
+        self.trainer, self.train_after, self.own = trainer, train_after, own
         self.closing = threading.Event()
         self.spend = None if spend_per_day is None else Spend(spend_per_day, store.spent_since(Spend.start_of_today(), price))
         self.entries = {}
@@ -239,7 +243,7 @@ class Proxy:
         found = {name: (state["fixed"], state) for name, state in store.groups().items()}
         found.update({name: (prompts.split(json.loads(request))[0], None) for name, request in store.imported_groups().items()})
         for name, (fixed, state) in found.items():
-            answered = {key for key, _, _ in store.answers(name)} if trainer else ()
+            answered = {key for key, _, _ in store.answers(name, own)} if trainer else ()
             self.entries[name] = self._entry(name, fixed, state, answered, store.totals(name))
         for entry in self.entries.values():  # an older promptjit kept the keys and labels as they were
             entry.shapes = list(dict.fromkeys(unnumbered(self.redactor.start().text(s)) for s in entry.shapes))
@@ -268,7 +272,7 @@ class Proxy:
                     continue
                 if self.trainer:
                     for name, entry in self.entries.items():
-                        entry.answered = {key for key, _, _ in self.store.answers(name)}
+                        entry.answered = {key for key, _, _ in self.store.answers(name, self.own)}
 
     def _settings(self, fixed):
         return next((s for s in self.settings if s.match in fixed), self.default)
@@ -583,15 +587,16 @@ class Proxy:
         """Notes one more answer of the big model. Enough of them start a training if no model may try."""
         if self.trainer is None:
             return
-        entry.answered.add(key)
+        if not self.own:
+            entry.answered.add(key)
         if entry.group.phase != "waiting":
             entry.before_wait = len(entry.answered)
-        need = entry.train_at(*self.train_after)
+        need = entry.train_at(*self.train_after, self.own)
         if entry.group.phase == "waiting" and entry.training["state"] not in BUSY and need is not None and len(entry.answered) >= need:
             self._queue(name, entry)
 
     def _queue(self, name, entry):
-        entry.training = dict(state="queued", messages=entry.training.get("messages"), started=time.time())
+        entry.training = dict(state="queued", messages=entry.training.get("messages"), own=entry.training.get("own", False), started=time.time())
         _run(self.trainings, self._train, name, entry)
 
     def _find(self, wanted):
@@ -727,12 +732,13 @@ class Proxy:
         """Trains a new model, tries it on the held-out calls and swaps it in. Returns how it ended."""
         settings = entry.settings
         with self.lock:
-            rows, shapes, messages = list(self.store.answers(name)), list(entry.shapes), len(entry.answered)
+            rows, shapes, messages = list(self.store.answers(name, self.own)), list(entry.shapes), len(entry.answered)
             imported = {key for _, key, _ in self.store.imported(name)}
+            own = {key for key, _, _ in self.store.answers(name, own=True)}
         report(state="preparing")
         rows = [(key, json.loads(request), answer) for key, request, answer in rows]
         rows = [(key, r, a) for key, r, a in rows if settings.guard.ok(r["messages"], a, shapes)]
-        rows, held_out = split(rows)
+        rows, held_out = split(rows, "separate own records" if self.own else "separate messages")
         chats = [settings.small(r)["messages"] + [dict(role="assistant", content=a)] for _, r, a in rows]
         with self.lock:
             number = versions.next_number(entry.versions)
@@ -751,7 +757,8 @@ class Proxy:
         files, model = local.version(), settings.model_id(local)
         with self.lock:
             good = entry.group.pick(results) is not None
-            made.update(held_out=held_out, imported=sum(key in imported for key, _, _ in rows))
+            made.update(held_out=held_out, imported=sum(key in imported for key, _, _ in rows),
+                        own=sum(key in own for key, _, _ in rows), learn_from="own" if self.own else "all")
             version = versions.add(entry.versions, number, folder, files, "trained", os.path.join(folder, "report"), training=made)
             if not good:
                 version.update(status="refused", reason="refused: wrong too often on the held-out messages even when it is sure")
@@ -764,7 +771,7 @@ class Proxy:
                 # Old logs are never proof in the trial, even the messages that the training left out
                 entry.group.new_model(model, results, {key for key, _, _ in rows} | imported)
         self._drop_unused()
-        return dict(state="swapped in" if good else "refused", messages=messages, held_out=held_out)
+        return dict(state="swapped in" if good else "refused", messages=messages, own=self.own, held_out=held_out)
 
     def _try(self, settings, local, request, shapes, answer):
         """(doubt, wrong) of the new model on one held-out call. The server may need time to start or fail once."""
@@ -801,8 +808,9 @@ class Proxy:
             for name, entry in self.entries.items():
                 local, training = entry.local, None
                 if self.trainer:
-                    need = None if entry.training["state"] in BUSY else entry.train_at(*self.train_after)
-                    training = dict(TRAINING, **{k: v for k, v in entry.training.items() if k in TRAINING}, answers=len(entry.answered), need=need)
+                    need = None if entry.training["state"] in BUSY else entry.train_at(*self.train_after, self.own)
+                    training = dict(TRAINING, **{k: v for k, v in entry.training.items() if k in TRAINING}, answers=len(entry.answered), need=need,
+                                    learn_from="own" if self.own else "all")
                 groups.append(dict(
                     id=name, name=entry.settings.name or entry.fixed[:80], **entry.group.report(),
                     wrong_means=entry.settings.guard.wrong_means,

@@ -160,11 +160,12 @@ def short(n):
     return f"{n / 1e6:.1f}M" if n >= 1e6 else f"{n / 1e3:.1f}K" if n >= 1e4 else f"{n:,}"
 
 
-def load(store, calls, model, name_of, after, out=print):
+def load(store, calls, model, name_of, after, out=print, own=False):
     """Adds the answers in old calls to the store as imported calls. A call that is there already is left out.
 
     They count as training data. They never count as proof in the trial, which uses new calls only.
     name_of: fixed part -> the name of its group in the config, or None. after: separate messages that start a training.
+    own: only the user's own records train, and these are none.
     """
     marks, added, copies, missing, reasons = store.marks(), collections.Counter(), 0, 0, collections.Counter()
     fixed_of = {}
@@ -194,7 +195,7 @@ def load(store, calls, model, name_of, after, out=print):
     if reasons:
         out(f"Left out {count(sum(reasons.values()), 'call')} that only the big model can answer: {why_big(reasons)}.")
     for group, n in added.most_common():
-        separate = len({key for key, _, _ in store.answers(group)})
+        separate = len({key for key, _, _ in store.answers(group, own)})
         name = name_of(fixed_of[group]) or " ".join(fixed_of[group].split())[:60]
         out(f"  {group}  {count(separate, 'separate message')}  can train: {can_train(separate, after)}  {name}")
     return added

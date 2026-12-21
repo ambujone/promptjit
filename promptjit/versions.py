@@ -82,6 +82,16 @@ def percent(rate):
     return "-" if rate is None else f"{100 * rate:.1f}%"
 
 
+def data_of(train):
+    """Where the answers of a training came from. A report of an older promptjit does not count own records."""
+    all_of, own = train["examples"] + train["left_out"], train.get("own", 0)
+    if train.get("learn_from") == "own":
+        return f"{all_of:,} of your own records and no answer of the big model"
+    if own:
+        return f"{all_of:,} answers from the log of this prompt and {own:,} of them were your own records"
+    return f"{all_of:,} answers of the big model from the log of this prompt and {train['imported']:,} of them were imported"
+
+
 def card(version, name):
     made = "trained by promptjit with frugl" if version["source"] == "trained" else "a model folder from the config"
     lines = [f"# Version {version['version']} of the small model for {' '.join(name.split())}", "",
@@ -90,12 +100,12 @@ def card(version, name):
         lines.append(f"- Why: {version['reason']}")
     train = version["training"]
     if train:
+        known = "your records" if train.get("learn_from") == "own" else "the big model or your records" if train.get("own") else "the big model"
         lines += ["", "## Data", "",
-                  f"- The training got {train['examples'] + train['left_out']:,} answers of the big model from the log of this prompt and "
-                  f"{train['imported']:,} of them were imported. {train['left_out']:,} were too long and left out. It trained on {train['examples']:,}.",
+                  f"- The training got {data_of(train)}. {train['left_out']:,} were too long and left out. It trained on {train['examples']:,}.",
                   f"- Base model: {train['base']}",
                   f"- SHA-256 of the training set: {train['data_sha256']}",
-                  f"- Held-out messages: {train['held_out']['wrong']:,} of {train['held_out']['calls']:,} differ from the big model."]
+                  f"- Held-out messages: {train['held_out']['wrong']:,} of {train['held_out']['calls']:,} differ from {known}."]
     test = version["trial"]
     if test:
         lines += ["", "## Trial", "",

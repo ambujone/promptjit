@@ -26,7 +26,7 @@ class TrainError(Exception):
     pass
 
 
-def split(rows):
+def split(rows, what="separate messages"):
     """rows: (key, request, answer) with the oldest first. Returns (rows to train on, held-out rows).
 
     The held-out messages are every other one of the latest 300 that were new when they came in. So they are
@@ -35,7 +35,7 @@ def split(rows):
     rows = list({json.dumps(r["messages"]): (k, r, a) for k, r, a in rows}.values())  # the latest answer to the same text
     keys = list(dict.fromkeys(k for k, _, _ in rows))
     if len(keys) < LATEST:
-        raise TrainError(f"{len(keys)} separate messages with a usable answer are too few, {LATEST} are needed")
+        raise TrainError(f"{len(keys)} {what} with a usable answer are too few, {LATEST} are needed")
     held_out = set(keys[-LATEST::2])
     return [r for r in rows if r[0] not in held_out][-MAX_ROWS:], [r for r in rows if r[0] in held_out]
 
