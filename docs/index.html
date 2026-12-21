@@ -487,19 +487,18 @@
 
 <section id="use" aria-labelledby="use-title">
 <h2 id="use-title">Start in two minutes</h2>
-<p class="sub">This part is for a developer. The first two steps need only git and Python 3.9 or newer on a Mac or Linux. No GPU and no AI to download.</p>
+<p class="sub">This part is for a developer. The first two steps need only <a href="https://brew.sh">Homebrew</a> on a Mac or Linux. No GPU and no AI to download.</p>
 <div class="use">
 <ol class="do">
   <li>Watch it work. This needs no key.
-<pre tabindex="0" role="region" aria-label="Commands to watch the demo"><code>git clone https://github.com/ambujone/promptjit
-cd promptjit
-python3 -m promptjit.demo</code></pre>
+<pre tabindex="0" role="region" aria-label="Commands to watch the demo"><code>brew install ambujone/tap/promptjit
+promptjit demo</code></pre>
     Open <code>http://127.0.0.1:8401</code>. Stop it with Ctrl-C.</li>
   <li>See which of your calls repeat and what they cost. The big AI still answers all of them.
-<pre tabindex="0" role="region" aria-label="Command to copy the first config"><code>cp examples/log-only.json my-config.json</code></pre>
-    Write the address and the name of your big AI in <code>my-config.json</code>. Any with OpenAI's chat format works. Then start it with your key.
+<pre tabindex="0" role="region" aria-label="Command to write the first config"><code>promptjit new https://openrouter.ai/api/v1 openai/gpt-4o-mini</code></pre>
+    Put in the address and the name of your own big AI. Any with OpenAI's chat format works. Then start it with your key.
 <pre tabindex="0" role="region" aria-label="Commands to start promptjit"><code>export BIG_MODEL_API_KEY=...
-python3 -m promptjit my-config.json</code></pre>
+promptjit my-config.json</code></pre>
     Point your app at <code>http://127.0.0.1:8400/v1</code> and open <code>http://127.0.0.1:8400</code> to see the calls. Do you keep logs already? <a href="https://github.com/ambujone/promptjit#check-your-old-logs">One command reads them</a> with no setup.</li>
   <li>Let the tiny AI take over. It learns after 2,000 different messages or right away <a href="https://github.com/ambujone/promptjit#check-your-old-logs">from your old logs</a>.
     You need a Mac with Apple silicon or Linux with an NVIDIA GPU and a download of 1.5 GB.

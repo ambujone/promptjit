@@ -11,7 +11,8 @@ Do you send the same type of task to a big AI all day? With a bill of $2,000 a m
 **See how much of your work a tiny AI could take.** This reads [your old logs](#check-your-old-logs) on your computer and sends nothing anywhere. It takes about a minute and needs no GPU:
 
 ```
-uvx --from git+https://github.com/ambujone/promptjit promptjit check calls.jsonl
+brew install ambujone/tap/promptjit
+promptjit check calls.jsonl
 ```
 
 **[See what you lose without it](https://ambujone.github.io/promptjit/#bill)** · [Watch the work move](https://ambujone.github.io/promptjit/#demo) · [Check your old logs](#check-your-old-logs) · [Train it on your own records](#train-it-on-your-own-records) · [Use it with your app](#use-it-with-your-app) · [Run it for your team](docs/production.md)
@@ -50,19 +51,14 @@ promptjit uses the Python standard library and frugl, which trains and runs the 
 
 ## See it in a minute
 
-You need git and Python 3.9 or newer. On a Mac `xcode-select --install` gives you both. No GPU, no API key and no model.
+This works on a Mac and on Linux with [Homebrew](https://brew.sh). It needs no GPU, no API key and no model.
 
 ```
-git clone https://github.com/ambujone/promptjit
-cd promptjit
-python3 -m promptjit.demo
+brew install ambujone/tap/promptjit
+promptjit demo
 ```
 
-Or with [uv](https://docs.astral.sh/uv/getting-started/installation/) and no clone:
-
-```
-uvx --from git+https://github.com/ambujone/promptjit promptjit-demo
-```
+Without Homebrew use [uv](https://docs.astral.sh/uv/getting-started/installation/): `uv tool install git+https://github.com/ambujone/promptjit`. In a clone write `promptjit` in place of `promptjit`. That needs only Python 3.9 or newer.
 
 Open http://127.0.0.1:8401. It replays the recorded test below through the real decision code and stops with Ctrl-C.
 
@@ -79,10 +75,8 @@ If you keep logs of your calls to a big model you can see what promptjit would m
 ```
 
 ```
-python3 -m promptjit check calls.jsonl
+promptjit check calls.jsonl
 ```
-
-With uv it works without a clone: `uvx --from git+https://github.com/ambujone/promptjit promptjit check calls.jsonl`
 
 ```
 Read 2,910 calls from 1 file.
@@ -115,7 +109,7 @@ On three public jobs with fixed settings it said yes to 53% of new bank messages
 If the log has token counts but no costs give the price of your big model in dollars for one million tokens in and out:
 
 ```
-python3 -m promptjit check --price 2.50 10 calls.jsonl
+promptjit check --price 2.50 10 calls.jsonl
 ```
 
 The forecast is no proof. Only the trial on new calls shows if a tiny AI is good enough.
@@ -123,7 +117,7 @@ The forecast is no proof. Only the trial on new calls shows if a tiny AI is good
 To train on these answers load them with your config while promptjit is stopped:
 
 ```
-python3 -m promptjit my-config.json import calls.jsonl
+promptjit my-config.json import calls.jsonl
 ```
 
 The first training then does not wait for 2,000 new messages. Imported answers are only training data. They never count in the trial and the small model still has to prove itself on new calls. A call that is imported twice is kept once.
@@ -149,13 +143,13 @@ Do you have a spreadsheet with questions and the right answers, such as sorted t
 3. Import it. `text` and `label` stand for the names at the top of your two columns:
 
 ```
-python3 -m promptjit my-config.json import records.csv --question text --answer label
+promptjit my-config.json import records.csv --question text --answer label
 ```
 
 4. Start promptjit again. With 300 records or more you can start the training yourself:
 
 ```
-python3 -m promptjit my-config.json train "bank messages"
+promptjit my-config.json train "bank messages"
 ```
 
 Your records are training data and never count in the trial. The tiny AI still has to prove itself on new calls.
@@ -163,7 +157,7 @@ Your records are training data and never count in the trial. The tiny AI still h
 The import says how many rows it took. It leaves out rows without a question or an answer and names each kind with its row numbers. It also shows a row next to a call of your app. The two must look the same, because the tiny AI learns from the rows and then gets the calls. If your app puts words around the question write them too:
 
 ```
-python3 -m promptjit my-config.json import records.csv --question "Message: {text}" --answer label
+promptjit my-config.json import records.csv --question "Message: {text}" --answer label
 ```
 
 - `{text}` stands for the column. You can name several columns and `\n` starts a new line. When ten or more different calls in the log all have such words and the rows do not, nothing is imported.
@@ -272,28 +266,28 @@ What this does not show:
 
 ### Start in two minutes with no model
 
-See first which of your calls repeat. This needs only Python: no GPU, no frugl and no download. The big model still answers every call.
+See first which of your calls repeat. This needs no GPU, no frugl and no model to download. The big model still answers every call.
+
+Give the address and the name of your big model. This writes `my-config.json`:
 
 ```
-cp examples/log-only.json my-config.json
+promptjit new https://openrouter.ai/api/v1 openai/gpt-4o-mini
 ```
 
-Put the address and the name of your big model in `my-config.json`. Then set your key and start it:
+Then set your key and start it:
 
 ```
 export BIG_MODEL_API_KEY=...
-python3 -m promptjit my-config.json
+promptjit my-config.json
 ```
 
 Point your app at `http://127.0.0.1:8400/v1`. The dashboard at http://127.0.0.1:8400 shows the prompts that repeat.
 
-When one repeats often add `groups` and `train` from `examples/train.json` to the same file and follow the steps below. The answers that promptjit kept until then count for the first training.
+When one repeats often add `groups` and `train` from [`examples/train.json`](examples/train.json) to the same file and follow the steps below. The answers that promptjit kept until then count for the first training.
 
 ### Let the tiny AI take over
 
 You need a Mac with Apple silicon or Linux with an NVIDIA GPU. The run above trained on Linux with an NVIDIA GPU and the one-time test of its models ran on a Mac. The steps below also ran from start to end on one of GitHub's Mac runners with a made-up big model: the small model was trained and in use after about 10 minutes and answered 191 of 200 calls after a restart. When a new kind of message came it handed the work back and trained again by itself. The same steps also ran on Ubuntu 24.04 with an NVIDIA T4, CUDA 13.0 and frugl 0.5.9, again with a made-up big model. The first training took 4 minutes and the second 5. Training used up to 4.3 GB of GPU memory and the small model answered 197 of 200 calls after a restart.
-
-Run the commands in the folder `promptjit` from [See it in a minute](#see-it-in-a-minute).
 
 1. Install frugl 0.5.8 or newer. Older versions do not give token probabilities. Without [Homebrew](https://brew.sh) you can [download it](https://ambujone.github.io/frugl/#install).
 
@@ -312,10 +306,10 @@ for f in config.json generation_config.json tokenizer_config.json tokenizer.json
 done
 ```
 
-3. Copy the example.
+3. Get the example.
 
 ```
-cp examples/train.json my-config.json
+curl -fsSL -o my-config.json https://raw.githubusercontent.com/ambujone/promptjit/main/examples/train.json
 ```
 
 Open `my-config.json` and change these values:
@@ -332,7 +326,7 @@ Open `my-config.json` and change these values:
 
 ```
 export BIG_MODEL_API_KEY=...
-python3 -m promptjit my-config.json
+promptjit my-config.json
 ```
 
 5. Point your app at `http://127.0.0.1:8400/v1` and open the dashboard at http://127.0.0.1:8400.
@@ -349,7 +343,7 @@ Check the terms of your big model before you train on its answers. Some do not a
 
 Add the price of your big model to see what promptjit saves. See [What it saves](#what-it-saves).
 
-If you have a small model already start from `examples/bank.json`. Its `model` is the folder of your model and nothing is trained.
+If you have a small model already start from [`examples/bank.json`](examples/bank.json). Its `model` is the folder of your model and nothing is trained.
 
 frugl uses the GPU of the Mac or the NVIDIA GPU. To choose yourself put `"--backend"` and `"metal"`, `"cuda"` or `"c"` (the processor alone) in `frugl_args` and in the `args` of `train`.
 
@@ -391,7 +385,7 @@ Nexus Auto on the Fireworks API:
               "headers": {"x-nexus-providers": "fireworks"}}
 ```
 
-`examples/nexus.json` is a full config with no `train` part. Your app must send `auto` or no model. Leave room for thinking in `max_tokens`.
+[`examples/nexus.json`](examples/nexus.json) is a full config with no `train` part. Your app must send `auto` or no model. Leave room for thinking in `max_tokens`.
 
 `headers` sends fixed headers with every call to the big model and its checks. They win over the app's same header. Do not put a key in `headers`. The `x-nexus-providers` header keeps Auto on open models. `/status` shows which models answered.
 
@@ -444,7 +438,7 @@ A key needs at least 16 characters. This prints a good one: `python3 -c "import 
 Then start it on all addresses:
 
 ```
-python3 -m promptjit my-config.json --host 0.0.0.0
+promptjit my-config.json --host 0.0.0.0
 ```
 
 - Each app sends its team key as its API key, as `Authorization: Bearer KEY`. Every route needs it: calls, `/status`, `/history`, `/metrics`, `/models`, `/train`, `/approve` and `/rollback`. Only two open without one: the dashboard page, which asks for a key, and `/healthz`, which shows no data. The commands `train`, `approve`, `rollback` and `models` take the key from `PROMPTJIT_KEY`.
@@ -501,7 +495,7 @@ To run promptjit with no internet see [the offline guide](docs/offline.md).
 The training starts by itself when a group is hot, no model may try and the big model has answered `after` separate messages (2,000). Messages from `import` count too. With [`"learn_from": "own"`](#keep-the-big-ais-answers-out-of-the-training) your own records alone count. You can also start it with 300 or more:
 
 ```
-python3 -m promptjit my-config.json train "bank messages"
+promptjit my-config.json train "bank messages"
 ```
 
 The command talks to the promptjit that is running. These are the steps:
@@ -523,19 +517,19 @@ Old model folders stay on the disk. Delete them when you do not need them. If yo
 By default a small model that passes its trial starts to serve at once. To decide yourself start promptjit like this:
 
 ```
-python3 -m promptjit my-config.json --approve manual
+promptjit my-config.json --approve manual
 ```
 
 Or put `"approve": "manual"` in the config. A model that passes its trial then waits and the big model answers. It keeps waiting after a restart in the default mode. Start it with:
 
 ```
-python3 -m promptjit my-config.json approve "bank messages"
+promptjit my-config.json approve "bank messages"
 ```
 
 To go back to the model that served before:
 
 ```
-python3 -m promptjit my-config.json rollback "bank messages"
+promptjit my-config.json rollback "bank messages"
 ```
 
 It serves at once with the threshold from its own trial and the live checks go on as before. `--to 2` goes back to version 2 and `--to big` sends all calls to the big model. After a move to the big model the next model waits for `approve` even without `--approve manual`. If the check, the limit or `small_system` changed since the model served it must pass a new trial first. A training that is running goes on and its model then takes the place of the one that serves and starts its own trial.
@@ -543,7 +537,7 @@ It serves at once with the threshold from its own trial and the live checks go o
 Each model gets a version number and old models stay on the disk. This lists them:
 
 ```
-python3 -m promptjit my-config.json models
+promptjit my-config.json models
 ```
 
 Each version has a report as JSON and as a short model card in Markdown. A trained model has `report.json` and `report.md` in its folder. A model from the config has them in `~/.promptjit/reports`. The report holds:
@@ -561,13 +555,13 @@ These commands talk to the promptjit that runs. `POST /approve` with `{"group": 
 `~/.promptjit/audit.jsonl` gets one line for each approval, rollback, training started by hand, trained model, change of phase and [delete](#what-promptjit-keeps). At the start it also gets a line if the settings changed. An approval, a rollback and a training started by hand name the team whose key was used. A team that asked for one and is not an [admin](#share-it-with-a-team) gets a line with the event `refused`. A settings line holds the settings that decide which model serves, who may call and which teams are admins but never a key. The texts in it are [redacted](#what-promptjit-keeps), so a change inside a redacted value gets no line. Each line holds the SHA-256 of the line before it. This checks the chain:
 
 ```
-python3 -m promptjit my-config.json audit verify
+promptjit my-config.json audit verify
 ```
 
 It names each line that does not follow the one before it. The line before was changed or lines were removed or added there. It also prints the hash of the last line. Keep that hash on another system and give it to a later check:
 
 ```
-python3 -m promptjit my-config.json audit verify HASH
+promptjit my-config.json audit verify HASH
 ```
 
 Without such a hash the chain cannot show that the last line was changed or that lines at the end were removed. Someone who can write the file can also write a whole new chain. Send the lines to a SIEM or another system if you need proof.
@@ -688,15 +682,15 @@ Your own Python check sees the original text when your app calls and the redacte
 **Old calls.** With `--keep-days 30` the text of calls older than 30 days is removed at the start and then once a day. Their counts, tokens, costs and team names stay. So the savings do not change. `"keep_days": 30` in the config does the same. Your imported records are removed too, 30 days after the import. You can import them again.
 
 ```
-python3 -m promptjit my-config.json --keep-days 30
+promptjit my-config.json --keep-days 30
 ```
 
 **Delete.** Stop promptjit first.
 
 ```
-python3 -m promptjit my-config.json delete --before 2026-12-01       # the text of the calls before that day
-python3 -m promptjit my-config.json delete --group "bank messages"   # all of one group, the models trained for it and their reports
-python3 -m promptjit my-config.json delete --all                     # all calls, groups, trained models and reports
+promptjit my-config.json delete --before 2026-12-01       # the text of the calls before that day
+promptjit my-config.json delete --group "bank messages"   # all of one group, the models trained for it and their reports
+promptjit my-config.json delete --all                     # all calls, groups, trained models and reports
 ```
 
 `--group` and `--before` together remove the text of one group's calls before that day. A group is named as in the config or by its id from `/status`. Calls of today that you delete with `--group` or `--all` no longer count toward `spend_per_day`.

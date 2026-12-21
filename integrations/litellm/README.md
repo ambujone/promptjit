@@ -30,7 +30,7 @@ model_list:
 3. Start promptjit and then LiteLLM. Your app keeps calling LiteLLM with its own keys.
 
 ```
-python3 -m promptjit my-config.json
+promptjit my-config.json
 litellm --config config.yaml
 ```
 

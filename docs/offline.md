@@ -49,5 +49,5 @@ You should see the port where your app connects, the connections to the big mode
 ## What needs the internet in the other guides
 
 - `brew install` and the model download in the README. Use the copies from above.
-- The demo at ambujone.github.io. `python3 -m promptjit.demo` runs the same replay on your machine.
+- The demo at ambujone.github.io. `promptjit demo` runs the same replay on your machine.
 - The links on the dashboard to the promptjit and frugl web pages. They are links only and the page loads nothing from them.
