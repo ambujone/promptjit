@@ -83,17 +83,28 @@ Read 2,910 calls from 1 file.
 
 Prompts that repeat with the busiest first. A message counts once with its near copies.
   calls  messages  tokens   spend  can train  prompt
-  2,300     2,229   98.9K  $11.50  yes        You sort messages from bank customers into one intent.
-    400       400   88.0K   $8.00  by hand    Pull the total and the date out of this receipt as JSON.
+  2,300     2,229   98.9K  $11.50        yes  You sort messages from bank customers into one intent.
+    400       400   88.0K   $8.00    by hand  Pull the total and the date out of this receipt as JSON.
 ...
 Only the big model can answer 210 calls (7%): 150 use tools and 60 have no fixed prompt.
 
 Prompts that could train hold 93% of the calls and 81% of the spend.
+
+How much of it could a tiny AI take? Trying it on your old answers. This can take a minute.
+   could take  wrong  tried on  spend  prompt
+          59%   3.7%       446  $6.79  You sort messages from bank customers into one intent.
+  cannot tell                          Pull the total and the date out of this receipt as JSON.
+...
+That is about $6.79 of the $19.50 these prompts cost.
 ```
 
 That is a made-up log to show the output.
 
-It reads OpenAI's chat format as above, OpenAI batch files (give the input and the output file) and the standard logging payload of LiteLLM. It groups the calls as the proxy does. For each prompt that repeats it shows the calls, the separate messages and whether there are enough answers to train. Tokens and spend are shown when the log has them. The spend comes from LiteLLM's `response_cost` or from the `usage.cost` that OpenRouter puts in each reply. It also counts the calls that only the big model can answer because they use tools or images.
+**The forecast** comes from a small word model in plain Python. It learns from most of your old answers and is tested on the ones it has not seen. That takes seconds on a normal computer with no GPU and no download. It counts only the messages it is sure about and it aims at 5% wrong at most. The big model keeps the rest. It works for short answers that repeat, such as labels. For free text and JSON it says that it cannot tell.
+
+On three public jobs with fixed settings it said yes to 53% of new bank messages, 31% of complaints and 89% of research papers. Its error on those was 1.5%, 0% and 4.3%. Each is one run.
+
+`check` reads OpenAI's chat format as above, OpenAI batch files (give the input and the output file) and the standard logging payload of LiteLLM. It groups the calls as the proxy does. For each prompt that repeats it shows the calls, the separate messages and whether there are enough answers to train. Tokens and spend are shown when the log has them. The spend comes from LiteLLM's `response_cost` or from the `usage.cost` that OpenRouter puts in each reply. It also counts the calls that only the big model can answer because they use tools or images.
 
 If the log has token counts but no costs give the price of your big model in dollars for one million tokens in and out:
 
@@ -101,7 +112,7 @@ If the log has token counts but no costs give the price of your big model in dol
 python3 -m promptjit check --price 2.50 10 calls.jsonl
 ```
 
-It cannot tell if a small model will be good enough. Only the trial on new calls shows that.
+The forecast is no proof. Only the trial on new calls shows if a tiny AI is good enough.
 
 To train on these answers load them with your config while promptjit is stopped:
 
