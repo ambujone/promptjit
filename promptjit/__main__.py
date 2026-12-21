@@ -1,6 +1,7 @@
 """python3 -m promptjit config.json [--host HOST] [--no-auth] [--keep-days N] [--approve manual]
        python3 -m promptjit config.json train [GROUP] | approve [GROUP] | rollback [GROUP] [--to VERSION|big] | models
        python3 -m promptjit config.json import FILE... | audit verify [HASH]
+       python3 -m promptjit config.json import FILE.csv --question COLUMN --answer COLUMN [--group GROUP | --system FILE]
        python3 -m promptjit config.json delete --all | delete [--group GROUP] [--before YYYY-MM-DD]
        python3 -m promptjit check [--price IN OUT] FILE...
 """
@@ -12,8 +13,9 @@ import shutil
 import signal
 import sys
 import time
+from urllib.parse import urlsplit
 
-from . import check, prompts
+from . import check, prompts, records
 from .access import Access, loopback, read_keys
 from .audit import Audit, verify
 from .big import Big, read_key
@@ -113,6 +115,12 @@ def own_only(config):
     return learn == "own"
 
 
+def check_of(group, folder):
+    """The check of a group as written in the config, with the full path of a Python file."""
+    check = group.get("check")
+    return {"python": os.path.join(folder, os.path.expanduser(check["python"]))} if check and "python" in check else check
+
+
 def policy(config, manual, redactor):
     """The settings that decide which model serves and who may call, for the audit log. They hold no key and their text is redacted."""
     big, hidden = config.get("big_model", {}), redactor.start()
@@ -165,9 +173,7 @@ def build(config, folder):
     stop_leftovers(state_dir)
     for group in config.get("groups", []):
         known(group, GROUP_KEYS, "a group")
-        check, model = group.get("check"), group.get("model")
-        if check and "python" in check:
-            check = {"python": path(check["python"])}
+        check, model = check_of(group, folder), group.get("model")
         if model and not os.path.isdir(path(model)):
             raise ValueError(f"no model folder {path(model)}")
         settings.append(Settings(group.get("name"), group["match"], limit_of(group.get("limit", limit)), Guard(check),
@@ -223,16 +229,67 @@ def state_dir_of(config, folder):
     return os.path.join(folder, os.path.expanduser(config.get("state_dir", "~/.promptjit")))
 
 
+def import_files(config, folder, args):
+    """import FILE... for old logs, or import FILE.csv --question COLUMN --answer COLUMN for a spreadsheet of the user's own."""
+    known(config, KEYS, "the config")
+    paths, asked, rest = [], {}, iter(args)
+    for arg in rest:
+        if not arg.startswith("--"):
+            paths.append(arg)
+        elif arg in ("--question", "--answer", "--group", "--system"):
+            asked[arg[2:]] = next(rest, "")
+            if not asked[arg[2:]]:
+                raise ValueError(f"{arg} needs a value")
+        else:
+            raise ValueError(f"import does not know {arg}")
+    if not asked and not any(p.lower().endswith((".csv", ".tsv", ".xls", ".xlsx")) for p in paths):
+        return import_logs(config, folder, paths)
+    if len(paths) != 1:
+        raise ValueError("import takes one spreadsheet at a time")
+    if not {"question", "answer"} <= set(asked):
+        names = ", ".join(n for n in records.columns(paths[0])[3] if n)
+        raise ValueError(f"say which columns to learn from with --question COLUMN and --answer COLUMN. {paths[0]} has: {names}")
+    if {"group", "system"} <= set(asked):
+        raise ValueError("give --group or --system and not both")
+    return import_records(config, folder, paths[0], asked)
+
+
+def import_records(config, folder, path, asked):
+    """Loads the rows of a CSV file into the call log as the user's own records."""
+    system = None
+    if "system" in asked:
+        with open(asked["system"], encoding="utf-8-sig") as f:
+            system = f.read().rstrip("\n")
+        if not system.strip():
+            raise ValueError(f"{asked['system']} is empty")
+
+    def settings_of(fixed):
+        group = next((g for g in config.get("groups", []) if g.get("match", "") in fixed), {})
+        return group.get("name"), Guard(check_of(group, folder)), private_of(group)
+    own, after, redactor = own_only(config), (config.get("train") or {}).get("after", AFTER), redactor_of(config, folder)
+    store = store_to_import(config, folder)
+    try:
+        added = records.load(store, path, asked["question"], asked["answer"], system, asked.get("group"), config.get("big_model", {}).get("model"),
+                             redactor, settings_of, own, after)
+    finally:
+        store.close()
+    if added:
+        next_steps(config)
+
+
+def store_to_import(config, folder):
+    try:
+        return Store(state_dir_of(config, folder))
+    except ValueError as e:
+        raise ValueError(f"{e}. Stop it first and then import") from None
+
+
 def import_logs(config, folder, paths):
     """Loads the answers in old logs into the call log, so that the first training can use them."""
-    known(config, KEYS, "the config")
     groups = config.get("groups", [])
     group_of = lambda fixed: next((g for g in groups if g.get("match", "") in fixed), {})
     broken, private, train, redactor = [], [0], config.get("train"), redactor_of(config, folder)
-    try:
-        store = Store(state_dir_of(config, folder))
-    except ValueError as e:
-        raise ValueError(f"{e}. Stop it first and then import") from None
+    store = store_to_import(config, folder)
     try:
         calls = kept(read(paths, broken), redactor, lambda fixed: private_of(group_of(fixed)), private)
         added = check.load(store, calls, config.get("big_model", {}).get("model"), lambda fixed: group_of(fixed).get("name"),
@@ -471,7 +528,7 @@ def main():
                 raise ValueError(f"{args[0]} is not JSON: {e}") from None
         folder = os.path.dirname(os.path.abspath(args[0]))
         if command == "import":
-            return import_logs(config, folder, args[2:])
+            return import_files(config, folder, args[2:])
         if command == "audit":
             return check_audit(config, folder, args[2:])
         if command == "delete":

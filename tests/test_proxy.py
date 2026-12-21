@@ -833,6 +833,94 @@ class Training(ProxyTest):
         self.assertEqual((self.group()["phase"], self.group()["takeover_proof"]["separate"]), ("live", 150))
         self.assertEqual(len(self.status()["groups"]), 1)  # the live calls joined the group of the old ones
 
+    def records(self, start, stop):
+        """Imports a spreadsheet of own records with the real command. Returns what it printed."""
+        path = os.path.join(self.folder.name, "records.csv")
+        with open(path, "w") as f:
+            f.write("text,label\n" + "".join(f"{self.word(i)},{self.word(i).split()[0]}\n" for i in range(start, stop)))
+        with open(os.path.join(self.folder.name, "system.txt"), "w") as f:
+            f.write(SYSTEM + "\n")
+        command = [sys.executable, "-m", "promptjit", os.path.join(self.folder.name, "config.json"), "import", path, "--question", "text",
+                   "--answer", "label", "--system", os.path.join(self.folder.name, "system.txt")]
+        done = subprocess.run(command, cwd=os.path.dirname(HERE), capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return done.stdout
+
+    def own(self, after=300):
+        settings = self.settings(None, after)
+        settings["train"]["learn_from"] = "own"
+        return settings
+
+    def questions(self, model):
+        return {chat[1]["content"] for chat in self.trained_on(model)}
+
+    def test_with_learn_from_own_no_answer_of_the_big_model_trains(self):
+        self.write_config(**self.own())
+        self.assertIn("Took 299 as your own records.", self.records(1000, 1299))
+        ProxyTest.start(self, **self.own())
+        self.send(0, 320)  # more than enough answers of the big model
+        training = self.group()["training"]
+        self.assertEqual((training["state"], training["answers"], training["need"], training["learn_from"]), ("collecting", 299, 300, "own"))
+        self.assertIn("queued", self.command().stdout)
+        self.assertIn("299 separate own records with a usable answer are too few", self.ends("failed")["error"])
+        self.stop()
+        self.assertIn("Took 11 as your own records.", self.records(1000, 1310))
+        ProxyTest.start(self, **self.own())
+        self.command()
+        training = self.ends("swapped in")
+        self.assertEqual((training["examples"], training["held_out"]), (160, dict(calls=150, wrong=0)))
+        group, own = self.group(), {self.word(i) for i in range(1000, 1310)}
+        self.assertLessEqual(self.questions(group["model"]), own)
+        with open(os.path.join(group["model"], "seen.txt")) as f:  # the held-out ones are own records too
+            asked = {json.loads(line[line.index("{"):])["messages"][-1]["content"] for line in f if '"messages"' in line}
+        self.assertEqual((len(asked), asked | self.questions(group["model"])), (150, own))
+        with open(os.path.join(group["model"], "report.md")) as f:
+            report = f.read()
+        self.assertIn("The training got 160 of your own records and no answer of the big model.", report)
+        self.assertIn("0 of 150 differ from your records.", report)
+
+        self.shadowed(1000, 1310)  # own records are no proof in the trial
+        self.assertEqual((self.group()["phase"], self.group()["shadow_progress"]["separate"]), ("shadow", 0))
+        self.shadowed(0, 150)
+        self.assertEqual(self.group()["phase"], "live")
+        i = 5000
+        while self.group()["phase"] == "live":
+            self.answer(self.word(i) + " unsure")
+            i += 1
+        self.send(i, i + 60)  # the answers of the big model start no training after the move back
+        training = self.group()["training"]
+        self.assertEqual((training["state"], training["answers"], training["need"]), ("swapped in", 310, 360))
+        self.stop()
+        self.records(2000, 2050)
+        ProxyTest.start(self, **self.own())
+        self.answer(self.word(9000))
+        self.wait(lambda: self.group()["model"] != group["model"], 30)
+        self.assertLessEqual(self.questions(self.group()["model"]), own | {self.word(i) for i in range(2000, 2050)})
+
+    def test_own_records_start_a_training_by_themselves(self):
+        self.write_config(**self.own())
+        self.records(1000, 1300)
+        ProxyTest.start(self, **self.own())
+        self.send(0, 6)
+        self.ends("swapped in")
+
+    def test_a_change_to_learn_from_own_forgets_how_many_answers_trained_before(self):
+        self.start()
+        self.send(0, 300)
+        self.ends("swapped in")
+        self.stop()
+        ProxyTest.start(self, **self.own())
+        self.assertEqual((self.group()["training"]["answers"], self.group()["training"]["need"]), (0, 300))
+
+    def test_own_records_and_answers_of_the_big_model_train_together(self):
+        self.write_config(**self.settings(None, 300))
+        self.records(1000, 1100)
+        self.start()
+        self.send(0, 200)
+        self.ends("swapped in")
+        with open(os.path.join(self.group()["model"], "report.md")) as f:
+            self.assertIn("150 answers from the log of this prompt and 50 of them were your own records", f.read())
+
     def test_a_group_that_was_made_private_does_not_train_on_its_old_calls(self):
         self.start()
         self.send(0, 3)
