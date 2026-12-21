@@ -115,15 +115,23 @@ class WhenToTrain(unittest.TestCase):
         entry.training.update(state="swapped in", messages=2000)
         self.assertEqual(entry.train_at(2000, 500), 4000)
 
-    def test_a_word_model_makes_way_only_for_one_that_does_much_more(self):
-        entry = self.entry("live")
-        entry.group.threshold, entry.group.live_calls, entry.group.live_unsure = 0.1, 100, 50
-        before = [0.5] * 150
-        self.assertTrue(Proxy._better(entry, entry.local, before, [0.01] * 30 + [0.5] * 120, 0.1))  # 30 of 150 on half of the calls
-        self.assertFalse(Proxy._better(entry, entry.local, before, [0.01] * 29 + [0.5] * 121, 0.1))
-        self.assertFalse(Proxy._better(entry, mock.Mock(), before, [0.01] * 150, 0.1))  # another model serves by now
-        entry.group.phase = "waiting"
-        self.assertTrue(Proxy._better(entry, None, [], [0.01] * 150, 0.1))
+    def test_a_word_model_comes_before_frugl_and_none_replaces_one_that_serves(self):
+        store = mock.Mock(groups=dict, imported_groups=dict, imported=lambda group=None: [])
+        proxy = Proxy(None, store, [], Settings("all", "", 0.05, Guard(), None, None), None, trainer=mock.Mock(), word_trainer=mock.Mock())
+
+        def queued(phase, answers, **words):
+            entry = self.entry(phase, **words)
+            entry.answered = set(range(answers))
+            with mock.patch.object(proxy, "_queue") as queue:
+                proxy._answered("g", entry, "new")
+            return [call[1] for call in queue.call_args_list]
+        self.assertEqual(queued("waiting", 298), [])
+        self.assertEqual(queued("waiting", 299), [dict(words=True, then_frugl=False)])
+        self.assertEqual(queued("waiting", 1999), [dict(words=True, then_frugl=True)])
+        self.assertEqual(queued("waiting", 5000, state="training"), [])
+        self.assertEqual(queued("live", 1998, state="swapped in", messages=300), [])
+        self.assertEqual([queued(phase, 1999, state="swapped in", messages=300) for phase in ("shadow", "pending", "live")], [[{}]] * 3)
+        proxy.close()
 
 
 class Sorting(ProxyTest):

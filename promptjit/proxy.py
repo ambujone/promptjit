@@ -31,7 +31,6 @@ from .words import WordModel
 
 MAX_SHADOW_JOBS = 64  # more shadow calls than this may not wait for the small model. The rest is not compared
 MAX_SHAPES = 20
-GAIN = 0.1  # share of all calls that a new word model must take over from the big model to replace the one that serves
 MAX_POINTS = 1000  # about the most that one chart of the dashboard gets
 PAGE = os.path.join(os.path.dirname(__file__), "dashboard.html")
 CHAT = "/v1/chat/completions"
@@ -44,12 +43,12 @@ ADMIN = ("/train", "/approve", "/rollback")  # the routes that change which mode
 TRAINING = dict.fromkeys(("state", "started", "ended", "examples", "context", "step", "steps", "loss", "seconds_left", "held_out", "error"))
 
 
-def _run(pool, function, *args, **more):
+def _run(pool, function, *args):
     """Runs a background job. An error in it is printed and does not reach the app."""
     def done(job):
         if not job.cancelled() and job.exception():
             traceback.print_exception(None, job.exception(), job.exception().__traceback__)
-    pool.submit(function, *args, **more).add_done_callback(done)
+    pool.submit(function, *args).add_done_callback(done)
 
 
 def private(headers):
@@ -220,10 +219,10 @@ class Entry:
         """How many separate messages start the next training by themselves, or None if only the user can.
 
         own: the messages are the user's own records. A training that counted other ones says nothing about them.
-        words: the next word model, which never waits for the user.
+        words: the next word model. It waits for the user only while another word model may try or serves.
         """
         job = self.word_training if words else self.training
-        if job["state"] == "failed" and not words:
+        if self.words_try() if words else job["state"] == "failed":
             return None
         before = job.get("messages") if job.get("own", False) == own else None  # at the start of the last one that ended
         if before is None:
@@ -629,8 +628,7 @@ class Proxy:
     def _answered(self, name, entry, key):
         """Notes one more answer of the big model. Enough of them start a training if no model may try.
 
-        A word model does not hold up the training with frugl. When it serves it makes way for a better word model too,
-        unless a person approves the models.
+        A word model does not hold up the training with frugl.
         """
         if self.word_trainer is None:
             return
@@ -646,21 +644,20 @@ class Proxy:
             return need is not None and len(entry.answered) >= need
         waiting = entry.group.phase == "waiting"
         frugl = self.trainer is not None and (waiting or entry.words_try()) and due(False)
-        grow = entry.group.phase == "live" and entry.words_try() and not entry.group.approval and not frugl
-        if (waiting or grow) and due(True):
+        if waiting and due(True):
             self._queue(name, entry, words=True, then_frugl=frugl)
         elif frugl:
             self._queue(name, entry)
 
-    def _queue(self, name, entry, words=False, **how):
-        """how: the other arguments of _train()."""
+    def _queue(self, name, entry, words=False, then_frugl=False):
+        """words: a word model and not one of frugl. then_frugl: frugl trains right after it."""
         last = entry.word_training if words else entry.training
         job = dict(state="queued", messages=last.get("messages"), own=last.get("own", False), started=time.time())
         if words:
             entry.word_training = job
         else:
             entry.training = job
-        _run(self.word_trainings if words else self.trainings, self._train, name, entry, words, **how)
+        _run(self.word_trainings if words else self.trainings, self._train, name, entry, words, then_frugl)
 
     def _find(self, wanted):
         """(id, entry) of the group with this name or id. None fits when there is just one group. Use it under the lock."""
@@ -684,10 +681,7 @@ class Proxy:
                 raise TrainError("a training of this group runs already")
             with self._by_hand(name, entry):
                 self._line(entry, "train", group=name, team=team)
-            if self.trainer:
-                self._queue(name, entry)
-            else:
-                self._queue(name, entry, words=True, by_hand=True)
+            self._queue(name, entry, words=self.trainer is None)
             self._save(name, entry)
             return name
 
@@ -750,10 +744,8 @@ class Proxy:
                     entry.local, entry.files = local, files
                     entry.trained = None if target["folder"] == entry.settings.model else target["folder"]
                     entry.held, group.approval = False, self.manual
-                    if isinstance(local, WordModel):  # the user wants this one, so the next training waits for twice the messages of now
-                        for job in (entry.training, entry.word_training):
-                            if job.get("messages"):
-                                job["messages"] = len(entry.answered)
+                    if isinstance(local, WordModel) and entry.training.get("messages"):
+                        entry.training["messages"] = len(entry.answered)  # the user wants this one, so frugl waits for twice the messages of now
                     if model == target["model_id"]:
                         proof = {k: target["trial"][k] for k in ("calls", "wrong", "separate", "rate", "bound")} if target["trial"] else None
                         group.serve(model, *target["live"], target["answers"], proof, reason)
@@ -771,8 +763,7 @@ class Proxy:
                                      versions=[{k: v for k, v in version.items() if k not in versions.PRIVATE} for version in reversed(entry.versions)])
                                 for name, entry in self.entries.items()])
 
-    def _train(self, name, entry, words=False, then_frugl=False, by_hand=False):
-        """words: a word model and not one of frugl. then_frugl: frugl trains right after it. by_hand: the user asked for it."""
+    def _train(self, name, entry, words, then_frugl):
         messages = len(entry.answered)
 
         def report(**now):
@@ -789,7 +780,7 @@ class Proxy:
                   f"Once that is fixed start it again with: {COMMAND} CONFIG train \"{title}\"", flush=True)
         started = time.monotonic()
         try:
-            report(**self._compile(name, entry, report, words, by_hand), ended=time.time())
+            report(**self._compile(name, entry, report, words), ended=time.time())
         except TrainError as e:
             if self.closing.is_set():
                 report(state="stopped", error=str(e), ended=time.time())
@@ -805,7 +796,7 @@ class Proxy:
                     self._queue(name, entry)
                 self._save(name, entry)
 
-    def _compile(self, name, entry, report, words, by_hand):
+    def _compile(self, name, entry, report, words):
         """Trains a new model, tries it on the held-out calls and swaps it in. Returns how it ended."""
         settings = entry.settings
         with self.lock:
@@ -824,23 +815,16 @@ class Proxy:
 
         report(state="testing", seconds_left=None)
         with self._testing(folder) as local:
-            serving = entry.local if words and entry.words_try() else None
             results = [(key, *self._try(settings, local, request, shapes, answer)) for key, request, answer in held_out]
-            before = [self._try(settings, serving, request, shapes, answer)[0] for _, request, answer in held_out if serving]
             held_out = dict(calls=len(results), wrong=sum(w for _, _, w in results))
             files, model = local.version(), settings.model_id(local)
             with self.lock:
-                threshold, reason = entry.group.pick(results), None
-                if threshold is None:
-                    reason = "refused: wrong too often on the held-out messages even when it is sure"
-                elif words and not by_hand and not self._better(entry, serving, before, [d for _, d, _ in results], threshold):
-                    reason = "refused: it would not do much more than the model that may try or serves"
-                good = reason is None
+                good = entry.group.pick(results) is not None
                 made.update(held_out=held_out, imported=sum(key in imported for key, _, _ in rows),
                             own=sum(key in own for key, _, _ in rows), learn_from="own" if self.own else "all")
                 version = versions.add(entry.versions, number, folder, files, "trained", os.path.join(folder, "report"), training=made)
                 if not good:
-                    version.update(status="refused", reason=reason)
+                    version.update(status="refused", reason="refused: wrong too often on the held-out messages even when it is sure")
                 self._line(entry, "trained", group=name, version=number, folder=folder, status=version["status"], data_sha256=made["data_sha256"],
                            examples=made["examples"], held_out=held_out)
                 self._changed(entry, version)
@@ -863,21 +847,6 @@ class Proxy:
             with self.lock:
                 self.testing.remove(local)
             self._drop_unused()
-
-    @staticmethod
-    def _better(entry, serving, before, after, threshold):
-        """Whether a new word model may take the place of what the group has now.
-
-        serving: the word model that it was compared with, if any. before, after: the doubts of the two on the same messages. These are
-        mostly calls that the old one was unsure about, so what it gains there counts for that share of all calls.
-        """
-        group = entry.group
-        if group.phase in ("cold", "waiting"):
-            return True
-        if group.phase != "live" or entry.local is not serving:
-            return False
-        more = sum(d <= threshold for d in after) - sum(d <= group.threshold for d in before)
-        return group.live_unsure / max(1, group.live_calls) * more / len(after) >= GAIN
 
     def _try(self, settings, local, request, shapes, answer):
         """(doubt, wrong) of the new model on one held-out call. The server may need time to start or fail once."""
