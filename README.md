@@ -15,7 +15,7 @@ brew install ambujone/tap/promptjit
 promptjit check calls.jsonl
 ```
 
-**[See what you lose without it](https://ambujone.github.io/promptjit/#bill)** · [Watch the work move](https://ambujone.github.io/promptjit/#demo) · [Check your old logs](#check-your-old-logs) · [Train it on your own records](#train-it-on-your-own-records) · [Use it with your app](#use-it-with-your-app) · [Run it for your team](docs/production.md)
+**[Quickstarts](#quickstarts)** · **[See what you lose without it](https://ambujone.github.io/promptjit/#bill)** · [Watch the work move](https://ambujone.github.io/promptjit/#demo) · [Check your old logs](#check-your-old-logs) · [Train it on your own records](#train-it-on-your-own-records) · [Use it with your app](#use-it-with-your-app) · [Run it for your team](docs/production.md)
 
 <img src="https://raw.githubusercontent.com/ambujone/frugl/main/docs/favicon.svg" height="24" align="absmiddle" alt=""> **An add-on for [frugl](https://github.com/ambujone/frugl).** frugl trains the tiny AI and runs it on your computer. promptjit decides which calls it gets.
 
@@ -26,15 +26,81 @@ promptjit check calls.jsonl
 | A team that | What the tiny AI took | How it went |
 |---|---|---|
 | sorts medical papers for research | **478 of 500 papers** | **The bill fell by 79%.** 480 right together and 473 with Claude Opus alone. **The tiny AI alone got 473 too.** [The test](docs/research-lab.md) |
-| types receipts | **124 of 187 receipts** | **The bill fell by 55%.** 167 right together and 169 with Claude Opus alone. [The test](#test-on-receipts-with-a-real-bill) |
-| sorts messages from bank customers | **859 of 1,000 messages** | 3.1% of its answers differed from an AI 60 times its size. [The test](#test-on-messages-that-nobody-had-used-before) |
+| types receipts | **124 of 187 receipts** | **The bill fell by 55%.** 167 right together and 169 with Claude Opus alone. [The test](docs/results.md#test-on-receipts-with-a-real-bill) |
+| sorts messages from bank customers | **859 of 1,000 messages** | 3.1% of its answers differed from an AI 60 times its size. [The test](docs/results.md#test-on-messages-that-nobody-had-used-before) |
 | sorts complaints about banks and loans | **304 of 600 complaints** | None of its answers differed from the big AI. [The test](docs/more-tests.md#complaints-to-one-label) |
 
 These are examples on real public data and not customers. The tests with papers and receipts measured money, at list price. Your work will give other numbers.
 
 The $10,560 is an example: $2,000 a month for 12 months with 80% of it the same type of task and 55% saved on that part as in the receipts test. [Put in your own bill](https://ambujone.github.io/promptjit/#bill).
 
-**On this page:** [How it works](#how-it-works) · [Try it](#see-it-in-a-minute) · [Set it up](#use-it-with-your-app) · [Claude](#use-it-with-claude) · [LiteLLM](#use-it-with-litellm) · [Teams](#share-it-with-a-team) · [Docker](#run-it-in-docker) · [Approve and roll back](#control-which-model-serves) · [Savings](#what-it-saves) · [Privacy](#what-promptjit-keeps) · [Status and metrics](#status) · [Limits](#limits)
+**On this page:** [Quickstarts](#quickstarts) · [How it works](#how-it-works) · [Set it up](#use-it-with-your-app) · [Claude](#use-it-with-claude) · [LiteLLM](#use-it-with-litellm) · [Teams](#share-it-with-a-team) · [Docker](#run-it-in-docker) · [Approve and roll back](#control-which-model-serves) · [Savings](#what-it-saves) · [Privacy](#what-promptjit-keeps) · [Status and metrics](#status) · [Tests](docs/results.md) · [Limits](#limits)
+
+## Quickstarts
+
+Install it once. This works on a Mac and on Linux and needs no GPU:
+
+```
+brew install ambujone/tap/promptjit
+```
+
+Without [Homebrew](https://brew.sh) use [uv](https://docs.astral.sh/uv/getting-started/installation/): `uv tool install git+https://github.com/ambujone/promptjit`. Or clone this repo and write `python3 -m promptjit` where this page says `promptjit`. Both need only Python 3.9 or newer.
+
+### Watch a tiny AI take over the work
+
+You need no key and no model. Start it and open http://127.0.0.1:8401:
+
+```
+promptjit demo
+```
+
+It replays [a recorded test](docs/results.md#result-of-a-real-run) through the real decision code. Ctrl-C stops it.
+
+![The dashboard in the middle of the replay](docs/dashboard.png)
+
+### See how much of your bill you could save
+
+Do you keep logs of your calls? Your file needs [one call on each line](#check-your-old-logs). Logs of LiteLLM and batch files of OpenAI work too:
+
+```
+promptjit check calls.jsonl
+```
+
+You see which prompts repeat, what they cost if your log has it and how many of those calls a tiny AI could take. Nothing is sent anywhere.
+
+### Find the calls that repeat in your app
+
+You have no logs? Put promptjit in front of your app and it finds them. Give the address and the name of the big AI that you use now:
+
+```
+promptjit new https://openrouter.ai/api/v1 openai/gpt-4o-mini
+export BIG_MODEL_API_KEY=...
+promptjit my-config.json
+```
+
+Then change one line in your app:
+
+```python
+client = OpenAI(base_url="http://127.0.0.1:8400/v1", api_key="any")
+```
+
+The big AI still answers every call. Open http://127.0.0.1:8400 to see the prompts that repeat.
+
+### Give the easy calls to a tiny AI that you own
+
+You need a Mac with Apple silicon or Linux with an NVIDIA GPU. frugl trains the tiny AI on your calls. It gets work only after it passes a test on new ones. [Set it up in five steps](#let-the-tiny-ai-take-over).
+
+Do you have a spreadsheet with the right answers? [Train it on your own records](#train-it-on-your-own-records).
+
+### Let your coding agent do it
+
+This adds a [skill](skills/find-repeated-llm-calls/SKILL.md) to Claude Code, Codex, Cursor and other coding agents. It needs Node.js.
+
+```
+npx skills add ambujone/promptjit
+```
+
+Then ask: "Which of my LLM calls repeat? The log is calls.jsonl." The agent runs the same check and explains the result. The check sends nothing anywhere but the company behind your agent gets what the agent reads. That is [this table](#check-your-old-logs) with the first 60 characters of each prompt.
 
 ## How it works
 
@@ -48,21 +114,6 @@ It works like a JIT in Java or JavaScript. The big model is the interpreter and 
 For developers: promptjit is an open source LLM proxy. Your app talks to it as it talks to OpenAI's API.
 
 promptjit uses the Python standard library and frugl, which trains and runs the small model. It needs no other Python package.
-
-## See it in a minute
-
-This works on a Mac and on Linux with [Homebrew](https://brew.sh). It needs no GPU, no API key and no model.
-
-```
-brew install ambujone/tap/promptjit
-promptjit demo
-```
-
-Without Homebrew use [uv](https://docs.astral.sh/uv/getting-started/installation/): `uv tool install git+https://github.com/ambujone/promptjit`. Or clone this repo and write `python3 -m promptjit` where this page says `promptjit`. Both need only Python 3.9 or newer.
-
-Open http://127.0.0.1:8401. It replays the recorded test below through the real decision code and stops with Ctrl-C.
-
-![The dashboard in the middle of the replay](docs/dashboard.png)
 
 ## Check your old logs
 
@@ -124,16 +175,6 @@ The first training then does not wait for 2,000 new messages. Imported answers a
 
 The file can also be one JSON list of such calls. `import` takes the same files as `check`. For a spreadsheet see [Train it on your own records](#train-it-on-your-own-records).
 
-### Let your coding agent do it
-
-This adds a [skill](skills/find-repeated-llm-calls/SKILL.md) to Claude Code, Codex, Cursor and other coding agents. It needs Node.js.
-
-```
-npx skills add ambujone/promptjit
-```
-
-Then ask: "Which of my LLM calls repeat? The log is calls.jsonl." The agent runs the same check and explains the result. The check sends nothing anywhere but the company behind your agent gets what the agent reads. That is the table above with the first 60 characters of each prompt.
-
 ## Train it on your own records
 
 Do you have a spreadsheet with questions and the right answers, such as sorted tickets or typed receipts? The tiny AI can learn from it.
@@ -183,111 +224,13 @@ The tiny AI then learns from your imported records alone. They also pick its thr
 - Answers from old logs do not count as your own, because a log does not say who wrote them. The same holds for everything that you imported before this setting existed.
 - A tiny AI that was trained before the change keeps its work. To stop it use `rollback --to big`.
 
-## Result of a real run
-
-One run on 2026-12-16 on a rented NVIDIA L4 GPU. The task was to sort messages from bank customers into 77 categories with a limit of 5%. The big model was Qwen3.6-35B. Its answers were made before the test and played back. The small model was Qwen3-0.6B, trained with frugl during the run. "Wrong" means different from the big model.
-
-| step | calls | result |
-|---|---|---|
-| Collect | 1 to 6,124 | The big model answers everything. Then training takes 18 minutes. The test started this one by hand. The rest ran by itself. |
-| Trial | 1,200 | The small model is sure on 1,043 and 34 of those differ (3.3%, upper limit 4.7%). It takes over. |
-| Serve | 300 | It answers 259 (86%) and 11 of those differ (4.2%). |
-| New topic | 29 | Half the messages are now about a topic that was not in the training. After 29 calls all calls are back at the big model. |
-| Train again | 499 | The big model answers while new messages collect. Then training takes 22 minutes. |
-| Trial | 1,200 | Sure on 799 and 21 of those differ (2.6%, upper limit 4.2%). It takes over again. |
-| Serve | 272 | Old and new topic mixed. It answers 177 (65%) and 6 of those differ (3.4%). |
-
-What this does not show:
-
-- It is one run. The numbers for serving are small. With 11 of 259 the real error could be up to 6.9% and with 6 of 177 up to 6.6% (95%).
-- No calls came in while a model trained. The test waited.
-- The big model is not always right. The two models together served 453 answers. 45 of them differ from the category that a person chose and for the big model it is 39 on the same messages.
-- Most calls of this test were there to collect training data. It says nothing about money saved.
-
-## Test on messages that nobody had used before
-
-After that run both small models answered 1,300 messages that were not used for training, thresholds or alarm levels. The marks were written down first and the test ran once on 2026-12-17 on a Mac with Metal.
-
-| what | mark | result |
-|---|---|---|
-| First model: normal messages it answers itself | at least 70% | 859 of 1,000 (85.9%) |
-| Those that differ from the big model | at most 5% | 27 (3.1%, upper limit 4.3%) |
-| All calls are back at the big model within 100 calls when half the messages are about the new topic | in 95% of 500 random orders | in all of them, after 17 calls (median) |
-| Moved back by mistake within 300 normal calls | in at most 10% of the orders | in 4.4% |
-| Second model: old and new topic half and half | at least 50% | 67.9% |
-| Those that differ from the big model | at most 5% | 2.1% |
-
-On the new topic alone the first model is unsure about most messages. It answers 22 of 300 and 14 of those are wrong. That is why the calls must move back fast. For the second model it is 6 of 176 (3.4%, upper limit 6.6%).
-
-The 500 orders draw from the same 1,300 messages. They are bank messages from 2020 and other data will give other numbers.
-
-Two tests on other work did not pass all their marks. On receipts another small model, trained on the answers of a big one, was too weak and got no calls. On consumer complaints it answered 304 of 600 and none of those differed but the move back was too slow. [Two more tests](docs/more-tests.md) has the numbers and what changed since.
-
-## Test on receipts with a real bill
-
-One live run on 2026-12-20 with the 187 test receipts of [CORD v2](https://huggingface.co/datasets/naver-clova-ix/cord-v2), one at a time over HTTP through promptjit to the live Claude Opus 5.5. The tiny AI was Qwen3-0.6B, trained with frugl on 600 other receipts that people had marked. It ran on a MacBook Air. A receipt counts as right when every item, count, price and total is right. The two marks were written down first: at least 166 right and at most 55% of the bill.
-
-| who read the receipts | right | bill for Claude Opus |
-|---|---|---|
-| Claude Opus alone | 169 of 187 | $1.675 |
-| promptjit: the tiny AI and Claude Opus | 167 of 187 | $0.755 (55% less) |
-| the tiny AI alone | 154 of 187 | none |
-
-The tiny AI answered 124 receipts and 7 of those were wrong. Claude Opus answered 63 and 13 of those were wrong. The bill includes 11 answers of the tiny AI that Claude Opus checked. [All answers of this run](https://ambujone.github.io/frugl/jobs/receipt-promptjit.json)
-
-What this does not show:
-
-- It is one run. In replays of the same answers in other orders the bill usually fell by a little less (about 48%).
-- The bill is calculated from the tokens at list price and excludes discounts. The [next run](#the-same-receipts-with-claudes-cache) has the bill with caching. The power of the laptop is not counted.
-- The tiny AI started without the usual trial, because there were no 300 new receipts for it. The limit was 10% and a [check](#how-it-decides) sent receipts on when the prices did not add up.
-- With the rules of that day and a limit of 5% a long run would hand this work back to Claude Opus after about 1,000 receipts in the replays and with 10% after about 6,000.
-
-### The same receipts with Claude's cache
-
-On 2026-12-21 the same 187 receipts went once more through promptjit with the same tiny AI. This promptjit [lets Claude cache the prompt](#use-it-with-claude) and checks less once the checks prove the error. The marks were written down first: at least 166 right and less than $1,900 for a million receipts.
-
-| who read the receipts | right | Claude's bill for a million receipts |
-|---|---|---|
-| Claude Opus alone | 169 of 187 | about $9,000 |
-| Claude Opus alone with caching | not run again | about $2,900 (calculated) |
-| promptjit: the tiny AI and Claude Opus with caching | 168 of 187 | about $1,600 |
-
-The bill of the run was $0.29. The tiny AI answered 124 receipts and 7 of those were wrong. Claude Opus answered 63 and 12 of those were wrong. It checked 6 answers of the tiny AI. [All answers of this run](docs/receipts-with-cache.json)
-
-promptjit counts the two savings apart: $0.52 by the tiny AI and $0.42 by caching.
-
-What this does not show:
-
-- It is one run and the bill for a million is calculated from it at list price. The cache was still warm from a practice run and fewer checks fell due than on average. With a cold start and 12 checks it would be about $1,650.
-- The receipts came one after the other. If calls come less than once in five minutes the cache saves nothing.
-- The tiny AI started without the usual trial again.
-
 ## Use it with your app
 
-### Start in two minutes with no model
-
-See first which of your calls repeat. This needs no GPU, no frugl and no model to download. The big model still answers every call.
-
-Give the address and the name of your big model. This writes `my-config.json`:
-
-```
-promptjit new https://openrouter.ai/api/v1 openai/gpt-4o-mini
-```
-
-Then set your key and start it:
-
-```
-export BIG_MODEL_API_KEY=...
-promptjit my-config.json
-```
-
-Point your app at `http://127.0.0.1:8400/v1`. The dashboard at http://127.0.0.1:8400 shows the prompts that repeat.
-
-When one repeats often add `groups` and `train` from [`examples/train.json`](examples/train.json) to the same file and follow the steps below. The answers that promptjit kept until then count for the first training.
+See first [which of your calls repeat](#find-the-calls-that-repeat-in-your-app). When one repeats often add `groups` and `train` from [`examples/train.json`](examples/train.json) to `my-config.json` and follow the steps below. The answers that promptjit kept until then count for the first training.
 
 ### Let the tiny AI take over
 
-You need a Mac with Apple silicon or Linux with an NVIDIA GPU. The run above trained on Linux with an NVIDIA GPU and the one-time test of its models ran on a Mac. The steps below also ran from start to end on one of GitHub's Mac runners with a made-up big model: the small model was trained and in use after about 10 minutes and answered 191 of 200 calls after a restart. When a new kind of message came it handed the work back and trained again by itself. The same steps also ran on Ubuntu 24.04 with an NVIDIA T4, CUDA 13.0 and frugl 0.5.9, again with a made-up big model. The first training took 4 minutes and the second 5. Training used up to 4.3 GB of GPU memory and the small model answered 197 of 200 calls after a restart.
+You need a Mac with Apple silicon or Linux with an NVIDIA GPU. The [recorded run](docs/results.md#result-of-a-real-run) trained on Linux with an NVIDIA GPU and the one-time test of its models ran on a Mac. The steps below also ran from start to end on one of GitHub's Mac runners with a made-up big model: the small model was trained and in use after about 10 minutes and answered 191 of 200 calls after a restart. When a new kind of message came it handed the work back and trained again by itself. The same steps also ran on Ubuntu 24.04 with an NVIDIA T4, CUDA 13.0 and frugl 0.5.9, again with a made-up big model. The first training took 4 minutes and the second 5. Training used up to 4.3 GB of GPU memory and the small model answered 197 of 200 calls after a restart.
 
 1. Install frugl 0.5.8 or newer. Older versions do not give token probabilities. Without [Homebrew](https://brew.sh) you can [download it](https://ambujone.github.io/frugl/#install).
 
@@ -356,7 +299,7 @@ frugl uses the GPU of the Mac or the NVIDIA GPU. To choose yourself put `"--back
 
 These were the prices of Claude Opus 5.5 on 2026-12-21. Take the current ones from [Anthropic's page](https://platform.claude.com/docs/en/about-claude/pricing).
 
-With this address promptjit also turns on Claude's cache for you. Claude then reads the part of your prompt that repeats at a small part of the price. There is nothing to set and your app does not change. [In a live test](#the-same-receipts-with-claudes-cache) 187 receipts cost $0.29 with 168 right. Claude Opus alone without the cache had cost $1.68 with 169 right.
+With this address promptjit also turns on Claude's cache for you. Claude then reads the part of your prompt that repeats at a small part of the price. There is nothing to set and your app does not change. [In a live test](docs/results.md#the-same-receipts-with-claudes-cache) 187 receipts cost $0.29 with 168 right. Claude Opus alone without the cache had cost $1.68 with 169 right.
 
 Your app speaks OpenAI's format, which has no way to ask Claude for its cache. So promptjit sends such a call in Anthropic's own format and turns the answer back into OpenAI's format. It does this when all of these hold:
 
@@ -374,7 +317,7 @@ If a call does not work in Anthropic's own format promptjit sends it again as yo
 "big_model": {"base_url": "https://openrouter.ai/api/v1", "model": "openai/gpt-4o-mini", "key_env": "OPENROUTER_API_KEY"}
 ```
 
-`model` is the id of a model on OpenRouter. OpenRouter puts the cost of each call in its reply. promptjit uses that cost for the savings and needs no `price`. With your own provider key (BYOK) OpenRouter's fee and the provider's cost are added. promptjit was not tried with a real OpenRouter key yet.
+`model` is the id of a model on OpenRouter. OpenRouter puts the cost of each call in its reply. promptjit uses that cost for the savings and needs no `price`. With your own provider key (BYOK) OpenRouter's fee and the provider's cost are added. A few calls to a free model went through on 2026-12-21.
 
 ### Use it with Nexus
 

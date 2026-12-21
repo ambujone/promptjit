@@ -1,0 +1,82 @@
+# The tests of promptjit
+
+Each test shows its marks, its result and what it does not show. [More tests](more-tests.md) has complaints and a second run on receipts.
+
+## Result of a real run
+
+One run on 2026-12-16 on a rented NVIDIA L4 GPU. The task was to sort messages from bank customers into 77 categories with a limit of 5%. The big model was Qwen3.6-35B. Its answers were made before the test and played back. The small model was Qwen3-0.6B, trained with frugl during the run. "Wrong" means different from the big model.
+
+| step | calls | result |
+|---|---|---|
+| Collect | 1 to 6,124 | The big model answers everything. Then training takes 18 minutes. The test started this one by hand. The rest ran by itself. |
+| Trial | 1,200 | The small model is sure on 1,043 and 34 of those differ (3.3%, upper limit 4.7%). It takes over. |
+| Serve | 300 | It answers 259 (86%) and 11 of those differ (4.2%). |
+| New topic | 29 | Half the messages are now about a topic that was not in the training. After 29 calls all calls are back at the big model. |
+| Train again | 499 | The big model answers while new messages collect. Then training takes 22 minutes. |
+| Trial | 1,200 | Sure on 799 and 21 of those differ (2.6%, upper limit 4.2%). It takes over again. |
+| Serve | 272 | Old and new topic mixed. It answers 177 (65%) and 6 of those differ (3.4%). |
+
+What this does not show:
+
+- It is one run. The numbers for serving are small. With 11 of 259 the real error could be up to 6.9% and with 6 of 177 up to 6.6% (95%).
+- No calls came in while a model trained. The test waited.
+- The big model is not always right. The two models together served 453 answers. 45 of them differ from the category that a person chose and for the big model it is 39 on the same messages.
+- Most calls of this test were there to collect training data. It says nothing about money saved.
+
+## Test on messages that nobody had used before
+
+After that run both small models answered 1,300 messages that were not used for training, thresholds or alarm levels. The marks were written down first and the test ran once on 2026-12-17 on a Mac with Metal.
+
+| what | mark | result |
+|---|---|---|
+| First model: normal messages it answers itself | at least 70% | 859 of 1,000 (85.9%) |
+| Those that differ from the big model | at most 5% | 27 (3.1%, upper limit 4.3%) |
+| All calls are back at the big model within 100 calls when half the messages are about the new topic | in 95% of 500 random orders | in all of them, after 17 calls (median) |
+| Moved back by mistake within 300 normal calls | in at most 10% of the orders | in 4.4% |
+| Second model: old and new topic half and half | at least 50% | 67.9% |
+| Those that differ from the big model | at most 5% | 2.1% |
+
+On the new topic alone the first model is unsure about most messages. It answers 22 of 300 and 14 of those are wrong. That is why the calls must move back fast. For the second model it is 6 of 176 (3.4%, upper limit 6.6%).
+
+The 500 orders draw from the same 1,300 messages. They are bank messages from 2020 and other data will give other numbers.
+
+Two tests on other work did not pass all their marks. On receipts another small model, trained on the answers of a big one, was too weak and got no calls. On consumer complaints it answered 304 of 600 and none of those differed but the move back was too slow. [Two more tests](more-tests.md) has the numbers and what changed since.
+
+## Test on receipts with a real bill
+
+One live run on 2026-12-20 with the 187 test receipts of [CORD v2](https://huggingface.co/datasets/naver-clova-ix/cord-v2), one at a time over HTTP through promptjit to the live Claude Opus 5.5. The tiny AI was Qwen3-0.6B, trained with frugl on 600 other receipts that people had marked. It ran on a MacBook Air. A receipt counts as right when every item, count, price and total is right. The two marks were written down first: at least 166 right and at most 55% of the bill.
+
+| who read the receipts | right | bill for Claude Opus |
+|---|---|---|
+| Claude Opus alone | 169 of 187 | $1.675 |
+| promptjit: the tiny AI and Claude Opus | 167 of 187 | $0.755 (55% less) |
+| the tiny AI alone | 154 of 187 | none |
+
+The tiny AI answered 124 receipts and 7 of those were wrong. Claude Opus answered 63 and 13 of those were wrong. The bill includes 11 answers of the tiny AI that Claude Opus checked. [All answers of this run](https://ambujone.github.io/frugl/jobs/receipt-promptjit.json)
+
+What this does not show:
+
+- It is one run. In replays of the same answers in other orders the bill usually fell by a little less (about 48%).
+- The bill is calculated from the tokens at list price and excludes discounts. The [next run](#the-same-receipts-with-claudes-cache) has the bill with caching. The power of the laptop is not counted.
+- The tiny AI started without the usual trial, because there were no 300 new receipts for it. The limit was 10% and a [check](../README.md#how-it-decides) sent receipts on when the prices did not add up.
+- With the rules of that day and a limit of 5% a long run would hand this work back to Claude Opus after about 1,000 receipts in the replays and with 10% after about 6,000.
+
+### The same receipts with Claude's cache
+
+On 2026-12-21 the same 187 receipts went once more through promptjit with the same tiny AI. This promptjit [lets Claude cache the prompt](../README.md#use-it-with-claude) and checks less once the checks prove the error. The marks were written down first: at least 166 right and less than $1,900 for a million receipts.
+
+| who read the receipts | right | Claude's bill for a million receipts |
+|---|---|---|
+| Claude Opus alone | 169 of 187 | about $9,000 |
+| Claude Opus alone with caching | not run again | about $2,900 (calculated) |
+| promptjit: the tiny AI and Claude Opus with caching | 168 of 187 | about $1,600 |
+
+The bill of the run was $0.29. The tiny AI answered 124 receipts and 7 of those were wrong. Claude Opus answered 63 and 12 of those were wrong. It checked 6 answers of the tiny AI. [All answers of this run](receipts-with-cache.json)
+
+promptjit counts the two savings apart: $0.52 by the tiny AI and $0.42 by caching.
+
+What this does not show:
+
+- It is one run and the bill for a million is calculated from it at list price. The cache was still warm from a practice run and fewer checks fell due than on average. With a cold start and 12 checks it would be about $1,650.
+- The receipts came one after the other. If calls come less than once in five minutes the cache saves nothing.
+- The tiny AI started without the usual trial again.

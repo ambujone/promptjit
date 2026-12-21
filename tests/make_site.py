@@ -97,7 +97,7 @@ HEAD = f"""<title>Replay of a recorded promptjit run | promptjit</title>
 <meta property="og:image:alt" content="Save 55% of the AI bill. Own the tiny AI. Rent the big one only for the hard work. A small glowing sun next to a huge blue planet.">
 <meta name="twitter:card" content="summary_large_image">"""
 NOSCRIPT = f"""  </header>
-  <noscript><p>This page replays one recorded promptjit run and needs JavaScript. <a href="https://github.com/ambujone/promptjit#result-of-a-real-run">The table on GitHub</a> has the same run.</p></noscript>"""
+  <noscript><p>This page replays one recorded promptjit run and needs JavaScript. <a href="https://github.com/ambujone/promptjit/blob/main/docs/results.md#result-of-a-real-run">The table on GitHub</a> has the same run.</p></noscript>"""
 
 
 def dashboard_files():
