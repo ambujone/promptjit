@@ -58,7 +58,7 @@ brew install ambujone/tap/promptjit
 promptjit demo
 ```
 
-Without Homebrew use [uv](https://docs.astral.sh/uv/getting-started/installation/): `uv tool install git+https://github.com/ambujone/promptjit`. In a clone write `promptjit` in place of `promptjit`. That needs only Python 3.9 or newer.
+Without Homebrew use [uv](https://docs.astral.sh/uv/getting-started/installation/): `uv tool install git+https://github.com/ambujone/promptjit`. Or clone this repo and write `python3 -m promptjit` where this page says `promptjit`. Both need only Python 3.9 or newer.
 
 Open http://127.0.0.1:8401. It replays the recorded test below through the real decision code and stops with Ctrl-C.
 
