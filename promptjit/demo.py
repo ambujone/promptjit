@@ -1,6 +1,6 @@
 """Shows the dashboard with a recorded run, so it needs no model, no API and no GPU.
 
-    python3 -m promptjit.demo [port]
+    python3 -m promptjit demo [port]
 
 The recorded calls go through the real engine again. demo.jsonl holds them without the messages: the first line
 describes the run and each other line is one call. tests/make_demo.py wrote it.
@@ -10,6 +10,7 @@ import math
 import os
 import sys
 
+from . import COMMAND
 from .engine import Group
 from .proxy import Handler, LocalServer
 
@@ -77,14 +78,15 @@ def serve(port):
     return LocalServer(("127.0.0.1", port), Page)
 
 
-def main():
-    if len(sys.argv) > 2 or not (sys.argv[1:] or ["0"])[0].isdigit():
-        sys.exit("usage: python3 -m promptjit.demo [port]")
-    port = int((sys.argv[1:] or [8401])[0])
+def main(args=None):
+    args = sys.argv[1:] if args is None else args
+    if len(args) > 1 or not (args or ["0"])[0].isdigit():
+        sys.exit(f"usage: {COMMAND} demo [port]")
+    port = int((args or [8401])[0])
     try:
         server = serve(port)
     except OSError as e:
-        sys.exit(f"promptjit: {e}. For another port than {port}: python3 -m promptjit.demo 8402")
+        sys.exit(f"promptjit: {e}. For another port than {port}: {COMMAND} demo 8402")
     print(f"a replay of a recorded run is at http://127.0.0.1:{server.server_port}, Ctrl-C stops it", flush=True)
     try:
         server.serve_forever()

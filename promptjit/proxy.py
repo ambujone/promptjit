@@ -18,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
-from . import ops, prompts, savings, versions
+from . import COMMAND, ops, prompts, savings, versions
 from .access import Access, Spend
 from .audit import Audit
 from .big import NOT_PASSED, PRIVATE, answer_of
@@ -734,7 +734,7 @@ class Proxy:
             report(state="failed", error=error, ended=time.time())
             title = entry.settings.name or name
             print(f"promptjit: the training of {title} failed and the big model goes on: {error}\n"
-                  f"Once that is fixed start it again with: python3 -m promptjit CONFIG train \"{title}\"", flush=True)
+                  f"Once that is fixed start it again with: {COMMAND} CONFIG train \"{title}\"", flush=True)
         started = time.monotonic()
         try:
             report(**self._compile(name, entry, report), ended=time.time())
