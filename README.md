@@ -88,11 +88,21 @@ client = OpenAI(base_url="http://127.0.0.1:8400/v1", api_key="any")
 
 The big AI still answers every call. Open http://127.0.0.1:8400 to see the prompts that repeat.
 
+### Move half of the work with no GPU
+
+**A tiny AI on the processor took 868 of 1,719 bank messages and 1,489 of 2,899 research papers** in our tests after it took over. Does your prompt sort messages, such as tickets into a few labels? Put this line after the first `{` of the `my-config.json` from above and start promptjit again:
+
+```
+"train": {},
+```
+
+After 300 different messages it learns from the answers of the big AI on your processor. It gets work only after it passes a test on new calls. [How it works and what it took in our run](#start-with-a-word-model).
+
 ### Own the tiny AI that does the easy work
 
 **473 of 500 medical papers right for the tiny AI alone and 473 for Claude Opus alone.** The tiny AI runs on your computer and you pay nothing for its calls.
 
-You need a Mac with Apple silicon or Linux with an NVIDIA GPU. frugl trains the tiny AI on your calls. It gets work only after it passes a test on new ones. [Set it up in five steps](#let-the-tiny-ai-take-over).
+This one understands more. You need a Mac with Apple silicon or Linux with an NVIDIA GPU. frugl trains the tiny AI on your calls. It gets work only after it passes a test on new ones. [Set it up in five steps](#let-the-tiny-ai-take-over).
 
 Do you have a spreadsheet with the right answers? [Train it on your own records](#train-it-on-your-own-records).
 
@@ -117,7 +127,7 @@ It works like a JIT in Java or JavaScript. The big model is the interpreter and 
 
 For developers: promptjit is an open source LLM proxy. Your app talks to it as it talks to OpenAI's API.
 
-promptjit uses the Python standard library and frugl, which trains and runs the small model. It needs no other Python package.
+promptjit uses the Python standard library and frugl, which trains and runs the small model. It needs no other Python package. If your prompt sorts messages the first tiny AI needs no frugl and no GPU: it is [a word model](#start-with-a-word-model).
 
 ## Check your old logs
 
@@ -230,7 +240,25 @@ The tiny AI then learns from your imported records alone. They also pick its thr
 
 ## Use it with your app
 
-See first [which of your calls repeat](#find-out-what-you-lose-every-month). When one repeats often add `groups` and `train` from [`examples/train.json`](examples/train.json) to `my-config.json` and follow the steps below. The answers that promptjit kept until then count for the first training.
+See first [which of your calls repeat](#find-out-what-you-lose-every-month). When one repeats often start with a word model or add `groups` and `train` from [`examples/train.json`](examples/train.json) to `my-config.json` and follow [the steps for frugl](#let-the-tiny-ai-take-over). The answers that promptjit kept until then count for the first training.
+
+### Start with a word model
+
+Does your prompt sort messages, such as tickets into a few labels? Then the first tiny AI needs no GPU, no frugl and no download. Put this line after the first `{` of `my-config.json` and start promptjit again:
+
+```
+"train": {},
+```
+
+After 300 different messages promptjit makes a word model from the answers of the big AI. It learns which words go with which label. That takes from a second to a minute in a process of its own, so your app does not wait. The answers of [old logs](#check-your-old-logs) count too.
+
+- It has to pass the same test on new calls as every tiny AI. Then it answers the calls that it is sure of and the rest go to the big AI. The limit, the checks and the move back are the same.
+- If it is not good enough yet the big AI goes on and promptjit tries again with twice the messages. A word model that serves stays until a new topic comes. To make a new one from all messages so far run `promptjit my-config.json train`. It then has to pass the test first and the big AI answers until it does.
+- It fits short answers that come again and again. Each must come ten times on average. Prompts with free text or JSON answers never get one.
+- It reads only words and pairs of words. A tiny AI that frugl trained understands more and takes more of the work. With a `base` model in `train` the word model comes first and the tiny AI from frugl takes its place once that is trained.
+- Read the terms of your big model first. A word model learns from its answers too. With `"train": {"learn_from": "own"}` it learns only from [your own records](#train-it-on-your-own-records).
+
+In [one run on public data](docs/results.md#test-of-the-word-model) with a limit of 5% word models answered 868 of 1,719 bank messages and 1,489 of 2,899 research papers after they took over. 2.2% and 2.7% of those differed from the big AI. They notice a new topic later than we want.
 
 ### Let the tiny AI take over
 
@@ -407,13 +435,13 @@ With nginx it is `proxy_pass http://127.0.0.1:8400;` in a `location /` block of 
 
 ## Run it in Docker
 
-The image holds the proxy alone. It passes calls on to the big model, logs them and shows on the dashboard which prompts repeat. It has no frugl and trains and runs no small model. No image is published. Build it in this folder:
+The image holds the proxy alone. It passes calls on to the big model, logs them and shows on the dashboard which prompts repeat. It has no frugl, so the only small model that it can make is a [word model](#start-with-a-word-model). We have not tried that in Docker yet. No image is published. Build it in this folder:
 
 ```
 docker build -t promptjit .
 ```
 
-Put your config and the [team keys](#share-it-with-a-team) in a folder `config`, as `config.json` and `teams.txt`. The config needs `"team_keys": "teams.txt"` because the container listens on all its addresses. Without team keys promptjit does not start. Leave out `train` and the `model` of each group and keep the port 8400. The container runs as user 10001 and not as root. Let only that user read the files and start it:
+Put your config and the [team keys](#share-it-with-a-team) in a folder `config`, as `config.json` and `teams.txt`. The config needs `"team_keys": "teams.txt"` because the container listens on all its addresses. Without team keys promptjit does not start. Leave out the `base` of `train` and the `model` of each group and keep the port 8400. The container runs as user 10001 and not as root. Let only that user read the files and start it:
 
 ```
 chmod 700 config && chmod 600 config/*
@@ -439,7 +467,9 @@ To run promptjit with no internet see [the offline guide](docs/offline.md).
 
 ## How it trains
 
-The training starts by itself when a group is hot, no model may try and the big model has answered `after` separate messages (2,000). Messages from `import` count too. With [`"learn_from": "own"`](#keep-the-big-ais-answers-out-of-the-training) your own records alone count. You can also start it with 300 or more:
+If the answers of a prompt are labels a [word model](#start-with-a-word-model) comes first. This part is about the training with frugl, which a word model does not hold up.
+
+The training starts by itself when a group is hot, no model or only a word model may try and the big model has answered `after` separate messages (2,000). Messages from `import` count too. With [`"learn_from": "own"`](#keep-the-big-ais-answers-out-of-the-training) your own records alone count. You can also start it with 300 or more:
 
 ```
 promptjit my-config.json train "bank messages"
@@ -544,7 +574,7 @@ The Python file may define `check(messages, answer)` and `same(messages, small, 
 - Too many of the last 20 checks are wrong: 5 for a limit of 5% and 7 for 10%. After one wrong check the next 5 local answers are checked too and after two close together the next 20.
 - The checked error is over the limit. This is looked at every 100 checks.
 
-A model that was moved back or refused does not try again. With a `train` part promptjit trains a new one. Without it put a new model in the folder and restart promptjit.
+A model that was moved back or refused does not try again. With a `train` part promptjit trains a new one. Without `train` put a new model in the folder and restart promptjit.
 
 The limit holds on average over checked calls and not for each answer.
 
@@ -652,7 +682,7 @@ These stay after `--before` or `--keep-days`:
 - The system prompt of each group after redaction.
 - The names of the fields in the JSON answers of the big model after redaction. The default check compares them.
 - The short answers that the small model gave in its trial and how often, after redaction. They show when a new kind of message comes.
-- The models that promptjit trained. A model keeps what it learned from calls that were removed later. `delete --group` and `delete --all` remove the models too.
+- The models that promptjit trained. A model keeps what it learned from calls that were removed later. The file of a [word model](#start-with-a-word-model) even lists the words and pairs of words that came in two or more messages, after redaction. `delete --group` and `delete --all` remove the models too.
 
 During a training the calls that it uses are in `~/.promptjit/training`. promptjit removes that folder when the training ends.
 
@@ -674,6 +704,7 @@ Each group has:
 | field | meaning |
 |---|---|
 | `id`, `name`, `model` | the name from the config or the start of the prompt. The model folder or null |
+| `model_kind` | `words` for a [word model](#start-with-a-word-model), `frugl` for one that frugl runs or null |
 | `phase` | `cold` (few calls), `waiting` (hot but no model may try), `shadow`, `pending` (passed its trial and waits for `approve`) or `live` |
 | `version` | the version of the model. See [Control which model serves](#control-which-model-serves) |
 | `limit` | the error limit, such as 0.05 |
@@ -694,12 +725,14 @@ Each group has:
 | `state` | `collecting`, `queued`, `preparing`, `training`, `testing` (the held-out messages), `swapped in`, `refused`, `failed` or `stopped` |
 | `answers`, `need` | separate messages that the big model answered (imported ones count) and how many start the next training. With `"learn_from": "own"` both count your own records. `need` is null while one runs and after an error |
 | `learn_from` | `all` or `own` as in the config |
+| `kind` | which training this is: `words` for a word model or `frugl` |
+| `words_need` | how many separate messages start the next word model. Null while a training runs and while a word model may try or serves |
 | `started`, `ended` | times of the last training |
 | `examples`, `context` | calls it trains on and the tokens that each may have |
 | `step`, `steps`, `loss` | progress. frugl reports it about 20 times |
 | `seconds_left` | an estimate for the training step alone |
 | `held_out` | `calls` asked and `wrong` answers among them, sure or not |
-| `error` | why it failed |
+| `error` | why it failed or why no word model fits |
 
 `POST /train` with `{"group": "name or id"}` does the same as the command.
 
