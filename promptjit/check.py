@@ -6,14 +6,17 @@
 Calls are grouped as the proxy groups them. See logs.py for the kinds of file.
 """
 import collections
+import concurrent.futures
 import hashlib
 import json
 
 from . import prompts, savings
+from .forecast import LIMIT, MOST, forecast
 from .train import AFTER, LATEST
 
 SHEETS = (".csv", ".tsv", ".xls", ".xlsx")
 SHOWN = 15  # prompts in the table
+TRIED = 3   # the busiest prompts that get a forecast
 EXAMPLE = ('{"messages": [{"role": "system", "content": "Sort the message."}, {"role": "user", "content": "I lost my card"}, '
            '{"role": "assistant", "content": "card_lost"}]}')
 WHY = {"tools": ("uses tools", "use tools"), "several answers": ("asks for several answers", "ask for several answers"),
@@ -86,7 +89,8 @@ def check(calls, broken, paths, price=None, out=print):
         if group is None:
             reasons[fixed] += 1
             continue
-        g = groups.setdefault(group, dict(fixed=fixed, model=request.get("model"), calls=0, keys=set(), tokens=0, cost=0.0, missing=0))
+        g = groups.setdefault(group, dict(fixed=fixed, model=request.get("model"), calls=0, keys=set(), tokens=0, cost=0.0, missing=0,
+                                          answers={}))
         g["calls"] += 1
         g["tokens"] += tokens
         g["cost"] += cost or 0
@@ -94,6 +98,10 @@ def check(calls, broken, paths, price=None, out=print):
             g["missing"] += 1
         else:
             g["keys"].add(key)
+            g["answers"].pop(key, None)  # the latest answer counts and goes last
+            g["answers"][key] = (prompts.split(request)[1], call.answer)
+            if len(g["answers"]) > MOST:
+                del g["answers"][next(iter(g["answers"]))]
 
     if not total["calls"]:
         says = (f"no call could be read ({broken[0] if broken else 'nothing is in ' + ' '.join(paths)}). check wants one call as JSON on each line, "
@@ -119,13 +127,9 @@ def check(calls, broken, paths, price=None, out=print):
         head = ["calls", "messages"] + ["tokens"] * with_tokens + ["spend"] * with_cost + ["can train", "prompt"]
         rows = []
         for g in repeat[:SHOWN]:
-            text = " ".join(g["fixed"].split())
-            text = (f"{g['model']}: " if models else "") + (text[:60] + "..." if len(text) > 60 else text)
             rows.append([f"{g['calls']:,}", f"{len(g['keys']):,}"] + [short(g["tokens"])] * with_tokens +
-                        [savings.dollars(g["cost"])] * with_cost + [can_train(len(g["keys"])), text])
-        widths = [max(len(row[i]) for row in [head] + rows) for i in range(len(head))]
-        for row in [head] + rows:  # numbers to the right
-            out("  " + "  ".join([c.rjust(w) for c, w in zip(row[:-2], widths)] + [row[-2].ljust(widths[-2]), row[-1]]))
+                        [savings.dollars(g["cost"])] * with_cost + [can_train(len(g["keys"])), name(g, models)])
+        table([head] + rows, out)
         rest = repeat[SHOWN:]
         if rest:
             out(f"  and {count(len(rest), 'more prompt')} with {count(sum(g['calls'] for g in rest), 'call')}")
@@ -158,10 +162,46 @@ def check(calls, broken, paths, price=None, out=print):
             f"and {price_text(price['output'])} out.")
     if guessed:
         out(f"{count(guessed, 'call')} had no token counts in the log. {'Its' if guessed == 1 else 'Their'} tokens were counted from the text.")
-    out("This cannot tell if a small model will be good enough for them. promptjit finds that out in a trial on new calls. "
-        "Until the small model passes it the big model answers every call.")
     if ready:
+        show_forecast(ready[:TRIED], models, with_cost, out)
         out("To train on these answers: python3 -m promptjit config.json import " + " ".join(paths))
+
+
+def show_forecast(groups, models, with_cost, out):
+    """Prints how much of the busiest prompts a tiny AI could take, tried on old answers that it had not seen."""
+    out("")
+    out("How much of it could a tiny AI take? Trying it on your old answers. This can take a minute.")
+    with concurrent.futures.ProcessPoolExecutor(TRIED) as pool:
+        found = list(pool.map(forecast, [g["answers"] for g in groups]))
+    rows, saved = [["could take", "wrong", "tried on"] + ["spend"] * with_cost + ["prompt"]], 0.0
+    for g, f in zip(groups, found):
+        part = f["taken"] / f["asked"] if f else 0
+        saved += part * g["cost"]
+        rows.append([share(f["taken"], f["asked"]) if f else "cannot tell", f"{100 * f['rate']:.1f}%" if part else "", f"{f['asked']:,}" if f else ""] +
+                    [savings.dollars(part * g["cost"]) if f else ""] * with_cost + [name(g, models)])
+    table(rows, out)
+    if any(found):
+        out(f"could take: the share that it was sure about, with at most {LIMIT:.0%} wrong as the goal. The big model answers the rest.")
+        out("wrong: how often its answer was not the one in your log.")
+    if saved:
+        out(f"That is about {savings.dollars(saved)} of the {savings.dollars(sum(g['cost'] for g in groups))} these prompts cost.")
+    if not all(found):
+        out("cannot tell: too few of its answers come again. This forecast works for short answers that repeat, such as labels.")
+    out("A simple word model learned this on your computer. It is a forecast and no proof. "
+        "promptjit tests a tiny AI on new calls and the big model answers every call until it passes.")
+
+
+def name(group, models):
+    """The start of a prompt for a table. models: say the model too."""
+    text = " ".join(group["fixed"].split())
+    return (f"{group['model']}: " if models else "") + (text[:60] + "..." if len(text) > 60 else text)
+
+
+def table(rows, out):
+    """The last column to the left and the others to the right."""
+    widths = [max(len(row[i]) for row in rows) for i in range(len(rows[0]))]
+    for row in rows:
+        out("  " + "  ".join([c.rjust(w) for c, w in zip(row[:-1], widths)] + [row[-1]]))
 
 
 def price_text(dollars):

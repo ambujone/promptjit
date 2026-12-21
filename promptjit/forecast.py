@@ -13,10 +13,11 @@ import re
 from .engine import Group, Tally
 from .guard import same
 
-LEAST, MOST = 300, 5000  # separate messages: fewer say too little and more take too long
-HELD = 1000              # answers kept aside at most, one in five
-REPEATS = 10             # a label comes this often on average, or the answers are no labels
-WORDS = 600              # words read of a message
+LIMIT = 0.05              # share of wrong answers to stay under
+LEAST, MOST = 300, 5000   # separate messages: fewer say too little and more take too long
+HELD = 1000               # answers kept aside at most, one in five
+REPEATS = 10              # a label comes this often on average, or the answers are no labels
+WORDS = 600               # words read of a message
 EPOCHS, RATE = 12, 4.0
 
 
@@ -70,8 +71,8 @@ class Words:
         return self.labels[best], 1 - chances[best]
 
 
-def forecast(answers, limit=0.05):
-    """dict(learned, asked, taken, wrong) for {key: (message, answer)} of one prompt, or None when old answers cannot tell.
+def forecast(answers, limit=LIMIT):
+    """dict(asked, taken, rate) for {key: (message, answer)} of one prompt, or None when old answers cannot tell.
 
     The threshold is picked on one half of the answers kept aside and counted on the other half, and the other way round.
     """
@@ -90,4 +91,4 @@ def forecast(answers, limit=0.05):
         threshold = Group(limit).pick(pick)
         if threshold is not None:
             taken += [(key, wrong) for key, doubt, wrong in count if doubt <= threshold]
-    return dict(learned=len(rows) - held, asked=held, taken=len(taken), wrong=sum(w for _, w in taken), rate=Tally(taken).rate)
+    return dict(asked=held, taken=len(taken), rate=Tally(taken).rate)
