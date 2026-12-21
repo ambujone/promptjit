@@ -80,3 +80,16 @@ What this does not show:
 - It is one run and the bill for a million is calculated from it at list price. The cache was still warm from a practice run and fewer checks fell due than on average. With a cold start and 12 checks it would be about $1,650.
 - The receipts came one after the other. If calls come less than once in five minutes the cache saves nothing.
 - The tiny AI started without the usual trial again.
+
+## Test of the word model
+
+One run on 2026-12-21 sent recorded public data through promptjit one call at a time with a limit of 5%. The marks were written down first:
+
+| the work | calls | when a word model took over | what it answered after that | those that differ |
+|---|---|---|---|---|
+| messages from bank customers, 81 labels | 7,124 | after 5,405 calls | 868 of 1,719 | 19 (2.2%) |
+| medical papers, 5 labels | 5,600 | after 2,701 calls | 1,489 of 2,899 | 40 (2.7%) |
+
+- On papers it was moved back once and a new one took over about 1,100 calls later. The table counts all of these calls.
+- On 2,400 complaints with 12 labels it passed its test after 1,032 calls but answered none. promptjit replaced it at once by a newer one that did not pass. promptjit no longer does that and the run was not repeated.
+- It notices a new topic late. With half the messages new all calls were back within 100 calls in 179 of 200 random orders on the bank messages and in 142 of 200 on complaints. The mark was 190. It answered a median of 1 and 2 calls wrong until then.
