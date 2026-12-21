@@ -220,6 +220,17 @@ class Command(Files):
         self.assertEqual(self.fails("/no/calls.jsonl"), "promptjit: there is no file /no/calls.jsonl\n")
         self.assertEqual(self.fails(self.folder.name), f"promptjit: {self.folder.name} is a folder. Give a file in it\n")
 
+    def test_a_first_config(self):
+        def run(*args):
+            return subprocess.run([sys.executable, "-m", "promptjit", *args], cwd=self.folder.name, capture_output=True, text=True,
+                                  env=dict(os.environ, PYTHONPATH=HERE))
+        self.assertIn("such as: python3 -m promptjit new https://", run("new", "gpt").stderr)
+        done = run("new", "https://api.openai.com/v1/chat/completions", "gpt-x")
+        self.assertIn("python3 -m promptjit my-config.json", done.stdout)
+        with open(os.path.join(self.folder.name, "my-config.json")) as f:
+            self.assertEqual(json.load(f)["big_model"], dict(base_url="https://api.openai.com/v1", model="gpt-x", key_env="BIG_MODEL_API_KEY"))
+        self.assertIn("is here already", run("new", "https://api.openai.com/v1", "other").stderr)
+
     def test_a_price_needs_two_numbers(self):
         self.assertIn("such as --price 2.50 10", self.fails("--price", "2.50", "calls.jsonl"))
 

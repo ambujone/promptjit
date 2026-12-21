@@ -10,7 +10,7 @@ import concurrent.futures
 import hashlib
 import json
 
-from . import prompts, savings
+from . import COMMAND, prompts, savings
 from .forecast import LIMIT, MOST, forecast
 from .train import AFTER, LATEST
 
@@ -107,7 +107,7 @@ def check(calls, broken, paths, price=None, out=print):
         says = (f"no call could be read ({broken[0] if broken else 'nothing is in ' + ' '.join(paths)}). check wants one call as JSON on each line, "
                 f"such as {EXAMPLE}")
         if any(path.lower().endswith(SHEETS) for path in paths):
-            says += ("\nFor a spreadsheet of your own records there is: python3 -m promptjit my-config.json import records.csv "
+            says += (f"\nFor a spreadsheet of your own records there is: {COMMAND} my-config.json import records.csv "
                      "--question COLUMN --answer COLUMN")
         raise ValueError(says)
     out(f"Read {count(total['calls'], 'call')} from {count(len(paths), 'file')}.")
@@ -164,7 +164,7 @@ def check(calls, broken, paths, price=None, out=print):
         out(f"{count(guessed, 'call')} had no token counts in the log. {'Its' if guessed == 1 else 'Their'} tokens were counted from the text.")
     if ready:
         show_forecast(ready[:TRIED], models, with_cost, out)
-        out("To train on these answers: python3 -m promptjit config.json import " + " ".join(paths))
+        out(f"To train on these answers: {COMMAND} config.json import " + " ".join(paths))
 
 
 def show_forecast(groups, models, with_cost, out):

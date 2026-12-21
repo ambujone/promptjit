@@ -4,6 +4,8 @@
        python3 -m promptjit config.json import FILE.csv --question COLUMN --answer COLUMN [--group GROUP | --system FILE]
        python3 -m promptjit config.json delete --all | delete [--group GROUP] [--before YYYY-MM-DD]
        python3 -m promptjit check [--price IN OUT] FILE...
+       python3 -m promptjit new ADDRESS MODEL
+       python3 -m promptjit demo [PORT]
 """
 import errno
 import http.client
@@ -16,7 +18,7 @@ import sys
 import time
 from urllib.parse import urlsplit
 
-from . import check, prompts, records
+from . import COMMAND, check, demo, prompts, records
 from .access import Access, loopback, read_keys
 from .audit import Audit, verify
 from .big import Big, read_key
@@ -31,6 +33,7 @@ from .train import AFTER, LATEST, Trainer
 KEYS = {"port", "state_dir", "big_model", "frugl", "frugl_args", "local_timeout", "hot_after", "limit", "groups", "train", "local_cost_per_hour",
         "team_keys", "calls_per_minute", "spend_per_day", "redact", "keep_days", "approve"}
 BIG_KEYS = {"base_url", "model", "key_env", "key_file", "timeout", "price", "headers"}
+USAGE = "usage: " + __doc__.replace("python3 -m promptjit", COMMAND)
 GROUP_KEYS = {"name", "match", "model", "limit", "check", "small_system", "private"}
 TRAIN_KEYS = {"base", "after", "again_after", "args", "learn_from"}
 CUDA = "/usr/local/cuda/bin"  # where NVIDIA's installer puts nvcc. It does not add the folder to the PATH
@@ -331,7 +334,7 @@ def next_steps(config):
         return
     print(f"Start promptjit. A group trains by itself once it has {train.get('after', AFTER):,} separate messages and the big model "
           f"answered {config.get('hot_after', 50)} new calls of it.")
-    print(f"To train one now: python3 -m promptjit {sys.argv[1]} train GROUP")
+    print(f"To train one now: {COMMAND} {sys.argv[1]} train GROUP")
     print("The small model still has to pass the trial on new calls before it answers any.")
 
 
@@ -433,9 +436,24 @@ def check_logs(args):
             raise ValueError("--price needs two numbers, the dollars for one million tokens in and out, such as --price 2.50 10") from None
         price, args = {k: money(v, "--price") for k, v in price.items()}, args[3:]
     if not args:
-        raise ValueError("give a file with old calls, such as: python3 -m promptjit check calls.jsonl")
+        raise ValueError(f"give a file with old calls, such as: {COMMAND} check calls.jsonl")
     broken = []
     check.check(read(args, broken), broken, args, price)
+
+
+def new(args):
+    """new ADDRESS MODEL: writes the first config. The big model answers every call until training is set up."""
+    if len(args) != 2 or not args[0].startswith(("http://", "https://")):
+        raise ValueError(f"give the address and the name of your big model, such as: {COMMAND} new https://openrouter.ai/api/v1 openai/gpt-4o-mini")
+    address = args[0].rstrip("/").removesuffix("/chat/completions")
+    config = dict(port=8400, big_model=dict(base_url=address, model=args[1], key_env="BIG_MODEL_API_KEY"))
+    try:
+        with open("my-config.json", "x") as f:
+            f.write(json.dumps(config, indent=2) + "\n")
+    except FileExistsError:
+        raise ValueError("my-config.json is here already. Change it by hand or move it away first") from None
+    print(f"Wrote my-config.json. Now set your key and start promptjit:\n\n  export BIG_MODEL_API_KEY=...\n  {COMMAND} my-config.json\n\n"
+          "Then point your app at http://127.0.0.1:8400/v1")
 
 
 def ask(host, port, method, path, value=None):
@@ -494,7 +512,7 @@ def control(host, port, command, args):
 def check_audit(config, folder, args):
     """audit verify [HASH]: shows if a line of the audit log was changed, added or removed."""
     if args[:1] != ["verify"] or len(args) > 2:
-        sys.exit(f"usage: {__doc__}")
+        sys.exit(USAGE)
     path = os.path.join(state_dir_of(config, folder), "audit.jsonl")
     lines, last, problems = verify(path, (args[1:] or [None])[0])
     for problem in problems:
@@ -530,16 +548,20 @@ def options(args):
 
 def main():
     args, host, no_auth, keep_days, mode = sys.argv[1:], "127.0.0.1", False, None, None
+    if args[:1] == ["demo"]:
+        return demo.main(args[1:])
     if args[:1] != ["check"]:
         args, host, no_auth, keep_days, mode = options(args)
-    command = "check" if args[:1] == ["check"] else (args[1:2] or [None])[0]
+    command = args[0] if args[:1] in (["check"], ["new"]) else (args[1:2] or [None])[0]
     fits = {None: len(args) == 1, "train": len(args) <= 3, "approve": len(args) <= 3, "rollback": len(args) <= 5, "models": len(args) == 2,
-            "import": len(args) >= 3, "audit": len(args) >= 3, "delete": len(args) >= 3, "check": True}
+            "import": len(args) >= 3, "audit": len(args) >= 3, "delete": len(args) >= 3, "check": True, "new": True}
     if not args or args[0].startswith("-") or not fits.get(command) or mode is not None and command:
-        sys.exit(f"usage: {__doc__}")
+        sys.exit(USAGE)
     try:
         if args[0] == "check":
             return check_logs(args[1:])
+        if args[0] == "new":
+            return new(args[1:])
         with open(args[0]) as f:
             try:
                 config = json.load(f)
