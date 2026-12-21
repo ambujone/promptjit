@@ -216,9 +216,29 @@ The tiny AI answered 124 receipts and 7 of those were wrong. Claude Opus answere
 What this does not show:
 
 - It is one run. In replays of the same answers in other orders the bill usually fell by a little less (about 48%).
-- The bill is calculated from the tokens at list price and excludes discounts. With prompt caching both bills are smaller. The power of the laptop is not counted.
+- The bill is calculated from the tokens at list price and excludes discounts. The [next run](#the-same-receipts-with-claudes-cache) has the bill with caching. The power of the laptop is not counted.
 - The tiny AI started without the usual trial, because there were no 300 new receipts for it. The limit was 10% and a [check](#how-it-decides) sent receipts on when the prices did not add up.
 - With the rules of that day and a limit of 5% a long run would hand this work back to Claude Opus after about 1,000 receipts in the replays and with 10% after about 6,000.
+
+### The same receipts with Claude's cache
+
+On 2026-12-21 the same 187 receipts went once more through promptjit with the same tiny AI. This promptjit [lets Claude cache the prompt](#use-it-with-claude) and checks less once the checks prove the error. The marks were written down first: at least 166 right and less than $1,900 for a million receipts.
+
+| who read the receipts | right | Claude's bill for a million receipts |
+|---|---|---|
+| Claude Opus alone | 169 of 187 | about $9,000 |
+| Claude Opus alone with caching | not run again | about $2,900 (calculated) |
+| promptjit: the tiny AI and Claude Opus with caching | 168 of 187 | about $1,600 |
+
+The bill of the run was $0.29. The tiny AI answered 124 receipts and 7 of those were wrong. Claude Opus answered 63 and 12 of those were wrong. It checked 6 answers of the tiny AI. [All answers of this run](docs/receipts-with-cache.json)
+
+promptjit counts the two savings apart: $0.52 by the tiny AI and $0.42 by caching.
+
+What this does not show:
+
+- It is one run and the bill for a million is calculated from it at list price. The cache was still warm from a practice run and fewer checks fell due than on average. With a cold start and 12 checks it would be about $1,650.
+- The receipts came one after the other. If calls come less than once in five minutes the cache saves nothing.
+- The tiny AI started without the usual trial again.
 
 ## Use it with your app
 
@@ -293,7 +313,7 @@ frugl uses the GPU of the Mac or the NVIDIA GPU. To choose yourself put `"--back
 
 These were the prices of Claude Opus 5.5 on 2026-12-21. Take the current ones from [Anthropic's page](https://platform.claude.com/docs/en/about-claude/pricing).
 
-With this address promptjit also turns on Claude's cache for you. Claude then reads the part of your prompt that repeats at a small part of the price. There is nothing to set and your app does not change. In a live test 20 practice receipts cost $0.095 and the same 20 without the cache $0.194.
+With this address promptjit also turns on Claude's cache for you. Claude then reads the part of your prompt that repeats at a small part of the price. There is nothing to set and your app does not change. [In a live test](#the-same-receipts-with-claudes-cache) 187 receipts cost $0.29 with 168 right. Claude Opus alone without the cache had cost $1.68 with 169 right.
 
 Your app speaks OpenAI's format, which has no way to ask Claude for its cache. So promptjit sends such a call in Anthropic's own format and turns the answer back into OpenAI's format. It does this when all of these hold:
 
