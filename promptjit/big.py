@@ -63,7 +63,7 @@ class Big:
     def chat(self, body, headers, request):
         """Opens the reply to one chat call. body: the call as the app sent it. request: the same call as an object.
 
-        A system prompt that comes often enough goes to Claude with a cache mark. If Claude refuses that form the call goes out as it is.
+        A system prompt that comes often enough goes to Claude with a cache mark. If that does not work the call goes out as it is.
         """
         native = self.cache and claude.translate(request)
         if not native or not claude.long_enough(native):
@@ -73,16 +73,18 @@ class Big:
         if marked:
             sent = {k: v for k, v in headers.items() if k.lower() != "anthropic-version"}
             reply = self.open("POST", "/messages", json.dumps(native).encode(), dict(sent, **{"anthropic-version": claude.VERSION}))
-            if reply.status == 200:
+            found = claude.Reply(reply, request, lambda: self.cache.stop(key), int(time.time()))
+            if reply.status == 200 and found.complete():
                 self.cache.answered(key, started, True)
-            if reply.status in (200, 429) or reply.status >= 500:  # the other errors may come from the translation
-                return claude.Reply(reply, request, lambda: self.cache.stop(key), int(time.time()))
+                return found
+            if reply.status == 429 or reply.status >= 500:  # the other errors may come from the translation
+                return found
             reply.connection.close()
         reply = self.open("POST", "/chat/completions", body, headers)
         if reply.status == 200:
             self.cache.answered(key, started, False)
             if marked and self.cache.refused(key):
-                print("promptjit: Claude refused a call in Anthropic's own format and took it as the app sent it. "
+                print("promptjit: a call to Claude failed in Anthropic's own format and worked as the app sent it. "
                       "Calls with this system prompt are not cached until promptjit restarts", flush=True)
         return reply
 

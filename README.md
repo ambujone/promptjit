@@ -301,7 +301,7 @@ Your app speaks OpenAI's format, which has no way to ask Claude for its cache. S
 - Calls with the same system prompt come often enough. The cache lives 5 minutes after the last use and writing to it costs a quarter more. The calls before it have to show that this pays, so the first call is never cached. A date or a name in the system prompt makes it a new prompt each time it changes.
 - The call sets `max_tokens` and is plain text. Calls with tools, images, `thinking`, several parts in one system message or a cache mark of your own go out as your app sent them. Private calls do too.
 
-If Claude refuses a call in its own format promptjit sends it again as your app sent it. The headers with your rate limits have Anthropic's names on a cached call.
+If a call does not work in Anthropic's own format promptjit sends it again as your app sent it. Both can cost money when Claude did answer the first. The headers with your rate limits have Anthropic's names on a cached call.
 
 ### Use it with OpenRouter
 

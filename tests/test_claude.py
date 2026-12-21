@@ -321,7 +321,6 @@ class Running(unittest.TestCase):
         self.assertEqual(self.ask("card page")[::2], (502, b"<html>bad gateway</html>"))
         self.assertEqual(self.paths(), ["messages"] * 3)  # a second try would only add to the load
         self.assertEqual(self.group()["big_model"]["errors"], {"429": 1, "529": 1, "502": 1})
-        self.assertEqual(self.ask("card nonsense")[0], 502)
 
     def test_a_call_that_claude_refuses_in_its_own_format_goes_out_as_it_is(self):
         self.warm()
@@ -330,6 +329,13 @@ class Running(unittest.TestCase):
         self.assertEqual(self.claude.seen[-1][2], request("card odd"))
         self.ask()
         self.assertEqual(self.paths(), ["messages", "chat/completions", "messages"])  # one odd call does not end the caching
+
+    def test_a_reply_that_cannot_be_turned_into_openais_format_is_asked_for_again(self):
+        self.warm()
+        status, _, body = self.ask("card nonsense")
+        self.assertEqual((status, json.loads(body)["id"]), (200, "msg_o"))
+        self.ask()
+        self.assertEqual(self.paths(), ["messages", "chat/completions", "messages"])
 
     def test_a_prompt_that_never_works_in_the_own_format_is_not_tried_again(self):
         self.claude.refuses = True
