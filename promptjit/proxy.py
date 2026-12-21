@@ -26,10 +26,12 @@ from .engine import Group
 from .guard import label, shape, unnumbered
 from .local import LocalError, OldFrugl
 from .redact import Redactor
-from .train import TrainError, split
+from .train import LATEST, TrainError, split
+from .words import WordModel
 
 MAX_SHADOW_JOBS = 64  # more shadow calls than this may not wait for the small model. The rest is not compared
 MAX_SHAPES = 20
+GAIN = 0.1  # share of all calls that a new word model must take over from the big model to replace the one that serves
 MAX_POINTS = 1000  # about the most that one chart of the dashboard gets
 PAGE = os.path.join(os.path.dirname(__file__), "dashboard.html")
 CHAT = "/v1/chat/completions"
@@ -42,12 +44,12 @@ ADMIN = ("/train", "/approve", "/rollback")  # the routes that change which mode
 TRAINING = dict.fromkeys(("state", "started", "ended", "examples", "context", "step", "steps", "loss", "seconds_left", "held_out", "error"))
 
 
-def _run(pool, function, *args):
+def _run(pool, function, *args, **more):
     """Runs a background job. An error in it is printed and does not reach the app."""
     def done(job):
         if not job.cancelled() and job.exception():
             traceback.print_exception(None, job.exception(), job.exception().__traceback__)
-    pool.submit(function, *args).add_done_callback(done)
+    pool.submit(function, *args, **more).add_done_callback(done)
 
 
 def private(headers):
@@ -98,8 +100,10 @@ class Entry:
         self.answered = set(answered)  # keys of the messages whose answers may train a model
         self.before_wait = (state or {}).get("before_wait", 0)  # answered messages when a model was last allowed to try
         self.training = (state or {}).get("training") or dict(state="collecting")
-        if self.training["state"] in BUSY:
-            self.training["state"] = "stopped"
+        self.word_training = (state or {}).get("word_training") or dict(state="collecting")
+        for job in (self.training, self.word_training):
+            if job["state"] in BUSY:
+                job["state"] = "stopped"
         self.trained = (state or {}).get("trained")  # the folder of the model that promptjit trained
         if self.trained and not os.path.isdir(self.trained):
             self.trained = None
@@ -151,8 +155,9 @@ class Entry:
             if len(move) == 3:  # the engine has no clock
                 move.append(time.time())
         return dict(fixed=self.fixed, shapes=self.shapes, group=vars(self.group), trained=self.trained, training=self.training,
-                    before_wait=self.before_wait, train_seconds=self.train_seconds, since=self.since, versions=self.versions, held=self.held,
-                    audited=self.audited, big_model=self.big_model, lines=self.lines, unwritten=self.unwritten, cacheable=self.cacheable)
+                    word_training=self.word_training, before_wait=self.before_wait, train_seconds=self.train_seconds, since=self.since,
+                    versions=self.versions, held=self.held, audited=self.audited, big_model=self.big_model, lines=self.lines,
+                    unwritten=self.unwritten, cacheable=self.cacheable)
 
     def arrive(self):
         """Notes one call. Returns the tokens that the big model would read from its cache for it if it answered every call."""
@@ -203,24 +208,35 @@ class Entry:
         """The version of the model that may try or serve, or None."""
         return versions.find(self.versions, self.files) if self.local else None
 
-    def train_at(self, after, again_after, own=False):
+    def busy(self):
+        """Whether a training of this group has not ended."""
+        return self.training["state"] in BUSY or self.word_training["state"] in BUSY
+
+    def words_try(self):
+        """Whether a word model may try or serves."""
+        return isinstance(self.local, WordModel) and self.group.phase in ("shadow", "pending", "live")
+
+    def train_at(self, after, again_after, own=False, words=False):
         """How many separate messages start the next training by themselves, or None if only the user can.
 
         own: the messages are the user's own records. A training that counted other ones says nothing about them.
+        words: the next word model, which never waits for the user.
         """
-        if self.training["state"] == "failed":
+        job = self.word_training if words else self.training
+        if job["state"] == "failed" and not words:
             return None
-        before = self.training.get("messages") if self.training.get("own", False) == own else None  # at the start of the last one that ended
+        before = job.get("messages") if job.get("own", False) == own else None  # at the start of the last one that ended
         if before is None:
-            return after
+            return LATEST if words else after
         # A model that served and was moved back needs messages from after that. A refused one needs far more of all kinds.
-        return self.before_wait + again_after if self.group.proof and self.training["state"] != "refused" else 2 * before
+        refused = before > self.before_wait if words else job["state"] == "refused"
+        return self.before_wait + again_after if self.group.proof and not refused and not self.words_try() else 2 * before
 
 
 class Proxy:
     def __init__(self, big, store, settings, default, new_local, hot_after=50, model=None, trainer=None, train_after=(2000, 500), seed=None,
                  price=None, hourly=None, spend_per_day=None, redactor=None, keep_days=None, state_dir=None,
-                 manual=False, own=False):
+                 manual=False, own=False, word_trainer=None):
         """settings: a list of Settings. default: the Settings of all other groups. new_local: folder -> Local.
 
         price: the big model's {"input", "output"} dollars for one million tokens, or None. hourly: the dollars that an hour of the small model costs, or None.
@@ -230,6 +246,7 @@ class Proxy:
         state_dir: the folder of the audit log and of the reports on models from the config. Without it neither is written.
         manual: a model that passes its trial waits for approve() instead of serving.
         own: models learn from the user's own records only. The big model's answers are then only compared with theirs.
+        word_trainer: makes the first model of a group, see words.py. trainer: makes the later ones with frugl. Without the first none is made.
         """
         self.audit = Audit(os.path.join(state_dir, "audit.jsonl")) if state_dir else None
         self.audit_fails = False  # the last line could not be written
@@ -241,8 +258,10 @@ class Proxy:
         self.lock = threading.Lock()  # guards the entries, the store and the counters below
         self.ungrouped = self.private = self.shadow_jobs = 0
         self.shadows, self.checks, self.trainings = ThreadPoolExecutor(1), ThreadPoolExecutor(4), ThreadPoolExecutor(1)
+        self.word_trainings = ThreadPoolExecutor(1)  # a word model takes seconds and does not wait for the training of another group
         self.new_local, self.locals = new_local, {}  # the running local servers by model folder
-        self.trainer, self.train_after, self.own = trainer, train_after, own
+        self.testing = set()  # those of new models that no group uses yet
+        self.word_trainer, self.trainer, self.train_after, self.own = word_trainer, trainer, train_after or (None, 500), own
         self.closing = threading.Event()
         self.spend = None if spend_per_day is None else Spend(spend_per_day, store.spent_since(Spend.start_of_today(), price))
         self.entries = {}
@@ -252,7 +271,7 @@ class Proxy:
         found = {name: (state["fixed"], state) for name, state in store.groups().items()}
         found.update({name: (prompts.split(json.loads(request))[0], None) for name, request in store.imported_groups().items()})
         for name, (fixed, state) in found.items():
-            answered = {key for key, _, _ in store.answers(name, own)} if trainer else ()
+            answered = {key for key, _, _ in store.answers(name, own)} if word_trainer else ()
             self.entries[name] = self._entry(name, fixed, state, answered, store.totals(name))
         for entry in self.entries.values():  # an older promptjit kept the keys and labels as they were
             entry.shapes = list(dict.fromkeys(unnumbered(self.redactor.start().text(s)) for s in entry.shapes))
@@ -279,7 +298,7 @@ class Proxy:
                 except sqlite3.Error:
                     traceback.print_exc()  # it tries again the next day
                     continue
-                if self.trainer:
+                if self.word_trainer:
                     for name, entry in self.entries.items():
                         entry.answered = {key for key, _, _ in self.store.answers(name, self.own)}
 
@@ -432,9 +451,10 @@ class Proxy:
 
     def close(self):
         self.closing.set()
-        if self.trainer:
-            self.trainer.stop()
-        self.trainings.shutdown(wait=True, cancel_futures=True)
+        for trainer, pool in ((self.word_trainer, self.word_trainings), (self.trainer, self.trainings)):
+            if trainer:
+                trainer.stop()
+            pool.shutdown(wait=True, cancel_futures=True)
         for local in self.locals.values():
             local.stop()
         for pool in (self.shadows, self.checks):
@@ -607,20 +627,40 @@ class Proxy:
     # Training
 
     def _answered(self, name, entry, key):
-        """Notes one more answer of the big model. Enough of them start a training if no model may try."""
-        if self.trainer is None:
+        """Notes one more answer of the big model. Enough of them start a training if no model may try.
+
+        A word model does not hold up the training with frugl. When it serves it makes way for a better word model too,
+        unless a person approves the models.
+        """
+        if self.word_trainer is None:
             return
         if not self.own:
             entry.answered.add(key)
         if entry.group.phase != "waiting":
             entry.before_wait = len(entry.answered)
-        need = entry.train_at(*self.train_after, self.own)
-        if entry.group.phase == "waiting" and entry.training["state"] not in BUSY and need is not None and len(entry.answered) >= need:
+        if entry.busy():
+            return
+
+        def due(words):
+            need = entry.train_at(*self.train_after, self.own, words)
+            return need is not None and len(entry.answered) >= need
+        waiting = entry.group.phase == "waiting"
+        frugl = self.trainer is not None and (waiting or entry.words_try()) and due(False)
+        grow = entry.group.phase == "live" and entry.words_try() and not entry.group.approval and not frugl
+        if (waiting or grow) and due(True):
+            self._queue(name, entry, words=True, then_frugl=frugl)
+        elif frugl:
             self._queue(name, entry)
 
-    def _queue(self, name, entry):
-        entry.training = dict(state="queued", messages=entry.training.get("messages"), own=entry.training.get("own", False), started=time.time())
-        _run(self.trainings, self._train, name, entry)
+    def _queue(self, name, entry, words=False, **how):
+        """how: the other arguments of _train()."""
+        last = entry.word_training if words else entry.training
+        job = dict(state="queued", messages=last.get("messages"), own=last.get("own", False), started=time.time())
+        if words:
+            entry.word_training = job
+        else:
+            entry.training = job
+        _run(self.word_trainings if words else self.trainings, self._train, name, entry, words, **how)
 
     def _find(self, wanted):
         """(id, entry) of the group with this name or id. None fits when there is just one group. Use it under the lock."""
@@ -637,14 +677,17 @@ class Proxy:
         team: the team whose key the request carried, for the audit log.
         """
         with self.lock:
-            if self.trainer is None:
+            if self.word_trainer is None:
                 raise TrainError("the config has no train part")
             name, entry = self._find(wanted)
-            if entry.training["state"] in BUSY:
+            if entry.busy():
                 raise TrainError("a training of this group runs already")
             with self._by_hand(name, entry):
                 self._line(entry, "train", group=name, team=team)
-            self._queue(name, entry)
+            if self.trainer:
+                self._queue(name, entry)
+            else:
+                self._queue(name, entry, words=True, by_hand=True)
             self._save(name, entry)
             return name
 
@@ -707,6 +750,10 @@ class Proxy:
                     entry.local, entry.files = local, files
                     entry.trained = None if target["folder"] == entry.settings.model else target["folder"]
                     entry.held, group.approval = False, self.manual
+                    if isinstance(local, WordModel):  # the user wants this one, so the next training waits for twice the messages of now
+                        for job in (entry.training, entry.word_training):
+                            if job.get("messages"):
+                                job["messages"] = len(entry.answered)
                     if model == target["model_id"]:
                         proof = {k: target["trial"][k] for k in ("calls", "wrong", "separate", "rate", "bound")} if target["trial"] else None
                         group.serve(model, *target["live"], target["answers"], proof, reason)
@@ -724,20 +771,25 @@ class Proxy:
                                      versions=[{k: v for k, v in version.items() if k not in versions.PRIVATE} for version in reversed(entry.versions)])
                                 for name, entry in self.entries.items()])
 
-    def _train(self, name, entry):
+    def _train(self, name, entry, words=False, then_frugl=False, by_hand=False):
+        """words: a word model and not one of frugl. then_frugl: frugl trains right after it. by_hand: the user asked for it."""
+        messages = len(entry.answered)
+
         def report(**now):
             with self.lock:
-                entry.training.update(now)
+                (entry.word_training if words else entry.training).update(now)
                 self._save(name, entry)
 
         def failed(error):
+            if words:  # it tries again with twice the messages
+                return report(state="refused", error=error, messages=messages, own=self.own, ended=time.time())
             report(state="failed", error=error, ended=time.time())
             title = entry.settings.name or name
             print(f"promptjit: the training of {title} failed and the big model goes on: {error}\n"
                   f"Once that is fixed start it again with: {COMMAND} CONFIG train \"{title}\"", flush=True)
         started = time.monotonic()
         try:
-            report(**self._compile(name, entry, report), ended=time.time())
+            report(**self._compile(name, entry, report, words, by_hand), ended=time.time())
         except TrainError as e:
             if self.closing.is_set():
                 report(state="stopped", error=str(e), ended=time.time())
@@ -749,9 +801,11 @@ class Proxy:
         finally:
             with self.lock:
                 entry.train_seconds += time.monotonic() - started
+                if then_frugl and not self.closing.is_set():
+                    self._queue(name, entry)
                 self._save(name, entry)
 
-    def _compile(self, name, entry, report):
+    def _compile(self, name, entry, report, words, by_hand):
         """Trains a new model, tries it on the held-out calls and swaps it in. Returns how it ended."""
         settings = entry.settings
         with self.lock:
@@ -765,36 +819,65 @@ class Proxy:
         chats = [settings.small(r)["messages"] + [dict(role="assistant", content=a)] for _, r, a in rows]
         with self.lock:
             number = versions.next_number(entry.versions)
-        made = self.trainer.train(chats, re.sub(r"\W+", "-", settings.name or name) + f"-v{number}", report)
+        made = (self.word_trainer if words else self.trainer).train(chats, re.sub(r"\W+", "-", settings.name or name) + f"-v{number}", report)
         folder = made.pop("folder")
 
         report(state="testing", seconds_left=None)
+        with self._testing(folder) as local:
+            serving = entry.local if words and entry.words_try() else None
+            results = [(key, *self._try(settings, local, request, shapes, answer)) for key, request, answer in held_out]
+            before = [self._try(settings, serving, request, shapes, answer)[0] for _, request, answer in held_out if serving]
+            held_out = dict(calls=len(results), wrong=sum(w for _, _, w in results))
+            files, model = local.version(), settings.model_id(local)
+            with self.lock:
+                threshold, reason = entry.group.pick(results), None
+                if threshold is None:
+                    reason = "refused: wrong too often on the held-out messages even when it is sure"
+                elif words and not by_hand and not self._better(entry, serving, before, [d for _, d, _ in results], threshold):
+                    reason = "refused: it would not do much more than the model that may try or serves"
+                good = reason is None
+                made.update(held_out=held_out, imported=sum(key in imported for key, _, _ in rows),
+                            own=sum(key in own for key, _, _ in rows), learn_from="own" if self.own else "all")
+                version = versions.add(entry.versions, number, folder, files, "trained", os.path.join(folder, "report"), training=made)
+                if not good:
+                    version.update(status="refused", reason=reason)
+                self._line(entry, "trained", group=name, version=number, folder=folder, status=version["status"], data_sha256=made["data_sha256"],
+                           examples=made["examples"], held_out=held_out)
+                self._changed(entry, version)
+                if good:
+                    self._leave(entry, f"version {number} is on trial")
+                    entry.local, entry.files, entry.trained = local, files, folder
+                    # Old logs are never proof in the trial, even the messages that the training left out
+                    entry.group.new_model(model, results, {key for key, _, _ in rows} | imported)
+            return dict(state="swapped in" if good else "refused", messages=messages, own=self.own, held_out=held_out)
+
+    @contextlib.contextmanager
+    def _testing(self, folder):
+        """The running server of a new model. It is not stopped as unused before the test ends."""
         with self.lock:
             local = self._local(folder)
+            self.testing.add(local)
         try:
-            results = [(key, *self._try(settings, local, request, shapes, answer)) for key, request, answer in held_out]
-        except TrainError:
+            yield local
+        finally:
+            with self.lock:
+                self.testing.remove(local)
             self._drop_unused()
-            raise
-        held_out = dict(calls=len(results), wrong=sum(w for _, _, w in results))
-        files, model = local.version(), settings.model_id(local)
-        with self.lock:
-            good = entry.group.pick(results) is not None
-            made.update(held_out=held_out, imported=sum(key in imported for key, _, _ in rows),
-                        own=sum(key in own for key, _, _ in rows), learn_from="own" if self.own else "all")
-            version = versions.add(entry.versions, number, folder, files, "trained", os.path.join(folder, "report"), training=made)
-            if not good:
-                version.update(status="refused", reason="refused: wrong too often on the held-out messages even when it is sure")
-            self._line(entry, "trained", group=name, version=number, folder=folder, status=version["status"], data_sha256=made["data_sha256"],
-                       examples=made["examples"], held_out=held_out)
-            self._changed(entry, version)
-            if good:
-                self._leave(entry, f"version {number} is on trial")
-                entry.local, entry.files, entry.trained = local, files, folder
-                # Old logs are never proof in the trial, even the messages that the training left out
-                entry.group.new_model(model, results, {key for key, _, _ in rows} | imported)
-        self._drop_unused()
-        return dict(state="swapped in" if good else "refused", messages=messages, own=self.own, held_out=held_out)
+
+    @staticmethod
+    def _better(entry, serving, before, after, threshold):
+        """Whether a new word model may take the place of what the group has now.
+
+        serving: the word model that it was compared with, if any. before, after: the doubts of the two on the same messages. These are
+        mostly calls that the old one was unsure about, so what it gains there counts for that share of all calls.
+        """
+        group = entry.group
+        if group.phase in ("cold", "waiting"):
+            return True
+        if group.phase != "live" or entry.local is not serving:
+            return False
+        more = sum(d <= threshold for d in after) - sum(d <= group.threshold for d in before)
+        return group.live_unsure / max(1, group.live_calls) * more / len(after) >= GAIN
 
     def _try(self, settings, local, request, shapes, answer):
         """(doubt, wrong) of the new model on one held-out call. The server may need time to start or fail once."""
@@ -820,7 +903,7 @@ class Proxy:
         """Stops the servers that no group uses, after the calls that they are answering."""
         with self.lock:
             keep = {s.model for s in self.settings if self._unused(s)}
-            used = [e.local for e in self.entries.values()]
+            used = [e.local for e in self.entries.values()] + list(self.testing)
             dropped = [self.locals.pop(f) for f, local in list(self.locals.items()) if local not in used and f not in keep]
         for local in dropped:
             local.stop(finish=True)
@@ -830,15 +913,18 @@ class Proxy:
             groups = []
             for name, entry in self.entries.items():
                 local, training = entry.local, None
-                if self.trainer:
-                    need = None if entry.training["state"] in BUSY else entry.train_at(*self.train_after, self.own)
-                    training = dict(TRAINING, **{k: v for k, v in entry.training.items() if k in TRAINING}, answers=len(entry.answered), need=need,
-                                    learn_from="own" if self.own else "all")
+                if self.word_trainer:
+                    words = not self.trainer or entry.word_training["state"] in BUSY
+                    job = entry.word_training if words else entry.training
+                    need, words_need = (None if entry.busy() else entry.train_at(*self.train_after, self.own, w) for w in (words, True))
+                    training = dict(TRAINING, **{k: v for k, v in job.items() if k in TRAINING}, answers=len(entry.answered), need=need,
+                                    learn_from="own" if self.own else "all", kind="words" if words else "frugl", words_need=words_need)
                 groups.append(dict(
                     id=name, name=entry.settings.name or entry.fixed[:80], **entry.group.report(),
                     wrong_means=entry.settings.guard.wrong_means,
                     big_model=entry.big_report(),
                     model=local and local.model,
+                    model_kind=local and ("words" if isinstance(local, WordModel) else "frugl"),
                     version=(entry.current() or {}).get("version"),
                     training=training,
                     moves=[dict(call=c, phase=p, reason=r, time=t) for c, p, r, t in entry.state()["group"]["moves"]],

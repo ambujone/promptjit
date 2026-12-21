@@ -29,6 +29,7 @@ from .proxy import Proxy, Settings, serve
 from .redact import Redactor, read_patterns
 from .store import Store
 from .train import AFTER, LATEST, Trainer
+from .words import WordModel, WordTrainer
 
 KEYS = {"port", "state_dir", "big_model", "frugl", "frugl_args", "local_timeout", "hot_after", "limit", "groups", "train", "local_cost_per_hour",
         "team_keys", "calls_per_minute", "spend_per_day", "redact", "keep_days", "approve"}
@@ -83,6 +84,12 @@ def days_of(value):
     if type(value) not in (int, str) or not str(value).isdigit() or int(value) < 1:
         raise ValueError("keep_days must be a whole number of days, 1 or more")
     return int(value)
+
+
+def after_of(config):
+    """The separate messages that start a training: the one with frugl, or that of a word model when there is no base model."""
+    train = config.get("train")
+    return LATEST if train is not None and "base" not in train else (train or {}).get("after", AFTER)
 
 
 def private_of(group):
@@ -143,7 +150,7 @@ def policy(config, manual, redactor):
                 **{k: config.get(k) for k in ("team_keys", "calls_per_minute", "spend_per_day", "redact", "keep_days")},
                 big_model={k: big.get(k) for k in ("base_url", "model")},
                 groups=[{k: hidden.request(g.get(k)) for k in sorted(GROUP_KEYS)} for g in config.get("groups", [])],
-                train={k: v for k, v in (config.get("train") or {}).items() if k != "args"} or None)
+                train=config.get("train") and {k: v for k, v in config["train"].items() if k != "args"})
 
 
 def on_gpu(args):
@@ -181,7 +188,7 @@ def build(config, folder, admins=()):
     frugl, settings, own = config.get("frugl", "frugl"), [], own_only(config)
     if os.sep in frugl:
         frugl = path(frugl)
-    if not shutil.which(frugl) and (config.get("train") or any(g.get("model") for g in config.get("groups", []))):
+    if not shutil.which(frugl) and ("base" in (config.get("train") or {}) or any(g.get("model") for g in config.get("groups", []))):
         raise ValueError(f"there is no program {frugl}. Install it with: brew install ambujone/tap/frugl. "
                          "Or set \"frugl\" in the config to the full path of the one that you downloaded")
     store = Store(state_dir)
@@ -196,6 +203,9 @@ def build(config, folder, admins=()):
     train, trainer = config.get("train"), None
     if train is not None:
         known(train, TRAIN_KEYS, "train")
+        if "base" not in train and {"after", "args"} & set(train):
+            raise ValueError('after and args of train are for frugl and need "base", the folder of a base model')
+    if train and "base" in train:
         if train.get("after", LATEST) < LATEST:
             raise ValueError(f"train needs at least {LATEST} messages, after is too small")
         if not os.path.isfile(os.path.join(path(train["base"]), "tokenizer.json")):
@@ -204,11 +214,14 @@ def build(config, folder, admins=()):
         trainer = Trainer(frugl, os.path.realpath(path(train["base"])), on_gpu(train.get("args", [])), state_dir, [key_env or ""])
 
     def new_local(folder):
+        if WordModel.is_in(folder):
+            return WordModel(folder)
         return Local(frugl, folder, on_gpu(config.get("frugl_args", [])), state_dir, config.get("local_timeout", 20), [key_env or ""])
     upstream = Big(big["base_url"], key, big.get("timeout", 120), fixed)
     proxy = Proxy(upstream, store, settings, Settings(None, "", limit, Guard(), None, None), new_local, config.get("hot_after", 50),
-                  big["model"], trainer, (train.get("after", AFTER), train.get("again_after", 500)) if train else None, price=price, hourly=hourly,
-                  spend_per_day=spend, redactor=redactor, keep_days=keep_days, state_dir=state_dir, manual=manual, own=own)
+                  big["model"], trainer, None if train is None else (after_of(config), train.get("again_after", 500)), price=price, hourly=hourly,
+                  spend_per_day=spend, redactor=redactor, keep_days=keep_days, state_dir=state_dir, manual=manual, own=own,
+                  word_trainer=None if train is None else WordTrainer(state_dir, [key_env or ""]))
     proxy.note_settings(dict(policy(config, manual, redactor), **({"admins": admins} if admins else {})))
     return proxy
 
@@ -223,7 +236,7 @@ def warnings_of(config):
     if maker:
         yield (f"the small model learns from the answers of a model by {maker}, which limits that in its terms, so read "
                '"Terms of the big model" in SECURITY.md')
-    small = config.get("train") is not None or any(g.get("model") for g in config.get("groups", []))
+    small = "base" in (config.get("train") or {}) or any(g.get("model") for g in config.get("groups", []))
     if small and "cuda" in on_gpu(config.get("frugl_args", [])) and not shutil.which("nvcc"):
         if shutil.which("nvcc", path=CUDA):
             yield f'nvcc is in {CUDA} but that folder is not on the PATH. Stop promptjit, run export PATH="$PATH:{CUDA}" and start it again'
@@ -286,7 +299,7 @@ def import_records(config, folder, path, asked):
     def settings_of(fixed):
         group = next((g for g in config.get("groups", []) if g.get("match", "") in fixed), {})
         return group.get("name"), Guard(check_of(group, folder)), private_of(group)
-    own, after, redactor = own_only(config), (config.get("train") or {}).get("after", AFTER), redactor_of(config, folder)
+    own, after, redactor = own_only(config), after_of(config), redactor_of(config, folder)
     store = store_to_import(config, folder)
     try:
         added = records.load(store, path, asked["question"], asked["answer"], system, asked.get("group"), config.get("big_model", {}).get("model"),
@@ -313,7 +326,7 @@ def import_logs(config, folder, paths):
     try:
         calls = kept(read(paths, broken), redactor, lambda fixed: private_of(group_of(fixed)), private)
         added = check.load(store, calls, config.get("big_model", {}).get("model"), lambda fixed: group_of(fixed).get("name"),
-                           (train or {}).get("after", AFTER), own=own_only(config))
+                           after_of(config), own=own_only(config))
     finally:
         store.close()
     for line in broken:
@@ -332,7 +345,7 @@ def next_steps(config):
     if train is None:
         print("Add a train part to the config so that promptjit can train on them.")
         return
-    print(f"Start promptjit. A group trains by itself once it has {train.get('after', AFTER):,} separate messages and the big model "
+    print(f"Start promptjit. A group trains by itself once it has {after_of(config):,} separate messages and the big model "
           f"answered {config.get('hot_after', 50)} new calls of it.")
     print(f"To train one now: {COMMAND} {sys.argv[1]} train GROUP")
     print("The small model still has to pass the trial on new calls before it answers any.")

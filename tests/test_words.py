@@ -1,0 +1,282 @@
+"""Word models: the first small model of a group, made and used without frugl."""
+import json
+import os
+import random
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+from promptjit.engine import Group
+from promptjit.forecast import Words
+from promptjit.guard import Guard
+from promptjit.local import LocalError
+from promptjit.proxy import Entry, Proxy, Settings
+from promptjit.train import TrainError
+from promptjit.words import FILE, WordModel, WordTrainer, lines, pairs_of
+from . import test_proxy
+from .test_proxy import EMAIL, HERE, KEY, SYSTEM, ProxyTest
+
+KINDS = ("refund", "card", "transfer")
+
+
+def chat(text, answer):
+    return [dict(role="system", content=SYSTEM), dict(role="user", content=text), dict(role="assistant", content=answer)]
+
+
+class Labels(unittest.TestCase):
+    def test_free_text_json_and_a_single_answer_get_no_word_model(self):
+        for name, answer in (("free text", lambda i: f"Dear customer {i}, your card is on its way."), ("JSON", lambda i: '{"kind": "refund"}'),
+                             ("several lines", lambda i: f"{KINDS[i % 3]}\nbecause"), ("one answer", lambda i: "refund"),
+                             ("long", lambda i: KINDS[i % 3] * 20), ("labels and some text", lambda i: KINDS[i % 3] if i % 10 else f"I cannot say {i}"),
+                             ("numbers", lambda i: str(i))):
+            with self.subTest(name), self.assertRaisesRegex(TrainError, "no labels"):
+                pairs_of([chat(f"text {i}", answer(i)) for i in range(300)])
+
+    def test_the_spellings_of_a_label_are_one(self):
+        found = pairs_of([chat(f"text {i}", ("Refund", "refund.", "Refund", "card")[i % 4]) for i in range(300)] + [chat("odd", "a\nb")])
+        self.assertEqual((len(found), {answer for _, answer in found}, found[1]), (300, {"Refund", "card"}, ("text 1", "Refund")))
+
+
+class Model(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = folder.name
+        rng = random.Random(0)
+        self.pairs = [(f"{KINDS[i % 3]} {rng.choice(('today', 'now', 'é'))} {i}", KINDS[i % 3]) for i in range(300)]
+
+    def read(self, folder):
+        model = WordModel(folder)
+        model._read()
+        return model
+
+    def test_the_file_is_json_and_gives_the_same_answers(self):
+        words = Words(self.pairs)
+        with open(os.path.join(self.folder, FILE), "w") as f:
+            f.write("\n".join(lines(words)) + "\n")
+        with open(os.path.join(self.folder, FILE)) as f:
+            self.assertEqual(json.loads(f.readline())[0], sorted(KINDS))
+        model = self.read(self.folder)
+        for text in ("refund now", "my card", "é", "nothing known"):
+            answer, doubt, usage = model.ask(dict(messages=chat(text, "")[:2]))
+            self.assertEqual(answer, words.answer(text)[0])
+            self.assertAlmostEqual(doubt, words.answer(text)[1], 3)
+            self.assertEqual(usage["total_tokens"], usage["prompt_tokens"] + usage["completion_tokens"])
+
+    def test_a_broken_file_gives_no_answer(self):
+        with open(os.path.join(self.folder, FILE), "w") as f:
+            f.write('[["a", "b"], [0, 0]]\n["word", 1.0, [0.')
+        model = self.read(self.folder)
+        self.assertIsNone(model.port)
+        with self.assertRaisesRegex(LocalError, "cannot be read"):
+            model.ask(dict(messages=chat("a", "")[:2]))
+
+    def test_the_trainer_hides_the_key_and_names_a_failure(self):
+        chats = [chat(*pair) for pair in self.pairs]
+        with mock.patch.dict(os.environ, BIG_KEY=KEY):
+            trainer = WordTrainer(self.folder, ["BIG_KEY"])
+        self.assertNotIn(KEY, trainer.env.values())
+        made = trainer.train(chats, "sorting-v1", lambda **now: None)
+        self.assertEqual((made["examples"], made["left_out"], os.listdir(made["folder"])), (300, 0, [FILE]))
+        self.assertEqual(os.stat(os.path.join(made["folder"], FILE)).st_mode & 0o777, 0o600)
+        self.assertEqual(self.read(made["folder"]).ask(dict(messages=chat("a card", "")[:2]))[0], "card")
+        with mock.patch("sys.executable", "/usr/bin/false"), self.assertRaisesRegex(TrainError, "exit code 1"):
+            trainer.train(chats, "sorting-v2", lambda **now: None)
+        trainer.stop()
+        with self.assertRaisesRegex(TrainError, "promptjit stopped"):
+            trainer.train(chats, "sorting-v2", lambda **now: None)
+        self.assertEqual(len(os.listdir(trainer.models)), 1)
+
+
+class WhenToTrain(unittest.TestCase):
+    def entry(self, phase="waiting", **words):
+        entry = Entry(Settings("all", "", 0.05, Guard(), None, None), SYSTEM, 0, None)
+        entry.group.phase, entry.local = phase, mock.Mock(spec=WordModel)
+        entry.word_training.update(words)
+        return entry
+
+    def test_the_next_word_model_waits_for_new_messages(self):
+        entry = self.entry()
+        self.assertEqual(entry.train_at(2000, 500, words=True), 300)
+        entry.word_training.update(state="refused", messages=300)  # on the held-out messages
+        self.assertEqual(entry.train_at(2000, 500, words=True), 600)
+        entry.word_training.update(state="swapped in", messages=600)
+        entry.before_wait, entry.group.proof = 1500, dict(calls=150)
+        self.assertEqual(entry.train_at(2000, 500, words=True), 2000)  # its model served and was moved back
+        entry.word_training.update(state="refused", messages=2000)  # and the one after it was refused
+        self.assertEqual(entry.train_at(2000, 500, words=True), 4000)
+
+    def test_a_word_model_that_serves_holds_up_no_training_with_frugl(self):
+        entry = self.entry("live", state="swapped in", messages=300)
+        entry.before_wait, entry.group.proof = 1900, dict(calls=150)
+        self.assertEqual(entry.train_at(2000, 500), 2000)
+        entry.training.update(state="swapped in", messages=2000)
+        self.assertEqual(entry.train_at(2000, 500), 4000)
+
+    def test_a_word_model_makes_way_only_for_one_that_does_much_more(self):
+        entry = self.entry("live")
+        entry.group.threshold, entry.group.live_calls, entry.group.live_unsure = 0.1, 100, 50
+        before = [0.5] * 150
+        self.assertTrue(Proxy._better(entry, entry.local, before, [0.01] * 30 + [0.5] * 120, 0.1))  # 30 of 150 on half of the calls
+        self.assertFalse(Proxy._better(entry, entry.local, before, [0.01] * 29 + [0.5] * 121, 0.1))
+        self.assertFalse(Proxy._better(entry, mock.Mock(), before, [0.01] * 150, 0.1))  # another model serves by now
+        entry.group.phase = "waiting"
+        self.assertTrue(Proxy._better(entry, None, [], [0.01] * 150, 0.1))
+
+
+class Sorting(ProxyTest):
+    """A proxy with a word model. The big model answers with the first word of a message, which is one of KINDS here."""
+
+    def start(self, train=None, **more):
+        self.model = self.folder.name  # no model folder from the config
+        settings = dict(groups=[dict(name="sorting", match="Sort the")], frugl="no-frugl-here", train=train or {})
+        super().start(**dict(settings, **more))
+
+    def message(self, i):
+        return f"{KINDS[i % 3]} {self.word(i)}"
+
+    def send(self, start, stop, message=None):
+        """Sends the messages and returns how many the small model answered. Each trial call is compared before the next one."""
+        small = 0
+        for i in range(start, stop):
+            groups = self.status()["groups"]
+            progress = groups and (groups[0]["shadow_progress"] or {}).get("calls")
+            text, local = self.answer((message or self.message)(i))
+            self.assertEqual(text, (message or self.message)(i).split()[0])
+            small += local
+            if groups and progress is not None:
+                self.wait(lambda: (g := self.group())["phase"] != "shadow" or g["shadow_progress"]["calls"] > progress)
+        return small
+
+    def ends(self, state="swapped in"):
+        self.wait(lambda: self.group()["training"]["state"] in ("swapped in", "refused", "failed"), 30)
+        self.assertEqual(self.group()["training"]["state"], state, self.group()["training"])
+
+    def serve(self, **more):
+        """Starts promptjit and sends calls until a word model serves."""
+        self.start(**more)
+        self.send(0, 300)
+        self.ends()
+        self.send(300, 450)
+
+
+class WithoutFrugl(Sorting):
+    def test_it_trains_and_serves_without_frugl(self):
+        self.start()
+        self.send(0, 299)
+        training = self.group()["training"]
+        self.assertEqual((training["state"], training["kind"], training["answers"], training["need"]), ("collecting", "words", 299, 300))
+        self.send(299, 300, lambda i: f"refund for {EMAIL} please")
+        self.ends()
+        group = self.group()
+        self.assertEqual((group["phase"], group["model_kind"], group["training"]["held_out"]), ("shadow", "words", dict(calls=150, wrong=0)))
+        self.assertEqual(self.send(0, 300), 0)  # known from the training or the held-out calls, so they prove nothing
+        self.assertEqual(self.group()["shadow_progress"]["separate"], 1)  # 299, which the first round left out
+        self.send(300, 449)
+        self.assertEqual((self.group()["phase"], self.group()["takeover_proof"]["separate"]), ("live", 150))
+        self.assertGreater(self.send(500, 530), 25)
+
+        with open(os.path.join(group["model"], FILE)) as f:
+            text = f.read()
+        self.assertIn("refund", text)
+        self.assertNotIn("example", text)
+        with open(os.path.join(group["model"], "report.md")) as f:
+            self.assertIn("a word model that promptjit made", f.read())
+        self.stop()
+        self.start()
+        self.assertGreater(self.send(530, 560), 25)
+        self.assertIn("version 1: serving", self.cli("models").stdout)
+
+        self.stop()
+        with open(os.path.join(group["model"], FILE), "w") as f:
+            f.write("[")
+        self.start(wait=False)
+        self.assertEqual([self.answer(self.message(i)) for i in range(3)], [(kind, False) for kind in KINDS])
+        self.assertIn("cannot be read", self.status()["local_servers"][group["model"]]["last_line"])
+        self.stop()
+        deleted = subprocess.run([sys.executable, "-m", "promptjit", os.path.join(self.folder.name, "config.json"), "delete", "--group", "sorting"],
+                                 cwd=os.path.dirname(HERE), capture_output=True, text=True).stdout
+        self.assertIn("1 trained model", deleted)
+        self.assertFalse(os.path.exists(group["model"]))
+
+    def test_a_new_topic_goes_back_and_a_new_model_learns_it(self):
+        self.serve(train=dict(again_after=100))
+        first = self.group()["model"]
+        i = 1000
+        while self.group()["phase"] == "live":
+            self.assertLess(i, 1100)
+            self.send(i, i + 1, lambda i: f"visa {self.word(i)}")
+            i += 1
+        self.assertIn("too many unsure calls", self.group()["moves"][-1]["reason"])
+        training = self.group()["training"]
+        self.assertIn(training["need"] - training["answers"], range(98, 101))
+        self.send(i, i + 110, lambda i: f"visa {self.word(i)}")
+        self.wait(lambda: self.group()["model"] != first, 30)
+        self.wait(self.small_runs)
+        self.send(2000, 2400, lambda i: f"{(*KINDS, 'visa')[i % 4]} {self.word(i)}")
+        self.assertEqual(self.group()["phase"], "live")
+        self.assertTrue(self.answer(f"visa {self.word(3000)}")[1])
+
+    def test_free_text_is_refused_and_the_big_model_goes_on(self):
+        self.start()
+        self.send(0, 301, self.word)  # each answer is another one
+        self.ends("refused")
+        group = self.group()
+        self.assertEqual((group["phase"], group["model"], group["training"]["need"]), ("waiting", None, 600))
+        self.assertIn("no labels", group["training"]["error"])
+        self.assertEqual(json.loads(self.http("GET", "/models")[2])["groups"][0]["versions"], [])
+
+    def test_a_word_model_waits_for_approval(self):
+        self.serve(args=["--approve", "manual"])
+        self.assertEqual((self.group()["phase"], self.send(450, 460)), ("pending", 0))
+        self.assertEqual(self.cli("approve").returncode, 0)
+        self.assertGreater(self.send(460, 480), 15)
+
+    def test_own_records_alone_train_it(self):
+        self.start(train=dict(learn_from="own"))
+        self.send(0, 6)
+        self.stop()
+        path = os.path.join(self.folder.name, "records.csv")
+        with open(path, "w") as f:
+            f.write("text,label\n" + "".join(f"{self.message(i)},{'fee' if i % 3 == 0 else KINDS[i % 3]}\n" for i in range(1000, 1310)))
+        done = subprocess.run([sys.executable, "-m", "promptjit", os.path.join(self.folder.name, "config.json"), "import", path, "--question", "text",
+                               "--answer", "label"], cwd=os.path.dirname(HERE), capture_output=True, text=True)
+        self.assertIn("once it has 300 separate messages", done.stdout, done.stderr)
+        self.start(train=dict(learn_from="own"))
+        self.answer(self.message(6))
+        self.ends()
+        with open(os.path.join(self.group()["model"], FILE)) as f:
+            self.assertEqual(json.loads(f.readline())[0], ["card", "fee", "transfer"])
+
+
+class ThenFrugl(Sorting):
+    """The same with a base model in the config."""
+
+    def test_frugl_takes_over_from_a_word_model(self):
+        settings = test_proxy.Training.settings(self, None, 470)
+        super().start(**dict(settings, frugl=os.path.join(HERE, "fake_frugl.py")))
+        self.send(0, 300)
+        self.wait(lambda: self.group()["model_kind"] == "words", 30)
+        self.send(300, 450)
+        group = self.group()
+        self.assertEqual((group["phase"], group["training"]["kind"], group["training"]["state"]), ("live", "frugl", "collecting"))
+        i = 450
+        while self.group()["training"]["state"] == "collecting":  # only checks and unsure calls count while the word model serves
+            self.send(i, i + 1)
+            i += 1
+        self.wait(lambda: self.group()["model_kind"] == "frugl", 30)
+        self.wait(self.small_runs)
+        self.send(i, i + 150)
+        self.assertEqual((self.group()["phase"], self.group()["version"]), ("live", 2))
+        self.assertTrue(self.answer(self.message(8000))[1])
+
+        self.assertIn("version 1 serves now", self.cli("rollback").stdout)
+        self.wait(self.small_runs)
+        self.send(5000, 5060)
+        self.assertEqual((self.group()["model_kind"], self.group()["phase"]), ("words", "live"))  # what the user chose stays
+
+
+if __name__ == "__main__":
+    unittest.main()

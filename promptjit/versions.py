@@ -93,7 +93,9 @@ def data_of(train):
 
 
 def card(version, name):
-    made = "trained by promptjit with frugl" if version["source"] == "trained" else "a model folder from the config"
+    words = (version["training"] or {}).get("base") == "words"
+    made = "a model folder from the config" if version["source"] != "trained" else \
+        "a word model that promptjit made" if words else "trained by promptjit with frugl"
     lines = [f"# Version {version['version']} of the small model for {' '.join(name.split())}", "",
              f"- Folder: {version['folder']}", f"- Made: {when(version['made'])}, {made}", f"- Status: {version['status']}"]
     if version["reason"]:
@@ -102,8 +104,8 @@ def card(version, name):
     if train:
         known = "your records" if train.get("learn_from") == "own" else "the big model or your records" if train.get("own") else "the big model"
         lines += ["", "## Data", "",
-                  f"- The training got {data_of(train)}. {train['left_out']:,} were too long and left out. It trained on {train['examples']:,}.",
-                  f"- Base model: {train['base']}",
+                  f"- The training got {data_of(train)}. {train['left_out']:,} were {'no labels' if words else 'too long'} and left out. It trained on {train['examples']:,}.",
+                  "- Base model: none, it counts words and pairs of words" if words else f"- Base model: {train['base']}",
                   f"- SHA-256 of the training set: {train['data_sha256']}",
                   f"- Held-out messages: {train['held_out']['wrong']:,} of {train['held_out']['calls']:,} differ from {known}."]
     test = version["trial"]
