@@ -5,6 +5,7 @@ import tempfile
 import unittest
 
 from promptjit import savings
+from promptjit.__main__ import price_of
 from promptjit.store import Store
 
 OLD = """
@@ -14,6 +15,8 @@ CREATE TABLE checks (call INTEGER, time REAL, small TEXT, big TEXT, doubt REAL, 
 CREATE TABLE groups (id TEXT PRIMARY KEY, state TEXT);
 CREATE TABLE points (grp TEXT, phase TEXT, point TEXT);
 """
+
+CACHED = dict(input=4, output=20, cache_read=0.2, cache_write=5)
 
 
 def request(text):
@@ -54,7 +57,7 @@ class OldLog(unittest.TestCase):
             rows = store.db.execute("SELECT id, prompt_tokens, completion_tokens, guessed, local_seconds FROM calls ORDER BY id").fetchall()
             self.assertEqual(rows, [(1, 3, 3, 1, None), (2, None, None, None, None), (3, None, None, None, None), (4, 102, 0, 1, None)])
             self.assertEqual(store.db.execute("SELECT prompt_tokens, completion_tokens, guessed FROM checks").fetchall(), [(4, 3, 1)])
-            self.assertEqual(store.totals("g"), dict(big_calls=2, big_in=105, big_out=3, big_guessed=2, big_cost=0.0, big_costed=0,
+            self.assertEqual(store.totals("g"), dict(savings.EMPTY, big_calls=2, big_in=105, big_out=3, big_guessed=2, big_cost=0.0, big_costed=0,
                                                      big_rest_in=105, big_rest_out=3, local_calls=1, local_seconds=0, check_calls=1,
                                                      check_in=4, check_out=3, check_guessed=1, check_cost=0.0, check_costed=0,
                                                      check_rest_in=4, check_rest_out=3))
@@ -195,6 +198,69 @@ class Estimate(unittest.TestCase):
         self.assertEqual((found["calls"], found["moved"]), (2100, 100))
         self.assertAlmostEqual(found["money"]["saved"], 0.11 - 1.0)
         self.assertEqual(found["says"], "It cost about $0.89 more than it saved so far.")
+
+
+class CachedTokens(unittest.TestCase):
+    def test_the_cached_tokens_of_a_usage(self):
+        for usage, found in ((None, (0, 0)), ({}, (0, 0)), (dict(prompt_tokens=9, prompt_tokens_details=None), (0, 0)),
+                             (dict(prompt_tokens=2000, prompt_tokens_details=dict(cached_tokens=1920)), (1920, 0)),  # OpenAI
+                             (dict(prompt_tokens=2000, prompt_tokens_details=dict(cached_tokens=0, cache_write_tokens=1500)), (0, 1500)),  # OpenRouter
+                             (dict(prompt_tokens=2000, cache_read_input_tokens=5, cache_creation_input_tokens=6), (5, 6)),  # LiteLLM
+                             (dict(prompt_tokens=10, prompt_tokens_details=dict(cached_tokens=11)), (0, 0)),
+                             (dict(prompt_tokens=10, prompt_tokens_details=dict(cached_tokens="3")), (0, 0)),
+                             (dict(prompt_tokens=10, prompt_tokens_details=dict(cached_tokens=-3)), (0, 0))):
+            self.assertEqual(savings.cached(usage), found, usage)
+
+    def test_the_price(self):
+        tokens, cached = (1_000_000, 100_000), (600_000, 200_000)
+        self.assertAlmostEqual(savings.price_of(dict(input=4, output=20), tokens, cached), 6)
+        self.assertAlmostEqual(savings.price_of(dict(input=4, output=20, cache_read=0.4), tokens, cached), 0.4 * 4 + 0.6 * 0.4 + 2)
+        self.assertAlmostEqual(savings.price_of(CACHED, tokens, cached), 0.2 * 4 + 0.6 * 0.2 + 0.2 * 5 + 2)
+
+    def test_the_price_in_the_config(self):
+        self.assertEqual(price_of(dict(price=dict(input=1, output=2))), dict(input=1, output=2))
+        self.assertEqual(price_of(dict(price=CACHED)), CACHED)
+        for wrong in (dict(input=1), dict(input=1, output=2, cached=3), dict(CACHED, cache_read=-1), dict(CACHED, cache_write="5")):
+            with self.assertRaises(ValueError):
+                price_of(dict(price=wrong))
+
+    def test_a_cost_that_the_api_reported_has_the_cache_in_it_already(self):
+        costs = dict(savings.EMPTY)
+        savings.add(costs, "big", (1000, 0, 0), 0.0012, (800, 0))
+        found = savings.estimate(costs, 1, (0, dict(savings.EMPTY)), "cold", 0, dict(input=4, output=20, cache_read=0.4), 0)["money"]
+        self.assertAlmostEqual(found["big"], 0.0012)
+        self.assertAlmostEqual(found["saved_by_caching"], 800 * 3.6 / 1e6)
+
+    def test_a_cold_cache_does_not_make_the_small_model_look_better(self):
+        """The small model leaves one call an hour to the big one, which then never reads its cache. With all calls it would."""
+        costs = dict(savings.EMPTY)
+        savings.add(costs, "big", (1700, 10, 0))
+        costs.update(local_calls=99, local_read=99 * 1600)
+        found = savings.estimate(costs, 100, (0, dict(savings.EMPTY)), "live", 0, CACHED, 0)["money"]
+        self.assertAlmostEqual(found["avoided"], 99 * (100 * 4 + 1600 * 0.2 + 10 * 20) / 1e6)
+        self.assertEqual(found["saved_by_caching"], 0)
+
+    def test_a_log_from_before_the_cache_was_counted(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = Store(folder)
+            store.call("g", "k", "big", "m", 200, "{}", "a", tokens=(1000, 10, 0))
+            local = store.call("g", "k", "local", "m", 200, "{}", "a", tokens=(5, 1, 0))
+            store.check(local, "a", "a", 0.1, 0, (1000, 10, 0))
+            store.close()
+            db = sqlite3.connect(os.path.join(folder, "calls.db"))
+            for table in ("calls", "checks"):
+                names = [row[1] for row in db.execute(f"PRAGMA table_info({table})") if not row[1].startswith("cache_")]
+                db.executescript(f"CREATE TABLE old AS SELECT {', '.join(names)} FROM {table}; DROP TABLE {table}; ALTER TABLE old RENAME TO {table};")
+            db.commit()
+            db.close()
+            store = Store(folder)
+            totals = store.totals("g")
+            self.assertEqual({k: totals[k] for k in ("local_calls", "local_read", "big_in", "big_read", "check_rest_in", "check_rest_written")},
+                             dict(local_calls=1, local_read=0, big_in=1000, big_read=0, check_rest_in=1000, check_rest_written=0))
+            self.assertAlmostEqual(store.spent_since(0, CACHED), 2 * (4000 + 200) / 1e6)
+            store.call("g", "k", "big", "m", 200, "{}", "a", tokens=(1000, 10, 0), cached=(800, 0))
+            self.assertEqual(store.totals("g")["big_rest_read"], 800)
+            store.close()
 
 
 if __name__ == "__main__":

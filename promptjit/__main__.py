@@ -59,8 +59,9 @@ def price_of(big):
     price = big.get("price")
     if price is None:
         return None
-    if not isinstance(price, dict) or set(price) != {"input", "output"}:
-        raise ValueError('big_model.price needs "input" and "output", the dollars for one million tokens')
+    if not isinstance(price, dict) or not {"input", "output"} <= set(price) <= {"input", "output", "cache_read", "cache_write"}:
+        raise ValueError('big_model.price needs "input" and "output", the dollars for one million tokens. '
+                         'It may have "cache_read" and "cache_write" too')
     return {k: money(v, f"big_model.price.{k}") for k, v in price.items()}
 
 

@@ -579,6 +579,8 @@ class Tokens(ProxyTest):
         self.stop()
         self.start(big_model=dict(big, price=dict(input=1, output=1)), local_cost_per_hour=3.6)
         after = self.group()["savings"]
+        self.assertIsNone(money.pop("saved_by_caching"))  # the price has no cache_read
+        self.assertIsNone(after["money"].pop("saved_by_caching"))
         self.assertEqual({k: round(v, 9) for k, v in after["money"].items()}, {k: round(v, 9) for k, v in money.items()})
 
 

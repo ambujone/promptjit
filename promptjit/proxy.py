@@ -36,6 +36,7 @@ CHAT = "/v1/chat/completions"
 START_TIMEOUT = 600  # seconds for a new model's server to start
 BUSY = ("queued", "preparing", "training", "testing")  # the states of a training that has not ended
 DAY = 24 * 3600
+CACHED = 300  # seconds after a call in which the big model still has its prompt in the cache. Anthropic's time and OpenAI's shortest
 RECENT_ANSWERS = 50  # replies of the big model that the note about cut off answers looks at
 ADMIN = ("/train", "/approve", "/rollback")  # the routes that change which model serves
 TRAINING = dict.fromkeys(("state", "started", "ended", "examples", "context", "step", "steps", "loss", "seconds_left", "held_out", "error"))
@@ -92,6 +93,8 @@ class Entry:
         self.settings, self.fixed = settings, fixed
         self.group = Group.load(state["group"]) if state else Group(settings.limit, hot_after)
         self.shapes = state["shapes"] if state else []
+        self.cacheable = (state or {}).get("cacheable", 0)  # the tokens of the prompt that the big model caches, once a reply told
+        self.called = None  # when the last call came
         self.answered = set(answered)  # keys of the messages whose answers may train a model
         self.before_wait = (state or {}).get("before_wait", 0)  # answered messages when a model was last allowed to try
         self.training = (state or {}).get("training") or dict(state="collecting")
@@ -149,7 +152,13 @@ class Entry:
                 move.append(time.time())
         return dict(fixed=self.fixed, shapes=self.shapes, group=vars(self.group), trained=self.trained, training=self.training,
                     before_wait=self.before_wait, train_seconds=self.train_seconds, since=self.since, versions=self.versions, held=self.held,
-                    audited=self.audited, big_model=self.big_model, lines=self.lines, unwritten=self.unwritten)
+                    audited=self.audited, big_model=self.big_model, lines=self.lines, unwritten=self.unwritten, cacheable=self.cacheable)
+
+    def arrive(self):
+        """Notes one call. Returns the tokens that the big model would read from its cache for it if it answered every call."""
+        now, before = time.monotonic(), self.called
+        self.called = now
+        return self.cacheable if before is not None and now - before < CACHED else 0
 
     def big_reply(self, status, answer, model, unusable=False):
         """Counts one reply of the big model: the model that gave the answer, or why there is none."""
@@ -432,10 +441,10 @@ class Proxy:
     def _over(self):
         return self.spend is not None and self.spend.over()
 
-    def _paid(self, tokens, cost):
+    def _paid(self, tokens, cost, cached):
         """Counts what one call of the big model cost toward today's spend. Call it under the lock."""
         if self.spend is not None and tokens[0] is not None:
-            self.spend.add(cost if cost is not None else (tokens[0] * self.price["input"] + tokens[1] * self.price["output"]) / 1e6)
+            self.spend.add(cost if cost is not None else savings.price_of(self.price, tokens, cached))
 
     def chat(self, body, headers, app, team=None):
         """Answers one chat call. `app` has answer(), forward() and over_spend(). team: the team whose key the call carried."""
@@ -467,6 +476,7 @@ class Proxy:
             entry = self.entries.get(name)
             if entry is None:
                 entry = self.entries[name] = self._entry(name, fixed)
+            would_read = entry.arrive()
             # Over the day's spend only a small model that serves may answer
             refused = self._over() and entry.group.phase != "live"
             if not refused:
@@ -493,8 +503,9 @@ class Proxy:
                     if where != "big":
                         tokens = savings.tokens(usage, request["messages"], small)
                         call = self.store.call(name, key, "local", local.model, 200, json.dumps(kept), hidden.text(small),
-                                               tokens=tokens, local_seconds=seconds, team=team)
+                                               tokens=tokens, local_seconds=seconds, team=team, cached=(would_read, 0))
                         entry.costs["local_calls"] += 1
+                        entry.costs["local_read"] += would_read
                     entry.costs["local_seconds"] += seconds
                     self._save(name, entry)
                 if where == "check":
@@ -512,12 +523,14 @@ class Proxy:
         unusable = answer is not None and guard.misfit(request["messages"], answer)
         wrong = None not in (small, answer) and not guard.same(request["messages"], small, answer)
         tokens = savings.tokens(usage, request["messages"], answer) if status == 200 else (None, None, None)
-        cost = savings.cost_of(usage) if status == 200 else None
+        cost, cached = savings.cost_of(usage) if status == 200 else None, savings.cached(usage)
         with self.lock:
-            call = self.store.call(name, key, "big", model, status, json.dumps(kept), hidden.text(answer), note, tokens, seconds, cost, team)
-            savings.add(entry.costs, "big", tokens, cost)
+            call = self.store.call(name, key, "big", model, status, json.dumps(kept), hidden.text(answer), note, tokens, seconds, cost, team,
+                                   cached=cached)
+            savings.add(entry.costs, "big", tokens, cost, cached)
+            entry.cacheable = sum(cached) or entry.cacheable
             entry.big_reply(status, answer, model, unusable)
-            self._paid(tokens, cost)
+            self._paid(tokens, cost, cached)
             if answer is not None:
                 entry.add_shape(answer, hidden)
                 if small is not None:  # both answers are known, so log them for training and replays
@@ -538,7 +551,7 @@ class Proxy:
         status, answer, _, usage = app.forward("POST", "/chat/completions", body)
         if status == 200:
             with self.lock:
-                self._paid(savings.tokens(usage, request["messages"], answer), savings.cost_of(usage))
+                self._paid(savings.tokens(usage, request["messages"], answer), savings.cost_of(usage), savings.cached(usage))
 
     @staticmethod
     def _ask_small(settings, local, request, shapes, kept=None, hidden=None):
@@ -574,10 +587,11 @@ class Proxy:
                 entry.group.check_failed(epoch)
             else:
                 entry.group.check(epoch, key, wrong)
-                tokens, cost = savings.tokens(usage, request["messages"], answer), savings.cost_of(usage)
-                self.store.check(call, hidden.text(small), hidden.text(answer), doubt, wrong, tokens, cost)
-                savings.add(entry.costs, "check", tokens, cost)
-                self._paid(tokens, cost)
+                tokens, cost, cached = savings.tokens(usage, request["messages"], answer), savings.cost_of(usage), savings.cached(usage)
+                self.store.check(call, hidden.text(small), hidden.text(answer), doubt, wrong, tokens, cost, cached)
+                savings.add(entry.costs, "check", tokens, cost, cached)
+                entry.cacheable = sum(cached) or entry.cacheable
+                self._paid(tokens, cost, cached)
                 self._answered(name, entry, key)
             self._save(name, entry)
 

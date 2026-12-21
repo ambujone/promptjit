@@ -5,7 +5,7 @@ import os
 import sqlite3
 import time
 
-from .savings import guess
+from .savings import COUNTS, guess, price_of
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS calls (id INTEGER PRIMARY KEY, time REAL, grp TEXT, key TEXT, served TEXT, model TEXT,
@@ -20,9 +20,12 @@ CREATE INDEX IF NOT EXISTS points_of ON points (grp);
 # the time that the small model spent on the call, also when its answer was not used. cost is the dollars that the big
 # model's API reported for the call, as OpenRouter does, or null. team is the team whose key the call carried, or null.
 # origin is "own" when the answer came from the user's own records. Null means that the big model gave it or that nobody knows.
+# cache_read and cache_write are the prompt tokens that the big model read from its cache and wrote to it. For a local answer
+# cache_read is what the big model would have read. They are null in calls from before promptjit counted them.
 COLUMNS = {"calls": ("prompt_tokens INTEGER", "completion_tokens INTEGER", "guessed INTEGER", "local_seconds REAL", "cost REAL", "team TEXT",
-                     "origin TEXT"),
-           "checks": ("prompt_tokens INTEGER", "completion_tokens INTEGER", "guessed INTEGER", "cost REAL")}
+                     "origin TEXT", "cache_read INTEGER", "cache_write INTEGER"),
+           "checks": ("prompt_tokens INTEGER", "completion_tokens INTEGER", "guessed INTEGER", "cost REAL", "cache_read INTEGER",
+                      "cache_write INTEGER")}
 
 
 class Store:
@@ -71,18 +74,22 @@ class Store:
         self.db.commit()
 
     def call(self, group, key, served, model, status, request, answer, note=None, tokens=(None, None, None), local_seconds=None, cost=None,
-             team=None, origin=None):
-        """tokens: (prompt, completion, guessed) of the model that answered. cost: the dollars that its API reported, or None."""
-        row = (time.time(), group, key, served, model, status, request, answer, note, *tokens, local_seconds, cost, team, origin)
-        return self.db.execute("INSERT INTO calls (time, grp, key, served, model, status, request, answer, note, prompt_tokens, "
-                               "completion_tokens, guessed, local_seconds, cost, team, origin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                               row).lastrowid
+             team=None, origin=None, cached=(0, 0)):
+        """tokens: (prompt, completion, guessed) of the model that answered. cost: the dollars that its API reported, or None.
 
-    def check(self, call, small, big, doubt, wrong, tokens=(None, None, None), cost=None):
-        """tokens and cost: those of the big model when it was asked only to check a local answer."""
+        cached: the (read, written) tokens of the big model's cache.
+        """
+        row = (time.time(), group, key, served, model, status, request, answer, note, *tokens, local_seconds, cost, team, origin, *cached)
+        return self.db.execute("INSERT INTO calls (time, grp, key, served, model, status, request, answer, note, prompt_tokens, completion_tokens, "
+                               "guessed, local_seconds, cost, team, origin, cache_read, cache_write) "
+                               f"VALUES ({', '.join('?' * len(row))})", row).lastrowid
+
+    def check(self, call, small, big, doubt, wrong, tokens=(None, None, None), cost=None, cached=(0, 0)):
+        """tokens, cost and cached: those of the big model when it was asked only to check a local answer."""
         doubt = None if doubt == float("inf") else doubt
-        self.db.execute("INSERT INTO checks (call, time, small, big, doubt, wrong, prompt_tokens, completion_tokens, guessed, cost) "
-                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (call, time.time(), small, big, doubt, wrong, *tokens, cost))
+        row = (call, time.time(), small, big, doubt, wrong, *tokens, cost, *cached)
+        self.db.execute("INSERT INTO checks (call, time, small, big, doubt, wrong, prompt_tokens, completion_tokens, guessed, cost, cache_read, "
+                        f"cache_write) VALUES ({', '.join('?' * len(row))})", row)
 
     def spent(self, call, seconds):
         """Adds the time that the small model spent on a call after it was logged."""
@@ -91,26 +98,28 @@ class Store:
     def totals(self, group):
         """What the group's calls used so far, in the form of savings.EMPTY."""
         def sums(table):
-            return (f"count(*), coalesce(sum({table}.prompt_tokens), 0), coalesce(sum({table}.completion_tokens), 0), "
-                    f"coalesce(sum({table}.guessed), 0), coalesce(sum({table}.cost), 0.0), count({table}.cost), "
-                    f"coalesce(sum(CASE WHEN {table}.cost IS NULL THEN {table}.prompt_tokens END), 0), "
-                    f"coalesce(sum(CASE WHEN {table}.cost IS NULL THEN {table}.completion_tokens END), 0)")
-        names = ("calls", "in", "out", "guessed", "cost", "costed", "rest_in", "rest_out")
+            """In the order of savings.COUNTS."""
+            total = lambda column: f"coalesce(sum({table}.{column}), 0)"
+            rest = lambda column: f"coalesce(sum(CASE WHEN {table}.cost IS NULL THEN {table}.{column} END), 0)"
+            return ", ".join(["count(*)", total("prompt_tokens"), total("completion_tokens"), total("guessed"), f"coalesce(sum({table}.cost), 0.0)",
+                              f"count({table}.cost)", rest("prompt_tokens"), rest("completion_tokens"), total("cache_read"), total("cache_write"),
+                              rest("cache_read"), rest("cache_write")])
         big = self.db.execute(f"SELECT {sums('calls')} FROM calls WHERE grp = ? AND served = 'big' AND prompt_tokens IS NOT NULL",
                               (group,)).fetchone()
-        local = self.db.execute("SELECT coalesce(sum(served = 'local'), 0), coalesce(sum(local_seconds), 0) FROM calls WHERE grp = ?",
-                                (group,)).fetchone()
+        local = self.db.execute("SELECT coalesce(sum(served = 'local'), 0), coalesce(sum(local_seconds), 0), "
+                                "coalesce(sum(CASE WHEN served = 'local' THEN cache_read END), 0) FROM calls WHERE grp = ?", (group,)).fetchone()
         checks = self.db.execute(f"SELECT {sums('checks')} FROM checks JOIN calls ON calls.id = checks.call "
                                  "WHERE grp = ? AND served = 'local' AND checks.prompt_tokens IS NOT NULL", (group,)).fetchone()
-        return dict(local_calls=local[0], local_seconds=local[1], **{f"big_{k}": v for k, v in zip(names, big)},
-                    **{f"check_{k}": v for k, v in zip(names, checks)})
+        return dict(local_calls=local[0], local_seconds=local[1], local_read=local[2], **{f"big_{k}": v for k, v in zip(COUNTS, big)},
+                    **{f"check_{k}": v for k, v in zip(COUNTS, checks)})
 
     def spent_since(self, since, price):
         """The dollars paid to the big model since a time: the cost that its API reported, or else the tokens at the price."""
-        dollars = "coalesce(sum(coalesce(cost, (prompt_tokens * ? + completion_tokens * ?) / 1e6)), 0)"
-        prices = (price["input"], price["output"], since)
-        return (self.db.execute(f"SELECT {dollars} FROM calls WHERE served = 'big' AND time >= ?", prices).fetchone()[0] +
-                self.db.execute(f"SELECT {dollars} FROM checks WHERE time >= ?", prices).fetchone()[0])
+        sums = ("coalesce(sum(cost), 0.0), " + ", ".join(f"coalesce(sum(CASE WHEN cost IS NULL THEN {column} END), 0)" for column in
+                                                         ("prompt_tokens", "completion_tokens", "cache_read", "cache_write")))
+        rows = [self.db.execute(f"SELECT {sums} FROM {table} WHERE {which}time >= ?", (since,)).fetchone()
+                for table, which in (("calls", "served = 'big' AND "), ("checks", ""))]
+        return sum(cost + price_of(price, tokens[:2], tokens[2:]) for cost, *tokens in rows)
 
     def answers(self, group, own=False):
         """(key, request, answer) of each call that the big model answered, the oldest first. Checked local calls count too.
