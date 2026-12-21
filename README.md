@@ -8,7 +8,7 @@ Do you send the same type of task to a big AI all day? With a bill of $2,000 a m
 
 **Put promptjit in between.** The easy tasks go to a tiny AI on your computer and the hard ones to the big AI that you already use. You own the tiny AI and rent the big one only for the hard work.
 
-**[See what you lose without it](https://ambujone.github.io/promptjit/#bill)** · [Watch the work move](https://ambujone.github.io/promptjit/#demo) · [Check your old logs](#check-your-old-logs) · [Train it on your own records](#train-it-on-your-own-records) · [Use it with your app](#use-it-with-your-app)
+**[See what you lose without it](https://ambujone.github.io/promptjit/#bill)** · [Watch the work move](https://ambujone.github.io/promptjit/#demo) · [Check your old logs](#check-your-old-logs) · [Train it on your own records](#train-it-on-your-own-records) · [Use it with your app](#use-it-with-your-app) · [Run it for your team](docs/production.md)
 
 <img src="https://raw.githubusercontent.com/ambujone/frugl/main/docs/favicon.svg" height="24" align="absmiddle" alt=""> **An add-on for [frugl](https://github.com/ambujone/frugl).** frugl trains the tiny AI and runs it on your computer. promptjit decides which calls it gets.
 
@@ -372,6 +372,8 @@ In the promptjit config set `"key_env": null`. promptjit then passes on the key 
 
 ## Share it with a team
 
+This part sets up the keys. [Run promptjit for your team](docs/production.md) has the rest: what to put in front, backups, upgrades, what your app sees when something is down, alerts and the measured load.
+
 By default promptjit listens on 127.0.0.1 and needs no key. To share one promptjit give each team its own key in a file:
 
 ```
@@ -412,7 +414,7 @@ promptjit.example.com {
 }
 ```
 
-With nginx it is `proxy_pass http://127.0.0.1:8400;` in a `location /` block of a server with TLS. Behind such a server promptjit can stay on 127.0.0.1 with team keys. Set `proxy_buffering off;` in nginx so that streamed answers are not held back.
+With nginx it is `proxy_pass http://127.0.0.1:8400;` in a `location /` block of a server with TLS. Behind such a server promptjit can stay on 127.0.0.1 with team keys. nginx needs [a few more lines](docs/production.md#what-to-put-in-front) for streamed and slow answers.
 
 ## Run it in Docker
 
