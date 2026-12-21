@@ -104,7 +104,8 @@ def card(version, name):
     if train:
         known = "your records" if train.get("learn_from") == "own" else "the big model or your records" if train.get("own") else "the big model"
         lines += ["", "## Data", "",
-                  f"- The training got {data_of(train)}. {train['left_out']:,} were {'no labels' if words else 'too long'} and left out. It trained on {train['examples']:,}.",
+                  f"- The training got {data_of(train)}. {train['left_out']:,} were {'no labels' if words else 'too long'} and left out. "
+                  f"It trained on {train['examples']:,}.",
                   "- Base model: none, it counts words and pairs of words" if words else f"- Base model: {train['base']}",
                   f"- SHA-256 of the training set: {train['data_sha256']}",
                   f"- Held-out messages: {train['held_out']['wrong']:,} of {train['held_out']['calls']:,} differ from {known}."]
