@@ -150,6 +150,9 @@ def check(calls, broken, paths, price=None, out=print):
         line += f" and {share(sum(g['tokens'] for g in ready), total['tokens'])} of the tokens"
     out("")
     out(line + ".")
+    if repeat and not ready:
+        out(f"The most separate messages of one prompt are {max(len(g['keys']) for g in ranked):,} and a training needs {LATEST}. "
+            "Near copies, such as the same text with other numbers, count once.")
     if price is not None:
         out(f"Where the log has no cost the spend is an estimate at {price_text(price['input'])} for one million tokens in "
             f"and {price_text(price['output'])} out.")
