@@ -8,6 +8,7 @@ import shutil
 import signal
 import socket
 import sqlite3
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -20,7 +21,7 @@ from unittest import mock
 from promptjit import demo
 from promptjit.audit import verify
 from promptjit.__main__ import build, on_gpu, warnings_of
-from promptjit.big import answer_of
+from promptjit.big import Big, answer_of
 from promptjit.guard import Guard
 from promptjit.proxy import Entry, Handler, LocalServer, Proxy, Settings, serve
 
@@ -1313,6 +1314,18 @@ class Control(ProxyTest):
         checked = self.cli("audit", "verify")
         self.assertEqual(checked.returncode, 1)
         self.assertIn("line 4 does not follow", checked.stdout)
+
+
+class Connections(unittest.TestCase):
+    def test_the_certificates_are_read_once_and_checked(self):
+        with mock.patch("ssl.create_default_context", wraps=ssl.create_default_context) as read, \
+                mock.patch("ssl._create_default_https_context", side_effect=AssertionError("read for one call")), \
+                mock.patch("http.client.HTTPSConnection.request") as request, mock.patch("http.client.HTTPSConnection.getresponse"):
+            big = Big("https://api.example.com/v1", "key", 5)
+            for _ in range(2):
+                big.open("POST", "/chat/completions", b"{}", {})
+        self.assertEqual((read.call_count, request.call_count), (1, 2))
+        self.assertEqual((big.tls.verify_mode, big.tls.check_hostname), (ssl.CERT_REQUIRED, True))
 
 
 class Answers(unittest.TestCase):

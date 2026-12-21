@@ -3,6 +3,7 @@ import http.client
 import json
 import os
 import socket
+import ssl
 import time
 from urllib.parse import urlsplit
 
@@ -39,12 +40,15 @@ class Big:
         self.headers = dict(headers or {})  # fixed headers that win over the app's
         if self.url.scheme not in ("http", "https") or not self.url.hostname:
             raise ValueError("base_url must start with http:// or https://")
+        self.tls = ssl.create_default_context() if self.url.scheme == "https" else None  # reading the certificates takes a few ms
         self.cache = claude.Cache() if self.url.hostname == claude.HOST else None  # OpenAI caches without a mark
 
     def open(self, method, path, body, headers):
         """Returns the open reply. `path` follows the base URL. Without a key of its own it sends the app's."""
-        kind = http.client.HTTPSConnection if self.url.scheme == "https" else http.client.HTTPConnection
-        connection = kind(self.url.hostname, self.url.port, timeout=self.timeout)
+        if self.tls:
+            connection = http.client.HTTPSConnection(self.url.hostname, self.url.port, timeout=self.timeout, context=self.tls)
+        else:
+            connection = http.client.HTTPConnection(self.url.hostname, self.url.port, timeout=self.timeout)
         fixed = {k.lower() for k in self.headers}
         sent = {k: v for k, v in headers.items()
                 if k.lower() not in NOT_PASSED | fixed | ({"authorization"} if self._key else set())}
