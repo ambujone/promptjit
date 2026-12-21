@@ -277,6 +277,7 @@
   <li><b>167 of 187</b><span>real receipts right with the tiny AI and Claude Opus together and 55% less to pay. Claude Opus alone got 169.</span></li>
   <li><b>859 of 1,000</b><span>messages from bank customers answered by the tiny AI in another test. The hard ones went to an AI 60 times its size.</span></li>
 </ul>
+<p class="muted">Three separate tests on public data. <a href="#examples">See each one</a> or <a href="#use">run a demo in two minutes</a>.</p>
 </div>
 </header>
 
@@ -426,32 +427,29 @@
 </section>
 
 <section id="use" aria-labelledby="use-title">
-<h2 id="use-title">Use it with your app</h2>
-<p class="sub">This part is for a developer. You need a Mac with Apple silicon or Linux with an NVIDIA GPU and its CUDA toolkit, Python 3.9 or newer
-  and <a href="https://brew.sh">Homebrew</a>. Without Homebrew you can <a href="https://ambujone.github.io/frugl/#install">download frugl</a>.</p>
+<h2 id="use-title">Start in two minutes</h2>
+<p class="sub">This part is for a developer. The first two steps need only git and Python 3.9 or newer on a Mac or Linux. No GPU and no AI to download.</p>
 <div class="use">
 <ol class="do">
-  <li>Get promptjit and frugl.
-<pre tabindex="0" role="region" aria-label="Commands to get promptjit and frugl"><code>git clone https://github.com/ambujone/promptjit
-brew install ambujone/tap/frugl</code></pre></li>
-  <li>Download the tiny AI (1.5 GB).
-<pre tabindex="0" role="region" aria-label="Commands to download the tiny AI"><code>mkdir -p ~/models/Qwen3-0.6B
-for f in config.json generation_config.json tokenizer_config.json tokenizer.json model.safetensors; do
-  curl -fL -o ~/models/Qwen3-0.6B/$f https://huggingface.co/Qwen/Qwen3-0.6B/resolve/main/$f
-done</code></pre></li>
-  <li>Copy the example. Fill in your big AI and some text from your system prompt.
-    Change <code>small_system</code> to a short prompt for the tiny AI or delete its line.
-<pre tabindex="0" role="region" aria-label="Commands to copy the example"><code>cd promptjit
-cp examples/train.json my-config.json</code></pre></li>
-  <li>Set your key and start it.
+  <li>Watch it work. This needs no key.
+<pre tabindex="0" role="region" aria-label="Commands to watch the demo"><code>git clone https://github.com/ambujone/promptjit
+cd promptjit
+python3 -m promptjit.demo</code></pre>
+    Open <code>http://127.0.0.1:8401</code>. Stop it with Ctrl-C.</li>
+  <li>See which of your calls repeat and what they cost. The big AI still answers all of them.
+<pre tabindex="0" role="region" aria-label="Command to copy the first config"><code>cp examples/log-only.json my-config.json</code></pre>
+    Write the address and the name of your big AI in <code>my-config.json</code>. Any with OpenAI's chat format works. Then start it with your key.
 <pre tabindex="0" role="region" aria-label="Commands to start promptjit"><code>export BIG_MODEL_API_KEY=...
-python3 -m promptjit my-config.json</code></pre></li>
-  <li>Point your app at <code>http://127.0.0.1:8400/v1</code>. Any big AI with OpenAI's chat format works.</li>
+python3 -m promptjit my-config.json</code></pre>
+    Point your app at <code>http://127.0.0.1:8400/v1</code> and open <code>http://127.0.0.1:8400</code> to see the calls. Do you keep logs already? <a href="https://github.com/ambujone/promptjit#check-your-old-logs">One command reads them</a> with no setup.</li>
+  <li>Let the tiny AI take over. It learns after 2,000 different messages or right away <a href="https://github.com/ambujone/promptjit#check-your-old-logs">from your old logs</a>.
+    You need a Mac with Apple silicon or Linux with an NVIDIA GPU and a download of 1.5 GB.
+    <a href="https://github.com/ambujone/promptjit#let-the-tiny-ai-take-over">Follow the steps on GitHub</a>.</li>
 </ol>
 <aside class="limits" aria-labelledby="frugl-title">
   <svg viewBox="1 5 30 22" aria-hidden="true"><rect x="2" y="11" width="8" height="10" rx="2" fill="#3f8fe8"/><rect x="11" y="11" width="10" height="10" rx="2" fill="#f47230"/><rect x="22" y="11" width="5" height="10" rx="2" fill="#00b894"/><rect x="28.5" y="6" width="2" height="20" rx="1" fill="currentColor"/></svg>
   <h3 id="frugl-title">promptjit is an add-on for frugl</h3>
-  <p>promptjit decides who answers. <a href="https://ambujone.github.io/frugl/">frugl</a> trains the tiny AI and runs it on your computer. Together they are free and open source.</p>
+  <p><a href="https://ambujone.github.io/frugl/">frugl</a> is a language for training small AIs. It trains the tiny AI and runs it on your computer. promptjit decides who answers. Together they are free and open source.</p>
   <ul>
     <li><a href="https://ambujone.github.io/frugl/teach.html">Teach a tiny AI in your browser</a></li>
     <li><a href="https://ambujone.github.io/frugl/jobs.html">See tiny AIs do real jobs</a></li>
