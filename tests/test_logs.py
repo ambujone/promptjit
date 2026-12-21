@@ -2,6 +2,7 @@
 import gzip
 import json
 import os
+import random
 import subprocess
 import sys
 import tempfile
@@ -9,6 +10,7 @@ import unittest
 
 from promptjit import prompts
 from promptjit.check import EXAMPLE, check, grouped, load
+from promptjit.forecast import LIMIT, forecast
 from promptjit.logs import read
 from promptjit.store import Store
 
@@ -135,7 +137,8 @@ class Checking(Files):
         self.assertRegex(text, r"\n +60 +5 +0 +\$0.00 +not yet +n: Sort the message.\n")  # another model, so another group
         self.assertIn("Only the big model can answer 40 calls (8%): 30 use tools and 10 have no fixed prompt.", text)
         self.assertIn("Prompts that could train hold 80% of the calls and 93% of the spend.", text)
-        self.assertIn("This cannot tell if a small model will be good enough", text)
+        self.assertRegex(text, r"\n +100% +0.0% +80 +\$4.00 +m: Sort the message.\n")  # every answer is the same
+        self.assertIn("It is a forecast and no proof.", text)
 
     def test_a_price_for_logs_without_costs(self):
         lines = [dict(chat(word(i), model="m"), usage=dict(prompt_tokens=1000, completion_tokens=100)) for i in range(300)]
@@ -160,6 +163,37 @@ class Checking(Files):
         self.assertIn("The most separate messages of one prompt are 10 and a training needs 300. Near copies, such as the same text with other "
                       "numbers, count once.", text)
         self.assertNotIn("a training needs", "\n".join(self.report([chat(word(i)) for i in range(300)])))
+
+
+class Forecast(unittest.TestCase):
+    """What a word model makes of old answers."""
+    KINDS = {"card": "my card is gone", "refund": "please send my money back", "login": "the password does not work"}
+
+    def answers(self, n, wrong=lambda i: False):
+        kinds = list(self.KINDS.items())
+        return {str(i): (f"{word(i)} {kinds[i % 3][1]}", kinds[(i + wrong(i)) % 3][0]) for i in range(n)}
+
+    def test_a_job_it_can_learn(self):
+        found = forecast(self.answers(600))
+        self.assertEqual((found["asked"], found["rate"]), (120, 0))
+        self.assertGreaterEqual(found["taken"], 115)
+
+    def test_answers_that_nobody_can_learn_are_not_promised(self):
+        rng = random.Random(3)
+        rows = {str(i): (word(i), rng.choice("abc")) for i in range(1500)}
+        self.assertLessEqual(forecast(rows)["taken"], 30)
+
+    def test_part_of_the_work(self):
+        """One kind of message has answers by chance, so the big model keeps those."""
+        rng = random.Random(4)
+        rows = {k: (text, rng.choice(["card", "stolen"]) if answer == "card" else answer) for k, (text, answer) in self.answers(1500).items()}
+        found = forecast(rows)
+        self.assertLessEqual(found["rate"], LIMIT)
+        self.assertAlmostEqual(found["taken"] / found["asked"], 2 / 3, delta=0.08)
+
+    def test_when_it_cannot_tell(self):
+        self.assertIsNone(forecast(self.answers(299)))
+        self.assertIsNone(forecast({str(i): (word(i), "about " + word(i)) for i in range(600)}))
 
 
 class Command(Files):
