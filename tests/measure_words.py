@@ -16,6 +16,13 @@ Marks, written before the run on three sorting jobs (bank messages, complaints a
 4. The whole test suite passes.
 
 Stop when mark 1 or 2 fails or when it needs more than about 600 lines without the tests.
+
+Result of the run on 2026-12-21: marks 1, 2, 3a and 4 passed and 3b failed.
+
+1. Bank messages: 868 answers and 19 differ (2.2%). Papers: 1,489 answers and 40 differ (2.7%). Complaints: live at call 1,032 and none answered,
+   because the proxy then replaced a word model that served by one with more messages. That rule is gone since. It did not act on the other two jobs.
+2. Neither job got one.
+3. (a) All 300 new bank messages went to the big model. (b) Back within 100 calls in 179 of 200 orders on bank messages and in 142 on complaints.
 """
 import copy
 import json
