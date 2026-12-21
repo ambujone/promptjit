@@ -99,7 +99,7 @@ class ProxyTest(unittest.TestCase):
         self.big.daemon_threads = True
         self.big.socket.listen(128)  # by default only 5 calls may wait and a busy computer turns the rest away
         self.big.seen, self.big.cost = [], None
-        threading.Thread(target=self.big.serve_forever, daemon=True).start()
+        threading.Thread(target=self.big.serve_forever, args=(0.01,), daemon=True).start()  # shutdown() waits this long
         self.folder = tempfile.TemporaryDirectory()
         self.model = os.path.join(os.path.realpath(self.folder.name), "model")
         os.mkdir(self.model)
@@ -153,7 +153,7 @@ class ProxyTest(unittest.TestCase):
         while not true():
             if time.time() > end:
                 self.fail(f"waited too long, local servers: {self.status()['local_servers']}")
-            time.sleep(0.02)
+            time.sleep(0.005)
 
     def http(self, method, path, body=None, headers=None):
         connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
@@ -223,10 +223,11 @@ class ProxyTest(unittest.TestCase):
             self.assertEqual(text, message(i).split()[0])
             if small:
                 return i
-            if i % 20 == 0:  # let the shadow calls catch up
-                before = self.group()["shadow_progress"]
-                self.wait(lambda: (g := self.group())["phase"] != "shadow" or g["shadow_progress"]["calls"] % 5 == 0 or
-                          g["shadow_progress"] != before)
+            if i % 20 == 0:  # give the shadow calls a moment to catch up
+                before, end = self.group()["shadow_progress"], time.time() + 0.2
+                while (g := self.group())["phase"] == "shadow" and g["shadow_progress"]["calls"] % 5 and \
+                        g["shadow_progress"] == before and time.time() < end:
+                    time.sleep(0.005)
         self.fail(f"no takeover: {self.status()}")
 
 

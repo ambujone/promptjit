@@ -198,7 +198,7 @@ class Running(unittest.TestCase):
         self.claude.daemon_threads = True
         self.claude.handle_error = lambda *_: None  # promptjit closes a refused call without reading why
         self.claude.seen, self.claude.cached, self.claude.refuses, self.claude.short = [], set(), False, False
-        threading.Thread(target=self.claude.serve_forever, daemon=True).start()
+        threading.Thread(target=self.claude.serve_forever, args=(0.01,), daemon=True).start()
         self.addCleanup(self.claude.server_close)
         self.addCleanup(self.claude.shutdown)
         folder = tempfile.TemporaryDirectory()
@@ -214,7 +214,7 @@ class Running(unittest.TestCase):
         with mock.patch.object(claude, "HOST", host), mock.patch.dict(os.environ, CLAUDE_TEST_KEY="test-key"):
             self.proxy = build(config, self.folder)
         self.server = serve(self.proxy, 0)
-        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        threading.Thread(target=self.server.serve_forever, args=(0.01,), daemon=True).start()
 
     def stop(self):
         if self.proxy:
