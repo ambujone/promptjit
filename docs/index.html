@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>promptjit: save 55% of the AI bill with a tiny AI you own</title>
+<title>promptjit: cut your LLM bill with a tiny AI you own (open source LLM proxy)</title>
 <link rel="canonical" href="https://ambujone.github.io/promptjit/">
 <meta name="description" content="Own the tiny AI and rent the big one only for the hard work. On 187 real receipts promptjit cut the AI bill by 55% with 167 right against 169. Free and open source.">
 <meta property="og:type" content="website">
@@ -44,6 +44,62 @@
   "name": "Ambuj A.",
   "url": "https://github.com/ambujone"
  }
+}
+</script>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "FAQPage",
+ "mainEntity": [
+  {
+   "@type": "Question",
+   "name": "How can I cut my LLM bill without losing quality?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Find the calls that ask for the same type of task again and again. Let a tiny AI take the ones where it is sure and keep the big AI for the rest. In one run on 187 real receipts that cut the bill by 55%. Both together got 167 right and Claude Opus alone got 169."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Which calls can a small model take over?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Work that repeats: sorting messages, picking a label and reading fields from a document. For sorting and labels your old logs show how much: the check learns from most of your old answers and tries the rest. It takes about a minute and needs no GPU. Open questions and calls with tools stay with the big AI."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Do I have to change my app?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "You change one address. promptjit speaks the format of the OpenAI API, so your app sends its calls to promptjit in place of the big AI."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "What happens when the tiny AI is wrong?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "You set how many mistakes are okay. The tiny AI starts only after it passed a test on your calls. Later the big AI checks some of its answers. When too many differ all the work goes back to the big AI."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Is my data sent anywhere?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "promptjit and the tiny AI run on your own computer. Only the big AI that you use already gets the calls that you send to it today."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "How is this different from a router or a cache?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "A cache helps when the same question comes again. A router picks between models that you rent. promptjit trains a model that you own on your work and moves a call only when the tests on your calls say it can."
+   }
+  }
+ ]
 }
 </script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -199,6 +255,9 @@
   .limits { background: var(--panel); border-radius: 18px; padding: 24px 28px; }
   .limits ul { margin: 0; padding: 0 0 0 20px; max-width: 76ch; }
   .limits li { margin: 8px 0; }
+  #questions details { border-top: 1px solid var(--line); max-width: 76ch; }
+  #questions summary { padding: 14px 0; font-weight: 600; cursor: pointer; }
+  #questions p { margin: 0 0 18px; }
   .limits svg { width: 60px; height: 44px; display: block; margin: 0 0 4px -2px; }
   .last { text-align: center; }
   .last .sub { margin-inline: auto; }
@@ -303,7 +362,7 @@
 <div class="stage ask" id="ask">
   <div>
     <h3>Find out what you really lose</h3>
-    <p>One command reads your old AI logs and shows each task that repeats and what it costs you. It runs on your computer and sends nothing anywhere.</p>
+    <p>One command reads your old AI logs and shows each task that repeats, what it costs you and how much of it a tiny AI could take. It runs on your computer and sends nothing anywhere.</p>
     <p class="cta"><button class="button primary" type="button" id="copy">Copy it for my developer</button>
       <a class="button" id="mail" href="https://github.com/ambujone/promptjit#check-your-old-logs">Send it by email</a>
       <a class="button" href="https://github.com/ambujone/promptjit#check-your-old-logs">I am the developer</a></p>
@@ -474,6 +533,34 @@ python3 -m promptjit my-config.json</code></pre>
 </ul>
 </div>
 <p><a href="https://github.com/ambujone/promptjit#test-on-messages-that-nobody-had-used-before">All results and limits are on GitHub.</a></p>
+</section>
+
+<section id="questions" aria-labelledby="questions-title">
+<h2 id="questions-title">Questions</h2>
+<details>
+<summary>How can I cut my LLM bill without losing quality?</summary>
+<p>Find the calls that ask for the same type of task again and again. Let a tiny AI take the ones where it is sure and keep the big AI for the rest. In one run on 187 real receipts that cut the bill by 55%. Both together got 167 right and Claude Opus alone got 169.</p>
+</details>
+<details>
+<summary>Which calls can a small model take over?</summary>
+<p>Work that repeats: sorting messages, picking a label and reading fields from a document. For sorting and labels your old logs show how much: the check learns from most of your old answers and tries the rest. It takes about a minute and needs no GPU. Open questions and calls with tools stay with the big AI.</p>
+</details>
+<details>
+<summary>Do I have to change my app?</summary>
+<p>You change one address. promptjit speaks the format of the OpenAI API, so your app sends its calls to promptjit in place of the big AI.</p>
+</details>
+<details>
+<summary>What happens when the tiny AI is wrong?</summary>
+<p>You set how many mistakes are okay. The tiny AI starts only after it passed a test on your calls. Later the big AI checks some of its answers. When too many differ all the work goes back to the big AI.</p>
+</details>
+<details>
+<summary>Is my data sent anywhere?</summary>
+<p>promptjit and the tiny AI run on your own computer. Only the big AI that you use already gets the calls that you send to it today.</p>
+</details>
+<details>
+<summary>How is this different from a router or a cache?</summary>
+<p>A cache helps when the same question comes again. A router picks between models that you rent. promptjit trains a model that you own on your work and moves a call only when the tests on your calls say it can.</p>
+</details>
 </section>
 
 <section class="last" aria-labelledby="last-title">
