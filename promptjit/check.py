@@ -19,7 +19,7 @@ EXAMPLE = ('{"messages": [{"role": "system", "content": "Sort the message."}, {"
 WHY = {"tools": ("uses tools", "use tools"), "several answers": ("asks for several answers", "ask for several answers"),
        "token probabilities": ("asks for token probabilities", "ask for token probabilities"),
        "images or audio": ("sends images or audio", "send images or audio"), "no fixed prompt": ("has no fixed prompt", "have no fixed prompt"),
-       "not a chat": ("is not a chat call", "are not chat calls")}
+       "not a chat": ("is not a chat with the roles system, user and assistant", "are not chats with the roles system, user and assistant")}
 
 
 def grouped(calls, model=None):
