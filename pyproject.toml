@@ -1,0 +1,27 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "promptjit"
+version = "0.1.0"
+description = "Cut your AI bill. An open source LLM proxy that moves repeat calls from a big AI to a tiny AI you own."
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = []
+
+[project.scripts]
+promptjit = "promptjit.__main__:main"
+promptjit-demo = "promptjit.demo:main"
+
+[project.urls]
+Homepage = "https://ambujone.github.io/promptjit/"
+Source = "https://github.com/ambujone/promptjit"
+
+[tool.hatch.build.targets.wheel]
+packages = ["promptjit"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/promptjit"]
