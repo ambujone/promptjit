@@ -284,6 +284,25 @@ If you have a small model already start from `examples/bank.json`. Its `model` i
 
 frugl uses the GPU of the Mac or the NVIDIA GPU. To choose yourself put `"--backend"` and `"metal"`, `"cuda"` or `"c"` (the processor alone) in `frugl_args` and in the `args` of `train`.
 
+### Use it with Claude
+
+```
+"big_model": {"base_url": "https://api.anthropic.com/v1", "model": "claude-opus-5-5", "key_env": "ANTHROPIC_API_KEY",
+              "price": {"input": 4, "output": 20, "cache_read": 0.2, "cache_write": 5}}
+```
+
+These were the prices of Claude Opus 5.5 on 2026-12-21. Take the current ones from [Anthropic's page](https://platform.claude.com/docs/en/about-claude/pricing).
+
+With this address promptjit also turns on Claude's cache for you. Claude then reads the part of your prompt that repeats at a small part of the price. There is nothing to set and your app does not change. In a live test 20 practice receipts cost $0.095 and the same 20 without the cache $0.194.
+
+Your app speaks OpenAI's format, which has no way to ask Claude for its cache. So promptjit sends such a call in Anthropic's own format and turns the answer back into OpenAI's format. It does this when all of these hold:
+
+- The call has a system prompt that is long enough: 512 tokens for Claude Opus 5.5 and up to 4,096 for some older models.
+- Calls with the same system prompt come often enough. The cache lives 5 minutes after the last use and writing to it costs a quarter more. The calls before it have to show that this pays, so the first call is never cached. A date or a name in the system prompt makes it a new prompt each time it changes.
+- The call sets `max_tokens` and is plain text. Calls with tools, images, `thinking`, several parts in one system message or a cache mark of your own go out as your app sent them. Private calls do too.
+
+If Claude refuses a call in its own format promptjit sends it again as your app sent it. The headers with your rate limits have Anthropic's names on a cached call.
+
 ### Use it with OpenRouter
 
 [OpenRouter](https://openrouter.ai) can be the big model:
@@ -529,13 +548,14 @@ The dashboard shows an estimate of the money that promptjit saves. It takes the 
 "local_cost_per_hour": 0.4
 ```
 
-`price` is in dollars for one million tokens. If your provider gives a discount for cached prompts enter the average price that you pay. One price applies to all calls. `local_cost_per_hour` is what an hour of the small model costs you, such as the rent of a GPU or the power of your computer. Without it your machine counts as free and the dashboard says so.
+`price` is in dollars for one million tokens. One price applies to all calls. Add `cache_read` if your provider takes less for the part of a prompt that it reads from its cache and `cache_write` if it takes more to write it. Without them those tokens count at the price of `input`. `local_cost_per_hour` is what an hour of the small model costs you, such as the rent of a GPU or the power of your computer. Without it your machine counts as free and the dashboard says so.
 
 This is how it counts:
 
-- promptjit logs the tokens of every call from the model's `usage`. A stream has them only when your app asks for them with `stream_options`. Else they are counted from the text at about four characters for each token and marked as guessed.
+- promptjit logs the tokens of every call from the model's `usage`. A stream has them when your app asks for them with `stream_options` or when it is a cached call to [Claude](#use-it-with-claude). Else they are counted from the text at about four characters for each token and marked as guessed.
 - A call costs what its API reported. Other calls cost their tokens at your price. Without a price they cost as much as an average call with a reported cost.
 - A local answer saves what an average call of the same prompt cost at the big model.
+- "Saved by the tiny AI" and "Saved by caching" are two numbers and are never added up. If the big model would have read a part of the prompt from its cache then a local answer saves only the lower price of that part. So nothing is counted twice.
 - The checks of local answers go to the big model. They count as spending and not as savings.
 - Your machine costs its price for each hour that the small model answered calls, answered next to the big model in the trial or trained. Hours without calls are not counted. If you rent a GPU for promptjit alone you pay for those hours too.
 - The cost of 1,000 calls now counts the calls since the last change of phase, after 100 of them. A training is paid once and is left out of it.
@@ -673,7 +693,7 @@ Each group has:
 | field | meaning |
 |---|---|
 | `calls`, `moved` | all calls and those that the small model answered |
-| `big_tokens` | the big model's `calls` with their `input` and `output` tokens, checks included. Those of `guessed` calls were counted from the text. Not in the total |
+| `big_tokens` | the big model's `calls` with their `input` and `output` tokens, checks included. `cache_read` and `cache_write` are the input tokens that it read from its cache and wrote to it. Those of `guessed` calls were counted from the text. Not in the total |
 | `api_costs` | the calls of the big model whose cost came from its API. Not in the total |
 | `local_hours`, `training_hours` | the hours that the small model answered calls and trained |
 | `money` | null when there is neither a price nor a cost from the API. Else the fields below, in dollars |
@@ -683,14 +703,15 @@ Each group has:
 |---|---|
 | `big` | paid to the big model for its answers |
 | `checks` | paid to the big model for checks of local answers |
-| `avoided` | what the local answers would have cost at the big model |
+| `avoided` | what the local answers would have cost at the big model with its cache |
 | `machine` | the cost of your machine for answers and training |
-| `saved` | `avoided` minus `checks` and `machine`. Below 0 it lost money |
+| `saved` | what the small model saved: `avoided` minus `checks` and `machine`. Below 0 it lost money |
+| `saved_by_caching` | what the cache of the big model took off `big` and `checks`. It is not part of `saved`. Null without `cache_read` in the price |
 | `per_1000_before` | the cost of 1,000 calls with the big model alone |
 | `per_1000_now` | the cost of 1,000 calls since call `now_since`, the last change of phase. Null before 100 of them |
 | `calls_to_pay_back` | the calls at the current rate until `saved` reaches 0. It is 0 when it has and null when the current rate saves nothing |
 
-The total has the first five fields of `money` only. The cost of 1,000 calls and the pay back belong to each group alone.
+The total has the first six fields of `money` only. The cost of 1,000 calls and the pay back belong to each group alone.
 
 `rate` is the larger one of two: wrong calls out of all and wrong messages out of the separate ones. In the live phase the bound starts high because few answers are checked yet.
 
@@ -709,8 +730,10 @@ The total has the first five fields of `money` only. The cost of 1,000 calls and
 | `promptjit_moved_back_total` | how often all calls of the group went back to the big model |
 | `promptjit_training_state` | 1 for the `state` of the last training |
 | `promptjit_big_model_tokens_total` | the big model's tokens by `kind`: `input` or `output` |
+| `promptjit_big_model_cached_tokens_total` | the input tokens that the big model read from its cache or wrote to it by `kind`: `read` or `write` |
 | `promptjit_big_model_spend_dollars` | `big` and `checks` of `money` by `kind`: `answers` or `checks` |
 | `promptjit_spend_avoided_dollars`, `promptjit_machine_dollars`, `promptjit_saved_dollars` | `avoided`, `machine` and `saved` of `money` |
+| `promptjit_saved_by_caching_dollars` | `saved_by_caching` of `money` |
 
 The numbers of a group have the labels `group` (its id) and `name` (from the config). There is no prompt text in them. The calls are counted from the log and so include those from before a restart. The dollars are only there with a price or a cost from the API. The time of the big model is not measured yet. With team keys Prometheus needs one of them as its bearer token. `/healthz` needs none.
 
