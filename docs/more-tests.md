@@ -1,12 +1,12 @@
 # Two more tests: receipts and complaints
 
-The [main test](../README.md#test-on-messages-that-nobody-had-used-before) sorted messages from bank customers. These two tests tried promptjit on other work. Receipts failed. Complaints passed three of four marks.
+The [main test](results.md#test-on-messages-that-nobody-had-used-before) sorted messages from bank customers. These two tests tried promptjit on other work. Receipts failed. Complaints passed three of four marks.
 
 The marks of each test were written down first. Each test ran once on 2026-12-18 on a rented NVIDIA L40S GPU. The limit was 5%. The big model was Qwen3.6-35B. "Wrong" means different from the big model. Its answers were made before the test and played back.
 
 ## Receipts to JSON
 
-A later test with another small model and a fixed output cut the bill by 55%. [See that test](../README.md#test-on-receipts-with-a-real-bill).
+A later test with another small model and a fixed output cut the bill by 55%. [See that test](results.md#test-on-receipts-with-a-real-bill).
 
 The job was to turn the text of a shop receipt into JSON with its items, subtotal, tax, total and how it was paid. One field that differs makes the whole receipt wrong. The small model was Qwen3-0.6B, trained on 441 receipts.
 
