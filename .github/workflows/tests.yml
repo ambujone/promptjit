@@ -22,6 +22,14 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python3 -m unittest
+      - name: It works when it is installed
+        run: |
+          python3 -m pip install -q .
+          cd "$(mktemp -d)"
+          echo '{"messages": [{"role": "system", "content": "Sort the message."}, {"role": "user", "content": "hello"}, {"role": "assistant", "content": "greeting"}]}' > calls.jsonl
+          promptjit check calls.jsonl
+          promptjit-demo & sleep 3
+          curl -fsS http://127.0.0.1:8401/ > /dev/null
 
   # Builds the image and runs it as the README says. Nothing is published.
   docker:
