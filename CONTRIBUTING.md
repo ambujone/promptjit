@@ -45,6 +45,7 @@ If you change the rules in `engine.py`, also run `python3 -m tests.measure`. It 
 | `local.py` | starts and stops the small model with `frugl serve` |
 | `train.py` | trains a small model with frugl |
 | `logs.py`, `check.py` | read old logs and say if promptjit could help |
+| `records.py` | reads your own records from a spreadsheet |
 | `savings.py` | tokens and the estimate of the money |
 | `ops.py` | `/healthz` and `/metrics` |
 | `dashboard.html` | the dashboard |
