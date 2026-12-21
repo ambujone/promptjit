@@ -40,7 +40,7 @@ It works like a JIT in Java or JavaScript. The big model is the interpreter and 
 
 For developers: promptjit is an open source LLM proxy. Your app talks to it as it talks to OpenAI's API.
 
-promptjit uses the Python standard library and frugl, which trains and runs the small model. There is nothing to install with pip.
+promptjit uses the Python standard library and frugl, which trains and runs the small model. It needs no other Python package.
 
 ## See it in a minute
 
@@ -50,6 +50,12 @@ You need git and Python 3.9 or newer. On a Mac `xcode-select --install` gives yo
 git clone https://github.com/ambujone/promptjit
 cd promptjit
 python3 -m promptjit.demo
+```
+
+Or with [uv](https://docs.astral.sh/uv/getting-started/installation/) and no clone:
+
+```
+uvx --from git+https://github.com/ambujone/promptjit promptjit-demo
 ```
 
 Open http://127.0.0.1:8401. It replays the recorded test below through the real decision code and stops with Ctrl-C.
@@ -69,6 +75,8 @@ If you keep logs of your calls to a big model you can see what promptjit would m
 ```
 python3 -m promptjit check calls.jsonl
 ```
+
+With uv it works without a clone: `uvx --from git+https://github.com/ambujone/promptjit promptjit check calls.jsonl`
 
 ```
 Read 2,910 calls from 1 file.
