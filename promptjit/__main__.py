@@ -149,8 +149,8 @@ def on_gpu(args):
     return args if gpu is None or "--backend" in args else ["--backend", gpu, *args]
 
 
-def build(config, folder):
-    """Returns the proxy with its local servers started. Paths in the config are relative to `folder`."""
+def build(config, folder, admins=()):
+    """Returns the proxy with its local servers started. Paths in the config are relative to `folder`. admins: for the audit log."""
     path = lambda p: os.path.join(folder, os.path.expanduser(p))
     known(config, KEYS, "the config")
     big = config.get("big_model", {})
@@ -205,7 +205,7 @@ def build(config, folder):
     proxy = Proxy(upstream, store, settings, Settings(None, "", limit, Guard(), None, None), new_local, config.get("hot_after", 50),
                   big["model"], trainer, (train.get("after", AFTER), train.get("again_after", 500)) if train else None, price=price, hourly=hourly,
                   spend_per_day=spend, redactor=redactor, keep_days=keep_days, state_dir=state_dir, manual=manual, own=own)
-    proxy.note_settings(policy(config, manual, redactor))
+    proxy.note_settings(dict(policy(config, manual, redactor), **({"admins": admins} if admins else {})))
     return proxy
 
 
@@ -237,8 +237,8 @@ def access_of(config, folder, host, no_auth):
     if not keys and not no_auth and not loopback(host):
         raise ValueError(f"--host {host} lets other computers in. Set team_keys in the config so that each call needs a key. "
                          "Or add --no-auth to let anyone who reaches it spend your big model")
-    keys = keys and read_keys(os.path.join(folder, os.path.expanduser(keys)))
-    return Access(keys or None, loopback(host) and not keys, rate)
+    keys, admins = read_keys(os.path.join(folder, os.path.expanduser(keys))) if keys else (None, ())
+    return Access(keys, loopback(host) and not keys, rate, admins)
 
 
 def state_dir_of(config, folder):
@@ -449,6 +449,8 @@ def ask(host, port, method, path, value=None):
         sys.exit(f"promptjit: nothing runs on port {port}, start promptjit first")
     if reply.get("error", {}).get("code") == "invalid_api_key":
         sys.exit("promptjit: this promptjit needs a team key. Put one in the environment as PROMPTJIT_KEY")
+    if reply.get("error", {}).get("code") == "admin_key_required":
+        sys.exit(f"promptjit: {reply['error']['message']}. Put the key of such a team in the environment as PROMPTJIT_KEY")
     if "error" in reply:
         sys.exit(f"promptjit: {reply['error']['message']}")
     return reply
@@ -556,7 +558,7 @@ def main():
         if mode is not None:
             config["approve"] = mode
         access = access_of(config, folder, host, no_auth)
-        proxy = build(config, folder)
+        proxy = build(config, folder, access.admins)
     except FileNotFoundError as e:
         sys.exit(f"promptjit: there is no file {e.filename}")
     except IsADirectoryError as e:
@@ -584,6 +586,8 @@ def main():
     print(f"promptjit at http://{where}:{server.server_port}/v1, state at /status, Ctrl-C stops it", flush=True)
     if access.keys:
         print(f"Each call needs the key of one of the {len(access.keys)} teams in {config['team_keys']}", flush=True)
+        print(f"Only these may train, approve and roll back: {', '.join(access.admins)}" if access.admins else
+              "Every team may train, approve and roll back. To limit that put the word admin after a key", flush=True)
     for warning in warnings_of(config):
         print(f"Note: {warning}", flush=True)
     try:

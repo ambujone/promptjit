@@ -1,4 +1,5 @@
 """The audit log: one JSON line for each approval, rollback, change of the model that serves and change of the settings.
+A team that asked for one of these and may not gets a line too.
 
 Lines are only added. Each one holds the SHA-256 of the line before it in "prev", so a line that was changed, added or
 removed in the middle breaks the chain. The last line has no line after it: compare its hash with a copy kept elsewhere.

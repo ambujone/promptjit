@@ -378,9 +378,12 @@ By default promptjit listens on 127.0.0.1 and needs no key. To share one promptj
 # team key
 search  pj-search-replace-with-a-long-random-key
 support pj-support-replace-with-a-long-random-key
+ops     pj-ops-replace-with-a-long-random-key admin
 ```
 
-A key needs at least 16 characters. This prints a good one: `python3 -c "import secrets; print(secrets.token_urlsafe(24))"`. The file can also be JSON: `{"search": "pj-...", "support": "pj-..."}`. promptjit keeps only a hash of each key. Add the file and the limits to the config:
+Only a team with the word `admin` after its key may start a training, approve a model or roll one back. Without that word anywhere in the file every team may.
+
+A key needs at least 16 characters. This prints a good one: `python3 -c "import secrets; print(secrets.token_urlsafe(24))"`. The file can also be JSON: `{"search": "pj-...", "ops": {"key": "pj-...", "admin": true}}`. promptjit keeps only a hash of each key. Add the file and the limits to the config:
 
 ```
 "team_keys": "teams.txt",
@@ -397,7 +400,7 @@ python3 -m promptjit my-config.json --host 0.0.0.0
 - Each app sends its team key as its API key, as `Authorization: Bearer KEY`. Every route needs it: calls, `/status`, `/history`, `/metrics`, `/models`, `/train`, `/approve` and `/rollback`. Only two open without one: the dashboard page, which asks for a key, and `/healthz`, which shows no data. The commands `train`, `approve`, `rollback` and `models` take the key from `PROMPTJIT_KEY`.
 - With team keys the big model needs its own key in `key_env` or `key_file`. A team key never goes on to the big model.
 - The log notes the team of each call.
-- There are no roles yet. Any team key can start a training, approve a model or roll one back. The [audit log](#audit-log) notes which team did it.
+- Another team that asks for `/train`, `/approve` or `/rollback` gets error 403 with the code `admin_key_required`. The [audit log](#audit-log) notes who asked and who did it. Every team can still read the numbers of all teams.
 - `calls_per_minute` is the most calls that one team may send in any minute. More get error 429 with `Retry-After`. Without team keys it counts all calls together.
 - `spend_per_day` is the most dollars for the big model in one day (UTC). It needs the `price` of the big model for calls whose API reports no cost. Once it is reached a small model that serves still answers the calls that it is sure of. Every other call gets error 429 with the code `daily_spend_limit` until midnight UTC. Chat calls and their checks count toward it. Other calls to the big model are not counted but stop too. Calls that run when it is reached can pass it by a little.
 - promptjit refuses `--host` beyond this computer without team keys. Add `--no-auth` only if anyone who reaches it may spend your big model.
@@ -501,11 +504,11 @@ Each version has a report as JSON and as a short model card in Markdown. A train
 
 If a report cannot be written promptjit prints why and tries again at the next change of the group.
 
-These commands talk to the promptjit that runs. `POST /approve` with `{"group": "name or id"}` does the same as the command. `POST /rollback` also takes `"to"` with a version number or `"big"`. `GET /models` lists the versions. With [team keys](#share-it-with-a-team) all three need a key. There are no roles yet, so any team key can approve or roll back. A [private](#what-promptjit-keeps) group is never approved or rolled back and gets an error instead.
+These commands talk to the promptjit that runs. `POST /approve` with `{"group": "name or id"}` does the same as the command. `POST /rollback` also takes `"to"` with a version number or `"big"`. `GET /models` lists the versions. With [team keys](#share-it-with-a-team) all three need a key. If a team is marked `admin` only its key can approve or roll back. A [private](#what-promptjit-keeps) group is never approved or rolled back and gets an error instead.
 
 ### Audit log
 
-`~/.promptjit/audit.jsonl` gets one line for each approval, rollback, training started by hand, trained model, change of phase and [delete](#what-promptjit-keeps). At the start it also gets a line if the settings changed. An approval, a rollback and a training started by hand name the team whose key was used. A settings line holds the settings that decide which model serves and who may call but never a key. The texts in it are [redacted](#what-promptjit-keeps), so a change inside a redacted value gets no line. Each line holds the SHA-256 of the line before it. This checks the chain:
+`~/.promptjit/audit.jsonl` gets one line for each approval, rollback, training started by hand, trained model, change of phase and [delete](#what-promptjit-keeps). At the start it also gets a line if the settings changed. An approval, a rollback and a training started by hand name the team whose key was used. A team that asked for one and is not an [admin](#share-it-with-a-team) gets a line with the event `refused`. A settings line holds the settings that decide which model serves, who may call and which teams are admins but never a key. The texts in it are [redacted](#what-promptjit-keeps), so a change inside a redacted value gets no line. Each line holds the SHA-256 of the line before it. This checks the chain:
 
 ```
 python3 -m promptjit my-config.json audit verify
