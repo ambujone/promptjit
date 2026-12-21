@@ -572,9 +572,14 @@ def main():
                      "number, such as 8402")
         sys.exit(f"promptjit: {e}")
 
-    def stop(*_):
-        raise KeyboardInterrupt
-    signal.signal(signal.SIGTERM, stop)
+    # An exception raised in the handler itself can land in a callback of Python, which drops it. So the loop of the server raises it
+    stopped = []
+    signal.signal(signal.SIGTERM, lambda *_: stopped.append(True))
+
+    def stop():
+        if stopped:
+            raise KeyboardInterrupt
+    server.service_actions = stop
     where = f"[{host}]" if ":" in host else host
     print(f"promptjit at http://{where}:{server.server_port}/v1, state at /status, Ctrl-C stops it", flush=True)
     if access.keys:

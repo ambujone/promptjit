@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import signal
+import socket
 import sqlite3
 import subprocess
 import sys
@@ -382,6 +383,43 @@ class Compiling(ProxyTest):
             answers = list(pool.map(self.answer, words))
         self.assertEqual([a for a, _ in answers], [w.split()[0] for w in words])
         self.assertTrue(any(small for _, small in answers))
+
+    def test_a_stop_signal_is_never_lost(self):
+        """Python drops an exception that a signal handler raises while a callback runs. The first request sends the signal from one."""
+        code = """if True:
+            import signal, sys, weakref
+            from promptjit import __main__ as cli
+
+            class Thing:
+                pass
+
+            def gone(_):
+                signal.raise_signal(signal.SIGTERM)
+                for _ in range(1000):  # the handler runs somewhere in here
+                    pass
+
+            def serve(*args, real=cli.serve):
+                server = real(*args)
+                def verify_request(*_):
+                    thing = Thing()
+                    watch = weakref.ref(thing, gone)
+                    del thing
+                    return True
+                server.verify_request = verify_request
+                return server
+            cli.serve = serve
+            cli.main()
+        """
+        self.process = subprocess.Popen([sys.executable, "-c", code, self.write_config(groups=[])], cwd=os.path.dirname(HERE),
+                                        stdout=subprocess.PIPE, env=dict(os.environ, BIG_KEY=KEY), text=True)
+        port = int(self.process.stdout.readline().split("/v1")[0].rsplit(":", 1)[1])
+        socket.create_connection(("127.0.0.1", port)).close()
+        try:
+            self.assertEqual(self.process.wait(60), 0)
+        finally:
+            self.process.kill()
+            self.process.stdout.close()
+            self.process = None
 
     def test_a_crash_keeps_the_state_and_a_new_model_starts_over(self):
         self.start()
