@@ -5,7 +5,7 @@ Bug reports, test results, fixes and new features are all welcome. promptjit has
 ## Ways to help
 
 - **Report a bug.** A wrong takeover, a call that got lost, a wrong number on the dashboard and a confusing error message are all bugs.
-- **Try it on your own logs.** `python3 -m promptjit check calls.jsonl` reads old calls on your computer and sends nothing anywhere. Results from other kinds of work help even when promptjit says no.
+- **Try it on your own logs.** `promptjit check calls.jsonl` reads old calls on your computer and sends nothing anywhere. Results from other kinds of work help even when promptjit says no.
 - **Fix something.** Issues labeled `good first issue` are small. Leave a comment on the issue before you start so that two people do not do the same work.
 
 Questions go in [Discussions](https://github.com/ambujone/promptjit/discussions) so that issues stay for bugs and planned work.

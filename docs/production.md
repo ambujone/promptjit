@@ -71,11 +71,11 @@ To restore stop promptjit and put the copy in the same place:
 ```
 mv ~/.promptjit ~/.promptjit-old
 cp -Rp ~/promptjit-backup ~/.promptjit
-python3 -m promptjit my-config.json audit verify
-python3 -m promptjit my-config.json
+promptjit my-config.json audit verify
+promptjit my-config.json
 ```
 
-Then `python3 -m promptjit my-config.json models` shows which version serves.
+Then `promptjit my-config.json models` shows which version serves.
 
 - **Keep the exact file times of the models.** promptjit knows a model by its path, its size and its time down to the nanosecond. If one of them changes the model counts as new and has to pass its trial again. The big model answers until then. `cp -Rp` kept the times on a Mac. `cp -R`, `tar` and the Mac's `rsync -a` did not.
 - **Keep the same path.** In another folder promptjit does not find the models that it trained. The big model answers and promptjit trains again.
@@ -88,10 +88,10 @@ A backup holds your prompts and answers. Protect it like the folder. `delete` an
 
 1. Read what changed in the [commits](https://github.com/ambujone/promptjit/commits/main).
 2. Stop promptjit and make a backup.
-3. Get the new version with `git pull` or build the image again.
+3. Get the new version with `brew upgrade promptjit`, `git pull` or a new build of the image.
 4. Start it. `/healthz` must say `"ok": true`. `models` must show the version that served before.
 
-A new version adds what it needs to the log at the first start. To go back stop it, restore the backup and start the old version. Note the commit that you run so that you can.
+A new version adds what it needs to the log at the first start. To go back stop it, restore the backup and start the old version. Note the version or the commit that you run so that you can.
 
 A stop cuts the calls that are running. See the next part. promptjit was back in under a second with a small log and in 2 seconds with 300,000 calls in it. A small model needs a few seconds more and the big model answers until then.
 
