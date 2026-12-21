@@ -23,7 +23,7 @@ python3 -m unittest                          # all tests, about two minutes
 python3 -m unittest tests.test_engine        # one file
 ```
 
-Run one full test run at a time. The tests open many local connections and two runs at once can use up the network ports of a Mac.
+Run one full test run at a time. The tests open many local connections and two runs at once can use up the network ports of a Mac. CI runs them in 4 processes with `python3 -m tests.parallel`, which takes about a minute there.
 
 GitHub runs the tests on Python 3.9 and 3.13 for every pull request. It also builds the Docker image and starts it.
 
