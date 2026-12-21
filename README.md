@@ -27,6 +27,8 @@ These are examples on real public data and not customers. The tests with papers 
 
 The $10,560 is an example: $2,000 a month for 12 months with 80% of it the same type of task and 55% saved on that part as in the receipts test. [Put in your own bill](https://ambujone.github.io/promptjit/#bill).
 
+**On this page:** [How it works](#how-it-works) · [Try it](#see-it-in-a-minute) · [Set it up](#use-it-with-your-app) · [Claude](#use-it-with-claude) · [LiteLLM](#use-it-with-litellm) · [Teams](#share-it-with-a-team) · [Docker](#run-it-in-docker) · [Approve and roll back](#control-which-model-serves) · [Savings](#what-it-saves) · [Privacy](#what-promptjit-keeps) · [Status and metrics](#status) · [Limits](#limits)
+
 ## How it works
 
 1. **Your tiny AI takes a test on your calls.** Your app works as before. promptjit keeps the questions and the answers of the big AI and frugl trains a tiny AI on them. Then the tiny AI answers new calls next to the big one and your app does not see it.
