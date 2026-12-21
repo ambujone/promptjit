@@ -126,7 +126,7 @@ class Cache:
                 prompt["worked"] |= marked
 
     def refused(self, key):
-        """Claude took a call only as the app sent it. True if no marked call of the prompt ever worked, so there will be no more."""
+        """A call worked only as the app sent it. True if no marked call of the prompt ever worked, so there will be no more."""
         with self.lock:
             prompt = self.prompts.get(key)
             if not prompt or prompt["worked"]:
@@ -160,9 +160,21 @@ class Reply:
             self.headers["x-request-id"] = self.headers["request-id"]
         self.with_usage = bool((request.get("stream_options") or {}).get("include_usage"))
         self.usage = None  # known after the end, also when the app did not ask a stream for it
+        self.whole = None
         self.counts, self.head, self.rest = {}, {}, b""
 
+    def complete(self):
+        """Reads a reply that is no stream before the app gets any of it. False if it cannot be turned into OpenAI's format."""
+        if "text/event-stream" not in self.headers.get("Content-Type", ""):
+            try:
+                self.whole = self.read()
+            except http.client.HTTPException:
+                return False
+        return True
+
     def read(self):
+        if self.whole is not None:
+            return self.whole
         data = self.reply.read()
         try:
             found = json.loads(data)
