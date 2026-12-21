@@ -58,6 +58,12 @@ class Page(unittest.TestCase):
         for word in ("innerHTML", "@import", "url(", "fetch("):
             self.assertNotIn(word, page)
 
+    def test_the_questions_for_search_engines_are_those_on_the_page(self):
+        page = read("index.html")
+        faq = next(d for d in map(json.loads, re.findall(r'<script type="application/ld\+json">(.*?)</script>', page, re.S)) if d["@type"] == "FAQPage")
+        shown = re.findall(r"<summary>(.*?)</summary>\n<p>(.*?)</p>", page)
+        self.assertEqual([(q["name"], q["acceptedAnswer"]["text"]) for q in faq["mainEntity"]], shown)
+
 
 if __name__ == "__main__":
     unittest.main()
