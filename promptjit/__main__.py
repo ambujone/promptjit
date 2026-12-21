@@ -5,6 +5,7 @@
        python3 -m promptjit config.json delete --all | delete [--group GROUP] [--before YYYY-MM-DD]
        python3 -m promptjit check [--price IN OUT] FILE...
 """
+import errno
 import http.client
 import json
 import os
@@ -565,6 +566,9 @@ def main():
         server = serve(proxy, config.get("port", 8400), host, access)
     except OSError as e:
         proxy.close()
+        if e.errno == errno.EADDRINUSE:
+            sys.exit(f"promptjit: port {config.get('port', 8400)} is taken by another program. Stop it or set \"port\" in {args[0]} to another "
+                     "number, such as 8402")
         sys.exit(f"promptjit: {e}")
 
     def stop(*_):
