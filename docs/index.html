@@ -159,6 +159,11 @@
   .pay i { font-style: normal; display: flex; align-items: center; padding: 0 12px; white-space: nowrap; overflow: hidden; min-width: 0; }
   .pay .b { background: var(--big); flex: 1; } .pay .s { background: var(--tiny); justify-content: flex-end; }
 
+  .ask { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px 56px; padding: 32px; margin: 24px 0 0; align-items: center; }
+  .ask h3 { font-size: clamp(24px, 3vw, 34px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
+  .ask .muted { min-height: 1.5em; margin: 8px 0 0; }
+  .ask blockquote { margin: 0; padding: 20px 24px; background: var(--panel); border-radius: 18px 18px 18px 4px; white-space: pre-line; overflow-wrap: anywhere; }
+
   /* The examples */
   .cases { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin: 24px 0 0; }
   .cases article { border: 1px solid var(--line); border-radius: 18px; background: var(--card); box-shadow: var(--shadow); padding: 22px 24px 20px; display: flex; flex-direction: column; }
@@ -179,7 +184,7 @@
   #result { min-height: 11.5em; margin-top: 18px; }
   #result h3 { font-size: clamp(22px, 2.6vw, 30px); font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
 
-  .steps { list-style: none; margin: 24px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  .steps { list-style: none; margin: 24px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
   .steps li { border-top: 3px solid var(--fg); padding: 14px 0 0; }
   .steps p { font-size: 16px; }
   .developers { border-left: 4px solid var(--tiny); padding: 2px 0 2px 18px; margin: 32px 0 0; }
@@ -211,7 +216,7 @@
     nav .family { margin-left: auto; margin-right: 0; padding: 0 10px; font-size: 14px; }
     .hero .wrap { padding-bottom: 36px; }
     .top { padding: 26px 0 36px; }
-    .bill { grid-template-columns: minmax(0, 1fr); padding: 22px 18px; }
+    .bill, .ask { grid-template-columns: minmax(0, 1fr); padding: 22px 18px; }
     .cases { grid-template-columns: minmax(0, 1fr); }
     .cases h3, .cases .what { min-height: 0; }
     .lede { font-size: 17px; }
@@ -269,7 +274,7 @@
 <ul class="wows">
   <li><b>167 of 187</b><span>real receipts right with the tiny AI and Claude Opus together. Claude Opus alone got 169 at full price.</span></li>
   <li><b>124 of 187</b><span>answered by the tiny AI. The hard ones went to Claude Opus. That is how the bill fell by 55%.</span></li>
-  <li><b>859 of 1,000</b><span>messages from bank customers answered by the tiny AI in another test. It had an AI 60 times its size behind it.</span></li>
+  <li><b>859 of 1,000</b><span>messages from bank customers answered by the tiny AI in another test. The hard ones went to an AI 60 times its size.</span></li>
 </ul>
 </div>
 </header>
@@ -292,8 +297,18 @@
     <p class="muted" id="kept-more"></p>
   </div>
 </div>
-<p class="muted">This takes the 55% of the receipts test for the part that repeats. Your work will give another number and your own computer is not counted.
-  <a href="https://github.com/ambujone/promptjit#check-your-old-logs">Check your old logs</a> to see how much of your work repeats. It runs on your computer and sends nothing anywhere.</p>
+<p class="muted">This takes the 55% of the receipts test for the part that repeats. Your work will give another number and your own computer is not counted.</p>
+<div class="stage ask" id="ask">
+  <div>
+    <h3>Find out what you really lose</h3>
+    <p>One command reads your old AI logs and shows each task that repeats and what it costs you. It runs on your computer and sends nothing anywhere.</p>
+    <p class="cta"><button class="button primary" type="button" id="copy">Copy it for my developer</button>
+      <a class="button" id="mail" href="https://github.com/ambujone/promptjit#check-your-old-logs">Send it by email</a>
+      <a class="button" href="https://github.com/ambujone/promptjit#check-your-old-logs">I am the developer</a></p>
+    <p class="muted" id="copied" role="status"></p>
+  </div>
+  <blockquote id="note" aria-label="The message for your developer"></blockquote>
+</div>
 </section>
 
 <section id="examples" aria-labelledby="examples-title">
@@ -389,9 +404,10 @@
 <section id="how" aria-labelledby="how-title">
 <h2 id="how-title">How it works</h2>
 <ol class="steps">
-  <li><h3>1. It learns from the big AI</h3><p>Your app works as before. promptjit keeps the questions and the big AI's answers. frugl trains a tiny AI on them.</p></li>
-  <li><h3>2. It has to prove itself</h3><p>The tiny AI answers new messages next to the big one and your app does not see it. It takes over when the test shows that its error is under your limit.</p></li>
-  <li><h3>3. It hands the work back</h3><p>When it is not sure the big AI answers. Some of its other answers are compared too. If too many are unsure or wrong all the work goes back.</p></li>
+  <li><h3>1. Your tiny AI takes a test on your calls</h3><p>Your app works as before. frugl trains a tiny AI on the big AI's answers. Then it answers new calls next to the big one and your app does not see it.</p></li>
+  <li><h3>2. It passed. It takes over the work.</h3><p>Only when the test shows that its error is under your limit. When it is not sure the big AI still answers.</p></li>
+  <li><h3>3. New topic? The big AI gets it back.</h3><p>Some answers of the tiny AI are compared with the big one. If too many are unsure or wrong all the work goes back.</p></li>
+  <li><h3>4. It learns the new topic and returns</h3><p>promptjit trains a new tiny AI with the new calls. It has to pass the test again.</p></li>
 </ol>
 <p class="developers"><b>For developers:</b> promptjit is an open source LLM proxy. It works like a JIT in Java or JavaScript. The big model is the interpreter and the small model
   is the compiled code for the prompts that you send thousands of times.</p>
@@ -399,7 +415,7 @@
 
 <section aria-label="What you get">
 <p class="promise">Build your own AI from your own data or from the work you already pay for. It proves itself on your calls, you set the limit for mistakes and it learns again when your work changes. It runs on your computer and you own it.</p>
-<p class="fine">Some AI providers limit training on their answers. Check the rules of your model first.</p>
+<p class="fine">Some AI providers limit training on their answers. <a href="https://github.com/ambujone/promptjit/blob/main/SECURITY.md#terms-of-the-big-model">Check the rules of your model</a> first.</p>
 </section>
 
 <section id="use" aria-labelledby="use-title">
@@ -457,8 +473,8 @@ python3 -m promptjit my-config.json</code></pre></li>
 
 <section class="last" aria-labelledby="last-title">
 <h2 id="last-title">Own the tiny AI.</h2>
-<p class="sub">It is free and open source. Start with your old logs and see what repeats.</p>
-<p class="cta"><a class="button primary" href="https://github.com/ambujone/promptjit#check-your-old-logs">Check your old logs</a>
+<p class="sub">It is free and open source. Start with what you lose today.</p>
+<p class="cta"><a class="button primary" href="#ask">Ask your developer to check</a>
   <a class="button" href="https://github.com/ambujone/promptjit">Star on GitHub</a>
   <a class="button" href="https://ambujone.github.io/frugl/">See frugl</a></p>
 </section>
@@ -645,10 +661,18 @@ function bill() {
   $("kept").style.setProperty("--n", money(saved * 12).length);
   $("rent").textContent = money(spend - saved);
   $("own").textContent = money(saved);
+  const note = `Can you check how much of our AI bill is the same type of task?\n\nWith a bill of ${money(spend)} a month we could be losing ${money(saved * 12)} every year.\n\nThis command reads our logs on your computer and sends nothing anywhere:\nhttps://github.com/ambujone/promptjit#check-your-old-logs`;
+  $("note").textContent = note;
+  $("mail").href = "mailto:?subject=" + encodeURIComponent("What do we lose on our AI bill?") + "&body=" + encodeURIComponent(note);
+  $("copied").textContent = "";
   $("own").style.width = 100 * saved / spend + "%";
-  $("kept-more").textContent = `That is ${money(Math.round(saved * 12 / 365))} every day. At that rate only ${money(spend - saved)} of the ${money(spend)} a month has to go to the big AI.`;
+  $("kept-more").textContent = `That is ${money(Math.round(saved * 12 / 365))} every day. At that rate the big AI needs only the blue ${money(spend - saved)} of your ${money(spend)} a month. The orange part is what you could be losing.`;
 }
 $("spend").oninput = $("same").oninput = bill;
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText($("note").textContent); $("copied").textContent = "Copied. Paste it to your developer."; }
+  catch { getSelection().selectAllChildren($("note")); $("copied").textContent = "The message is selected. Copy it now."; }
+};
 bill();
 
 // The sun is the tiny AI and the planet is the big one. Without WebGL the plain dark blue stays.
