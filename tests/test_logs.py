@@ -155,6 +155,13 @@ class Checking(Files):
         self.assertEqual(found, [(prompts.group_id(request, fixed), prompts.message_key(message))] * 2 + [(None, None)])
 
 
+    def test_a_small_log_says_how_many_separate_messages_are_missing(self):
+        text = "\n".join(self.report([chat(f"Order {i} is late") for i in range(30)] + [chat(word(i), model="n") for i in range(10)]))
+        self.assertIn("The most separate messages of one prompt are 10 and a training needs 300. Near copies, such as the same text with other "
+                      "numbers, count once.", text)
+        self.assertNotIn("a training needs", "\n".join(self.report([chat(word(i)) for i in range(300)])))
+
+
 class Command(Files):
     """What `check` tells someone who gave it something else than a log."""
 
