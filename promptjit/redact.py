@@ -218,6 +218,12 @@ class Redaction:
             self.values[self.placeholders[value]] = value
         return self.placeholders[value]
 
+    def after(self, text):
+        """New values get the numbers after those of the placeholders that this text holds already."""
+        for found in PLACEHOLDER.findall(text):
+            name, _, number = found[1:-1].rpartition("_")
+            self.counts[name] = max(self.counts.get(name, 0), int(number))
+
     def request(self, value):
         """A copy of a request with every string in it redacted, also the names of fields that the API does not define."""
         if isinstance(value, str):

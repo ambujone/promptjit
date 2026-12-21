@@ -19,14 +19,17 @@ CREATE INDEX IF NOT EXISTS points_of ON points (grp);
 # the big model's tokens of a check of a local answer. `guessed` is 1 when they were counted from the text. local_seconds is
 # the time that the small model spent on the call, also when its answer was not used. cost is the dollars that the big
 # model's API reported for the call, as OpenRouter does, or null. team is the team whose key the call carried, or null.
-COLUMNS = {"calls": ("prompt_tokens INTEGER", "completion_tokens INTEGER", "guessed INTEGER", "local_seconds REAL", "cost REAL", "team TEXT"),
+# origin is "own" when the answer came from the user's own records. Null means that the big model gave it or that nobody knows.
+COLUMNS = {"calls": ("prompt_tokens INTEGER", "completion_tokens INTEGER", "guessed INTEGER", "local_seconds REAL", "cost REAL", "team TEXT",
+                     "origin TEXT"),
            "checks": ("prompt_tokens INTEGER", "completion_tokens INTEGER", "guessed INTEGER", "cost REAL")}
 
 
 class Store:
     """Use it under one lock. The log holds prompts, so only the owner can read it.
 
-    A call is served "big", "local" or "imported". An imported one came from an old log of the big model.
+    A call is served "big", "local" or "imported". An imported one came from an old log of the big model
+    or, with the origin "own", from the user's own records.
     forget() removes the text of old calls and keeps their numbers. delete() removes groups. What they remove is overwritten.
     """
 
@@ -68,11 +71,11 @@ class Store:
         self.db.commit()
 
     def call(self, group, key, served, model, status, request, answer, note=None, tokens=(None, None, None), local_seconds=None, cost=None,
-             team=None):
+             team=None, origin=None):
         """tokens: (prompt, completion, guessed) of the model that answered. cost: the dollars that its API reported, or None."""
-        row = (time.time(), group, key, served, model, status, request, answer, note, *tokens, local_seconds, cost, team)
+        row = (time.time(), group, key, served, model, status, request, answer, note, *tokens, local_seconds, cost, team, origin)
         return self.db.execute("INSERT INTO calls (time, grp, key, served, model, status, request, answer, note, prompt_tokens, "
-                               "completion_tokens, guessed, local_seconds, cost, team) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                               "completion_tokens, guessed, local_seconds, cost, team, origin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                                row).lastrowid
 
     def check(self, call, small, big, doubt, wrong, tokens=(None, None, None), cost=None):
@@ -109,11 +112,14 @@ class Store:
         return (self.db.execute(f"SELECT {dollars} FROM calls WHERE served = 'big' AND time >= ?", prices).fetchone()[0] +
                 self.db.execute(f"SELECT {dollars} FROM checks WHERE time >= ?", prices).fetchone()[0])
 
-    def answers(self, group):
+    def answers(self, group, own=False):
         """(key, request, answer) of each call that the big model answered, the oldest first. Checked local calls count too.
 
-        Imported calls come from older logs, so they come before the rest.
+        Imported calls come from older logs, so they come before the rest. own: only the answers from the user's own records.
         """
+        if own:
+            return self.db.execute("SELECT key, request, answer FROM calls WHERE grp = ? AND origin = 'own' AND answer IS NOT NULL ORDER BY id",
+                                   (group,))
         rows = self.db.execute("SELECT key, request, answer, served = 'imported' AS old, id FROM calls WHERE grp = ? AND served IN "
                                "('big', 'imported') AND answer IS NOT NULL UNION ALL SELECT key, request, big, 0, id FROM calls "
                                "JOIN checks ON checks.call = calls.id WHERE grp = ? AND served = 'local' AND big IS NOT NULL AND request IS NOT NULL "
@@ -129,6 +135,15 @@ class Store:
         """{group: one of its requests} for the groups that only imported calls know."""
         return dict(self.db.execute("SELECT grp, request FROM calls WHERE served = 'imported' AND request IS NOT NULL "
                                     "AND grp NOT IN (SELECT id FROM groups) GROUP BY grp"))
+
+    def app_groups(self):
+        """{group: calls} of the calls that an app sent, in the log or in old logs."""
+        return dict(self.db.execute("SELECT grp, count(*) FROM calls WHERE origin IS NULL AND request IS NOT NULL GROUP BY grp"))
+
+    def app_calls(self, group, most):
+        """(request, the big model's answer or None) of the latest calls that an app sent, the latest first."""
+        return self.db.execute("SELECT request, CASE WHEN served != 'local' THEN answer END FROM calls WHERE grp = ? AND origin IS NULL "
+                               "AND request IS NOT NULL ORDER BY served = 'imported', id DESC LIMIT ?", (group, most)).fetchall()
 
     def marks(self):
         """The notes of the imported calls. Each names the call and its answer, so a call is imported once."""
