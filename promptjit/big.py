@@ -1,9 +1,12 @@
-"""Talks to the big model's OpenAI-compatible API and passes its replies on unchanged."""
+"""Talks to the big model's OpenAI-compatible API and passes its replies on unchanged. See claude.py for the calls that Claude caches."""
 import http.client
 import json
 import os
 import socket
+import time
 from urllib.parse import urlsplit
+
+from . import claude
 
 PRIVATE = "x-promptjit-private"  # a call with this header is not logged
 # Headers that belong to one connection, that promptjit sets itself or that are meant for promptjit.
@@ -36,6 +39,7 @@ class Big:
         self.headers = dict(headers or {})  # fixed headers that win over the app's
         if self.url.scheme not in ("http", "https") or not self.url.hostname:
             raise ValueError("base_url must start with http:// or https://")
+        self.cache = claude.Cache() if self.url.hostname == claude.HOST else None  # OpenAI caches without a mark
 
     def open(self, method, path, body, headers):
         """Returns the open reply. `path` follows the base URL. Without a key of its own it sends the app's."""
@@ -56,11 +60,37 @@ class Big:
         reply.connection = connection  # closed by the caller
         return reply
 
+    def chat(self, body, headers, request):
+        """Opens the reply to one chat call. body: the call as the app sent it. request: the same call as an object.
+
+        A system prompt that comes often enough goes to Claude with a cache mark. If Claude refuses that form the call goes out as it is.
+        """
+        native = self.cache and claude.translate(request)
+        if not native or not claude.long_enough(native):
+            return self.open("POST", "/chat/completions", body, headers)
+        key, started = self.cache.key(native), time.monotonic()
+        marked = self.cache.pays(key, started)
+        if marked:
+            sent = {k: v for k, v in headers.items() if k.lower() != "anthropic-version"}
+            reply = self.open("POST", "/messages", json.dumps(native).encode(), dict(sent, **{"anthropic-version": claude.VERSION}))
+            if reply.status == 200:
+                self.cache.answered(key, started, True)
+            if reply.status in (200, 429) or reply.status >= 500:  # the other errors may come from the translation
+                return claude.Reply(reply, request, lambda: self.cache.stop(key), int(time.time()))
+            reply.connection.close()
+        reply = self.open("POST", "/chat/completions", body, headers)
+        if reply.status == 200:
+            self.cache.answered(key, started, False)
+            if marked and self.cache.refused(key):
+                print("promptjit: Claude refused a call in Anthropic's own format and took it as the app sent it. "
+                      "Calls with this system prompt are not cached until promptjit restarts", flush=True)
+        return reply
+
     def ask(self, request, headers):
         """One whole reply as (answer, model, usage, status). The answer is None if there is no usable one."""
         body = {k: v for k, v in request.items() if k not in ("stream", "stream_options")}
         try:
-            reply = self.open("POST", "/chat/completions", json.dumps(body).encode(), headers)
+            reply = self.chat(json.dumps(body).encode(), headers, body)
             try:
                 return (*answer_of(reply.read(), False), reply.status) if reply.status == 200 else (None, None, None, reply.status)
             finally:

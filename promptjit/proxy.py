@@ -519,7 +519,7 @@ class Proxy:
 
         if self.over_spend():
             return app.over_spend()
-        status, answer, model, usage = app.forward("POST", "/chat/completions", body)
+        status, answer, model, usage = app.forward("POST", "/chat/completions", body, request)
         unusable = answer is not None and guard.misfit(request["messages"], answer)
         wrong = None not in (small, answer) and not guard.same(request["messages"], small, answer)
         tokens = savings.tokens(usage, request["messages"], answer) if status == 200 else (None, None, None)
@@ -970,10 +970,14 @@ class Handler(BaseHTTPRequestHandler):
                         f"in {wait} seconds. Until then only a small model that serves answers the calls that it is sure of",
                    "insufficient_quota", "daily_spend_limit", {"Retry-After": str(wait)})
 
-    def forward(self, method, path, body):
-        """Passes the request to the big model and its reply back unchanged. Returns (status, answer, model, usage)."""
+    def forward(self, method, path, body, request=None):
+        """Passes the request to the big model and its reply back unchanged. Returns (status, answer, model, usage).
+
+        request: a chat call as an object, so that Claude may cache its prompt. See Big.chat().
+        """
+        big, headers = self.proxy.big, dict(self.headers)
         try:
-            reply = self.proxy.big.open(method, path, body, dict(self.headers))
+            reply = big.chat(body, headers, request) if request else big.open(method, path, body, headers)
         except socket.timeout:
             return self.error(504, "the big model did not answer in time") or (504, None, None, None)
         except (OSError, http.client.HTTPException) as e:
@@ -1007,7 +1011,10 @@ class Handler(BaseHTTPRequestHandler):
                 data += part
         finally:
             reply.connection.close()
-        return (reply.status, *answer_of(data, stream)) if reply.status == 200 else (reply.status, None, None, None)
+        if reply.status != 200:
+            return reply.status, None, None, None
+        answer, model, usage = answer_of(data, stream)
+        return 200, answer, model, usage or getattr(reply, "usage", None)  # Claude counts the tokens of a stream without being asked
 
     def answer(self, request, call, text, usage):
         """Sends a local answer in the form the app asked for."""
