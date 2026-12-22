@@ -137,8 +137,8 @@ class WordModel:
     def stop(self, finish=False):
         self.port = None
 
-    def ask(self, request):
-        """Returns (answer, doubt, usage) as Local.ask() does."""
+    def ask(self, request, within=None):
+        """Returns (answer, doubt, usage) as Local.ask() does. It answers at once, so `within` does not matter."""
         if self.words is None:
             raise LocalError(self.last_line)
         answer, doubt = self.words.answer(text_of(request["messages"]))

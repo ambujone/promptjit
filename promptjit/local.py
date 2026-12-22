@@ -1,14 +1,18 @@
 """Runs `frugl serve` for one model folder, starts it again when it stops and asks it for answers."""
+import collections
+import contextlib
 import http.client
 import json
 import math
 import os
 import re
 import signal
+import statistics
 import subprocess
 import threading
+import time
 
-WAITING = 4  # calls that may wait for the small model. frugl runs one at a time, so more go to the big model
+TIMES = 20  # the last answers whose median is the usual time of a model
 
 
 class LocalError(Exception):
@@ -59,7 +63,10 @@ class Local:
         self.pid_file = os.path.join(state_dir, "frugl-" + re.sub(r"\W+", "-", self.model).strip("-")[-80:] + ".pid")
         self.port = self.process = None
         self.last_line = "starting"
-        self.slots = threading.BoundedSemaphore(WAITING)
+        self.line = collections.deque()  # the calls that wait for the server or that it answers. frugl runs one at a time
+        self.turn = threading.Condition()
+        self.times = collections.deque(maxlen=TIMES)  # the seconds of its last answers
+        self.closed = False
         self.stopping = threading.Event()
         self.thread = threading.Thread(target=self._supervise, daemon=True)
 
@@ -73,10 +80,13 @@ class Local:
         self.thread.start()
 
     def stop(self, finish=False):
-        """With `finish` the calls that it is answering get their answers first. New ones are turned away."""
-        for _ in range(WAITING if finish else 0):
-            self.slots.acquire(timeout=self.timeout)
-        self.stopping.set()
+        """With `finish` the calls that wait for it or that it is answering get their answers first. New ones are turned away."""
+        with self.turn:
+            self.closed = True
+            if finish:
+                self.turn.wait_for(lambda: not self.line, self.timeout)
+            self.stopping.set()
+            self.turn.notify_all()
         if self.process:
             self.process.terminate()
         self.thread.join(10)
@@ -106,13 +116,45 @@ class Local:
             self.stopping.wait(wait)
             wait = min(60, wait * 2)
 
-    def ask(self, request):
-        """Returns (answer, doubt, usage). The doubt is infinite for an empty or cut off answer."""
+    @contextlib.contextmanager
+    def _turn(self, within):
+        """Waits in line until the server is free. A call that would get its answer after `within` seconds is turned away."""
+        me = object()
+        with self.turn:
+            usual = statistics.median(self.times) if self.times else 0.0
+            wait = None if within is None else within - usual
+            if self.closed or self.line and wait is not None and len(self.line) * usual > wait:
+                raise LocalError("the local server is busy")
+            self.line.append(me)
+            self.turn.wait_for(lambda: self.line[0] is me or self.stopping.is_set(), wait)
+            if self.line[0] is not me or self.stopping.is_set():
+                self.line.remove(me)
+                self.turn.notify_all()
+                raise LocalError("the local server is busy")
+        try:
+            yield
+        finally:
+            with self.turn:
+                self.line.popleft()
+                self.turn.notify_all()
+
+    def ask(self, request, within=None):
+        """Returns (answer, doubt, usage). The doubt is infinite for an empty or cut off answer.
+
+        within: the seconds in which the answer must come, such as the big model's usual time. None waits as long as it takes.
+        A call that finds no other one waiting always gets its turn.
+        """
+        with self._turn(within):
+            started = time.monotonic()
+            answer = self._ask(request)
+            with self.turn:
+                self.times.append(time.monotonic() - started)
+            return answer
+
+    def _ask(self, request):
         port = self.port
         if port is None:
             raise LocalError("the local server is not running")
-        if not self.slots.acquire(blocking=False):
-            raise LocalError("the local server is busy")
         body = {k: request[k] for k in ("messages", "max_tokens", "max_completion_tokens", "stop") if request.get(k) is not None}
         body.update(temperature=0, logprobs=True, top_logprobs=2)
         connection = http.client.HTTPConnection("127.0.0.1", port, timeout=self.timeout)
@@ -133,4 +175,3 @@ class Local:
             raise LocalError(f"the local server failed: {type(e).__name__}") from e
         finally:
             connection.close()
-            self.slots.release()
