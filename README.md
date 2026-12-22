@@ -195,10 +195,10 @@ Do you have a spreadsheet or a JSONL file with questions and the right answers, 
 
 1. Set promptjit up. Do your records have short labels as answers? Then a [word model](#start-with-a-word-model) can learn them with no GPU. For other answers do steps 1 to 4 of [Let the tiny AI take over](#let-the-tiny-ai-take-over). Send one call of your app through promptjit and stop it with Ctrl-C. Now promptjit knows the prompt that goes with your records.
 2. Save the spreadsheet as CSV. In Excel that is Save As and then CSV UTF-8.
-3. Import it. `text` and `label` stand for the names at the top of your two columns:
+3. Import it. `text` and `label` stand for the names at the top of your two columns. `import` uses the `my-config.json` in this folder. For another config write its name before `import`:
 
 ```
-promptjit my-config.json import records.csv --question text --answer label
+promptjit import records.csv --question text --answer label
 ```
 
 4. Start promptjit again. With 300 records or more you can start the training yourself in a second terminal:
@@ -214,7 +214,7 @@ Your records are training data and never count in the trial. The tiny AI still h
 The import says how many rows it took. It leaves out rows without a question or an answer and names each kind with its row numbers. Correct them and import the file again. It also shows a row next to a call of your app. The two must look the same, because the tiny AI learns from the rows and then gets the calls. If your app puts words around the question write them too:
 
 ```
-promptjit my-config.json import records.csv --question "Message: {text}" --answer label
+promptjit import records.csv --question "Message: {text}" --answer label
 ```
 
 - A JSONL file works too, with one object on each line such as `{"text": "I lost my card", "label": "card_lost"}`. The names of its fields are the columns and the import names its lines. A value can be a text, a number, true or false. Lines with `messages` are calls and go in [without `--question`](#check-your-old-logs).

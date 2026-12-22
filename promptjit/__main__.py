@@ -1,7 +1,7 @@
 """python3 -m promptjit config.json [--host HOST] [--no-auth] [--keep-days N] [--approve manual]
        python3 -m promptjit config.json train [GROUP] | approve [GROUP] | rollback [GROUP] [--to VERSION|big] | models
        python3 -m promptjit config.json import FILE... | audit verify [HASH]
-       python3 -m promptjit config.json import RECORDS --question COLUMN --answer COLUMN [--group GROUP | --system FILE]
+       python3 -m promptjit [config.json] import RECORDS --question COLUMN --answer COLUMN [--group GROUP | --system FILE]
        python3 -m promptjit config.json delete --all | delete [--group GROUP] [--before YYYY-MM-DD]
        python3 -m promptjit check [--price IN OUT] FILE...
        python3 -m promptjit new ADDRESS MODEL
@@ -39,6 +39,7 @@ BIG_KEYS = {"base_url", "model", "key_env", "key_file", "timeout", "price", "hea
 USAGE = "usage: " + __doc__.replace("python3 -m promptjit", COMMAND)
 GROUP_KEYS = {"name", "match", "model", "limit", "check", "small_system", "private", "no_hurry"}
 TRAIN_KEYS = {"base", "after", "again_after", "args", "learn_from"}
+CONFIG = "my-config.json"  # the config that `new` writes and that `import` takes when none is named
 CUDA = "/usr/local/cuda/bin"  # where NVIDIA's installer puts nvcc. It does not add the folder to the PATH
 
 
@@ -475,7 +476,7 @@ def new(args):
     address = args[0].rstrip("/").removesuffix("/chat/completions")
     config = dict(port=8400, big_model=dict(base_url=address, model=args[1], key_env="BIG_MODEL_API_KEY"))
     try:
-        with open("my-config.json", "x") as f:
+        with open(CONFIG, "x") as f:
             f.write(json.dumps(config, indent=2) + "\n")
     except FileExistsError:
         raise ValueError("my-config.json is here already. Change it by hand or move it away first") from None
@@ -589,6 +590,8 @@ def options(args):
 
 
 def main():
+    if sys.argv[1:2] == ["import"]:
+        sys.argv.insert(1, CONFIG)
     args, host, no_auth, keep_days, mode = sys.argv[1:], "127.0.0.1", False, None, None
     if args[:1] == ["help"] or {"--help", "-h"} & set(args):
         return print(USAGE + "The guide: https://github.com/ambujone/promptjit#quickstarts")
@@ -633,7 +636,8 @@ def main():
         access = access_of(config, folder, host, no_auth)
         proxy = build(config, folder, access.admins)
     except FileNotFoundError as e:
-        sys.exit(f"promptjit: there is no file {e.filename}")
+        sys.exit(f"promptjit: there is no file {e.filename}" + (
+            f". Go to its folder, name your config before the command or make one with: {COMMAND} new ADDRESS MODEL" if e.filename == CONFIG else ""))
     except IsADirectoryError as e:
         sys.exit(f"promptjit: {e.filename} is a folder. Give a file in it")
     except (OSError, ValueError, KeyError) as e:

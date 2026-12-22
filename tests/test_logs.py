@@ -261,6 +261,20 @@ class Command(Files):
             self.assertIn("say which columns to learn from with --question COLUMN and --answer COLUMN", done.stderr)
             self.assertIn("has: text, label", done.stderr)
 
+    def test_import_takes_the_first_config_when_none_is_named(self):
+        def run(*args):
+            return subprocess.run([sys.executable, "-m", "promptjit", *args], cwd=self.folder.name, capture_output=True, text=True,
+                                  env=dict(os.environ, PYTHONPATH=HERE))
+        self.write("records.jsonl", [dict(text=word(i), label="a") for i in range(3)])
+        self.write("system.txt", [SYSTEM])
+        asked = ("import", "records.jsonl", "--question", "text", "--answer", "label", "--system", "system.txt")
+        self.assertIn("there is no file my-config.json. Go to its folder, name your config before the command or make one", run(*asked).stderr)
+        self.write("my-config.json", [dict(state_dir="state", train={}, big_model=dict(model="m"))])
+        done = run(*asked)
+        self.assertIn("Took 3 as your own records.", done.stdout, done.stderr)
+        self.assertIn("my-config.json train GROUP", done.stdout)
+        self.assertIn("Took 0 as your own records.", run("my-config.json", *asked).stdout)
+
     def test_a_price_needs_two_numbers(self):
         self.assertIn("such as --price 2.50 10", self.fails("--price", "2.50", "calls.jsonl"))
         self.assertIn("such as --price 2.50 10", self.fails("calls.jsonl", "--price", "2.50"))
