@@ -27,6 +27,8 @@ Run one full test run at a time. The tests open many local connections and two r
 
 GitHub runs the tests on Python 3.9 and 3.13 for every pull request. It also builds the Docker image and starts it.
 
+The other tests use `tests/fake_frugl.py` in place of frugl. When frugl is installed, `tests/test_frugl.py` trains and serves a tiny model with it in a few seconds. GitHub runs it with the latest release of frugl. If you change how promptjit reads or writes frugl's text, such as `recipe()` in `train.py`, run it.
+
 If you change the rules in `engine.py`, also run `python3 -m tests.measure`. It tries bad models on purpose and takes about ten minutes. Then run `python3 -m tests.make_site`, which writes the recorded results of the web page again.
 
 `python3 -m tests.load` measures how much time promptjit adds to a call, with a made-up big AI that costs nothing. It takes about a minute. Add `--stream` for streamed replies.
