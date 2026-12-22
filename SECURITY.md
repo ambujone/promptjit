@@ -30,7 +30,7 @@ Team keys are in the file that `team_keys` names. promptjit does not copy them t
 
 ## What leaves the machine
 
-- The calls that promptjit passes on to the big model at `base_url`. Your key and the other headers that your app sent go with them. A team key does not. The fixed `headers` of `big_model` go with every call, also the checks, and win over the same header of the app. No key belongs in them and promptjit refuses `Authorization` there.
+- The calls that promptjit passes on to the big model at `base_url`. Your key and the other headers that your app sent go with them. With `plain_marks` the names of special tokens in a message get a space, so the call differs from the app's there. A team key does not. The fixed `headers` of `big_model` go with every call, also the checks, and win over the same header of the app. No key belongs in them and promptjit refuses `Authorization` there.
 - When the big model is `api.anthropic.com` a call may go there in Anthropic's own format with a mark that asks Claude to cache the system prompt. It holds the same text as the app's call and the same key. Anthropic keeps the cached prompt [for at least 5 minutes after its last use](https://platform.claude.com/docs/en/build-with-claude/prompt-caching#data-retention) and only in memory. If this form does not work the app's call goes out too. A private call is never sent this way. To know which system prompts repeat promptjit keeps a hash of each in memory.
 - About 10% of the answers of the small model, as a copy of the app's call to the big model to check them. It is 3% once these checks prove that the error is under your limit. After a wrong answer the next 5 are checked and after two close together the next 20.
 

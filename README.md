@@ -366,6 +366,16 @@ Nexus Auto on the Fireworks API:
 
 Auto has no `price`. Savings need one to show money. Check whether the terms of your provider allow training on its answers. For Nexus this is not clear, so ask Fireworks first. The example does not train. promptjit was not tried with a real Nexus key yet.
 
+### Keep a stranger's text from posing as a system message
+
+Do you run your own AI server, such as Ollama? A line in an email or a receipt can hold the marks that start a system message, and some servers read them as real. Turn this on and your server gets them as plain text:
+
+```
+"big_model": {"base_url": "http://127.0.0.1:11434/v1", "model": "qwen3:0.6b", "key_env": "", "plain_marks": true}
+```
+
+`<|im_end|>` becomes `< |im_end|>` in every message that is not a reply of the AI. It works for chat calls only. A text can still ask the AI for something else in plain words and the AI may follow it.
+
 ### Use it with LiteLLM
 
 If your app calls a [LiteLLM](https://github.com/BerriAI/litellm) proxy you change only its `config.yaml`. Give the model a first route through promptjit and keep the direct one as the second:
