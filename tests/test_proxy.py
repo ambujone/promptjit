@@ -1429,7 +1429,7 @@ class Config(unittest.TestCase):
         with mock.patch("shutil.which", return_value=None):
             key, nvcc = warnings_of(config)
             self.assertIn("NO_SUCH_KEY is not set", key)
-            self.assertIn("no nvcc", nvcc)
+            self.assertRegex(nvcc, "no nvcc.*A word model needs none")
             self.assertEqual(list(warnings_of(dict(big_model=dict(key_env=None), frugl_args=["--backend", "cuda"]))), [])
             self.assertEqual(list(warnings_of(dict(config, big_model=dict(key_env=None), train={}))), [])  # a word model needs no GPU
         with mock.patch("shutil.which", side_effect=lambda program, path=None: path and f"{path}/{program}"):

@@ -249,7 +249,7 @@ def warnings_of(config):
         if shutil.which("nvcc", path=CUDA):
             yield f'nvcc is in {CUDA} but that folder is not on the PATH. Stop promptjit, run export PATH="$PATH:{CUDA}" and start it again'
         else:
-            yield "there is no nvcc on the PATH. It comes with NVIDIA's CUDA toolkit and no small model can train or run without it"
+            yield "there is no nvcc on the PATH. It comes with NVIDIA's CUDA toolkit and frugl needs it for the GPU. A word model needs none"
 
 
 def access_of(config, folder, host, no_auth):
