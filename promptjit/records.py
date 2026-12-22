@@ -15,7 +15,8 @@ import re
 import sys
 
 from . import prompts
-from .check import can_train, count
+from .check import can_train, count, share, show_forecast
+from .forecast import LEAST
 from .guard import label, shape
 
 SEPARATORS = ",;\t|"
@@ -234,6 +235,31 @@ def unlike(own, big, guard):
     return strange[0] if 5 * len(labels) <= len(own) and 2 * len(strange) > len(big) else None
 
 
+def say_left_out(left_out, unit, out):
+    for why, numbers in left_out.items():
+        named, more = unit if len(numbers) == 1 else unit + "s", f" and {len(numbers) - 5:,} more" if len(numbers) > 5 else ""
+        out(f"Left out {count(len(numbers), unit)}: {why} ({named} {', '.join(map(str, sorted(numbers)[:5]))}{more}).")
+
+
+def check(path, question, answer, out=print):
+    """Prints how much of the user's own records a tiny AI could answer. It needs no config and keeps nothing."""
+    question, answer, left_out = question.replace("\\n", "\n"), answer.replace("\\n", "\n"), collections.defaultdict(list)
+    found, read_rows, _, unit = rows(path, question, answer, left_out)
+    answers = {}
+    for asked, said, _ in found:
+        key = prompts.message_key(asked)
+        answers.pop(key, None)  # the latest answer counts and goes last, as in a log
+        answers[key] = asked, said
+    out(f"Read {count(read_rows, unit)} from {path}. They have {count(len(answers), 'separate question')}. Near copies count once.")
+    say_left_out(left_out, unit, out)
+    if len(answers) < LEAST:
+        out(f"The forecast needs {LEAST} separate questions with an answer, so {LEAST - len(answers):,} more.")
+        return
+    common, n = collections.Counter(said for _, said in answers.values()).most_common(1)[0]
+    out(f"The most common answer is {short(common)} with {share(n, len(answers))} of them.")
+    show_forecast([dict(answers=answers, fixed=os.path.basename(path), cost=0)], False, False, out)
+
+
 def load(store, path, question, answer, system, wanted, model, redactor, settings_of, own, after, out=print):
     """Adds the rows of a CSV or JSONL file to the store as answers of the user's own. Returns how many are new.
 
@@ -299,9 +325,7 @@ def load(store, path, question, answer, system, wanted, model, redactor, setting
     out(f"Read {count(read_rows, unit)} from {path}. Took {len(new):,} as your own records.")
     if len(good) > len(new):
         out(f"Left out {count(len(good) - len(new), unit)} that you imported before.")
-    for why, numbers in left_out.items():
-        named, more = unit if len(numbers) == 1 else unit + "s", f" and {len(numbers) - 5:,} more" if len(numbers) > 5 else ""
-        out(f"Left out {count(len(numbers), unit)}: {why} ({named} {', '.join(map(str, sorted(numbers)[:5]))}{more}).")
+    say_left_out(left_out, unit, out)
     if set(left_out) - {AGAIN, "empty"}:
         out("Correct them in the file and import it again. No row is taken twice.")
     if not sure:

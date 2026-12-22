@@ -338,9 +338,9 @@ class Command(Files):
             says = self.fails(self.write(name, lines))
             self.assertIn(why, says)
             self.assertIn(f"one call as JSON on each line, such as {EXAMPLE}", says)
-            self.assertEqual("import records.csv --question COLUMN" in says, name == "c.csv")
+            self.assertEqual("check records.csv --question COLUMN" in says, name == "c.csv")
             self.assertEqual("Export it as JSONL" in says, name == "c.csv")
-        self.assertIn("import records.csv --question COLUMN", self.fails(self.write("d.jsonl", [dict(text="x", label="a")])))
+        self.assertIn("check records.csv --question COLUMN", self.fails(self.write("d.jsonl", [dict(text="x", label="a")])))
 
     def test_the_example_is_a_call_that_can_train(self):
         calls, _ = self.read(self.write("calls.jsonl", [EXAMPLE]))
@@ -360,6 +360,13 @@ class Command(Files):
         self.assertIn("All of this was made-up data", done.stdout)
         self.assertNotIn(" import ", done.stdout)  # nobody should train on it
         self.assertIn("--sample takes no file", self.fails("--sample", "calls.jsonl"))
+
+    def test_the_columns_of_records_are_asked_for(self):
+        path = self.write("records.csv", ["text,label\n", "x,a\n"])
+        for args in ((path, "--question", "text"), (path, "--question", "text", "--answer"), (path, path, "--question", "text", "--answer", "label"),
+                     ("--sample", "--question", "text", "--answer", "label"), ("--question", "text", "--answer", "label")):
+            self.assertIn("check records.csv --question text --answer label", self.fails(*args))
+        self.assertIn('no column "kind". Its columns: text, label', self.fails(path, "--question", "text", "--answer", "kind"))
 
     def test_a_reader_that_stops_early_is_no_error(self):
         read_end, write_end = os.pipe()

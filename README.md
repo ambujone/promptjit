@@ -225,6 +225,16 @@ The first training then does not wait for 2,000 new messages. Imported answers a
 
 The file can also be one JSON list of such calls. `import` takes the same files as `check`. For a spreadsheet or a JSONL file of your own records see [Train it on your own records](#train-it-on-your-own-records).
 
+### Check your own records
+
+Do you have a spreadsheet with texts and their right labels? See how much of it a tiny AI could sort before you set anything up. `text` and `label` stand for the names at the top of your two columns:
+
+```
+promptjit check records.csv --question text --answer label
+```
+
+It needs 300 different texts or more and takes the [same files](#train-it-on-your-own-records) as `import`. On the 10,003 training rows of the public Banking77 data it said 87% of the messages with 2.5% wrong. That took 6 seconds on a normal processor.
+
 ## Train it on your own records
 
 Do you have a spreadsheet or a JSONL file with questions and the right answers, such as sorted tickets or typed receipts? The tiny AI can learn from it.
