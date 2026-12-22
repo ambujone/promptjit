@@ -23,8 +23,8 @@ EMPTY = dict(local_calls=0, local_seconds=0.0, local_read=0, **{f"{p}_{k}": 0 fo
 
 
 def guess(messages, answer):
-    """(prompt, completion) tokens counted from the text."""
-    text = sum(len(prompts.text_of(m) or "") for m in messages)
+    """(prompt, completion) tokens counted from the text. messages may be anything that an app sent."""
+    text = sum(len(prompts.text_of(m) or "") for m in messages if isinstance(m, dict)) if isinstance(messages, list) else 0
     return math.ceil(text / CHARS), math.ceil(len(answer or "") / CHARS)
 
 

@@ -502,10 +502,34 @@ class Proxy:
     def _over(self):
         return self.spend is not None and self.spend.over()
 
-    def _paid(self, tokens, cost, cached):
-        """Counts what one call of the big model cost toward today's spend. Call it under the lock."""
-        if self.spend is not None and tokens[0] is not None:
-            self.spend.add(cost if cost is not None else savings.price_of(self.price, tokens, cached))
+    def _hold(self, request):
+        """Sets aside the price of a call's prompt while the big model works on it, so that the calls at the same time stop at
+        today's spend too. Returns the call's number for _paid(), or None when today's spend is reached. Call it under the lock.
+        """
+        if self.spend is None:
+            return 0
+        if self.spend.over():
+            return None
+        return self.spend.hold(savings.price_of(self.price, savings.guess(request.get("messages"), None)))
+
+    def _paid(self, held, tokens=(None,), cost=None, cached=(0, 0)):
+        """Counts what one call of the big model cost toward today's spend in place of what _hold() set aside for it.
+
+        held: the number that _hold() gave the call. Without tokens the call has no answer to pay for. Call it under the lock.
+        """
+        if self.spend is not None:
+            self.spend.add(cost if cost is not None else savings.price_of(self.price, tokens, cached) if tokens[0] is not None else 0.0, held)
+
+    def _forward(self, app, body, request, held, noted):
+        """app.forward() of a chat call that _hold() set aside money for. noted pays it with _paid(). What it did not pay is set free.
+
+        request: as in Handler.forward().
+        """
+        try:
+            app.forward("POST", "/chat/completions", body, request, noted=noted)
+        finally:
+            with self.lock:
+                self._paid(held)
 
     def chat(self, body, headers, app, team=None):
         """Answers one chat call. `app` has answer(), forward() and over_spend(). team: the team whose key the call carried."""
@@ -571,8 +595,9 @@ class Proxy:
                         entry.costs["local_read"] += would_read
                     entry.costs["local_seconds"] += seconds
                     self._save(name, entry)
+                    held = self._hold(request) if where == "check" else None  # not over today's spend, as seen above
                 if where == "check":
-                    _run(self.checks, self._check, name, entry, epoch, key, call, request, headers, small, doubt, hidden)
+                    _run(self.checks, self._check, name, entry, epoch, key, call, request, headers, small, doubt, hidden, held)
                 if where == "big":
                     note = "unsure or failed the check"
             except (LocalError, sqlite3.Error) as e:
@@ -580,7 +605,9 @@ class Proxy:
         if where != "big":
             return app.answer(request, call, small, usage)
 
-        if self.over_spend():
+        with self.lock:
+            held = self._hold(request)
+        if held is None:
             return app.over_spend()
         started = time.monotonic()
 
@@ -591,6 +618,7 @@ class Proxy:
             tokens = savings.tokens(usage, request["messages"], answer) if status == 200 else (None, None, None)
             cost, cached = savings.cost_of(usage) if status == 200 else None, savings.cached(usage)
             with self.lock:
+                self._paid(held, tokens, cost, cached)
                 call = self.store.call(name, key, "big", model, status, json.dumps(kept), hidden.text(answer), note, tokens, seconds, cost, team,
                                        cached=cached)
                 savings.add(entry.costs, "big", tokens, cost, cached)
@@ -598,7 +626,6 @@ class Proxy:
                     entry.big_seconds.append(took)
                 entry.cacheable = sum(cached) or entry.cacheable
                 entry.big_reply(status, answer, model, unusable)
-                self._paid(tokens, cost, cached)
                 if answer is not None:
                     entry.add_shape(answer, hidden)
                     if small is not None:  # both answers are known, so log them for training and replays
@@ -609,20 +636,21 @@ class Proxy:
                 self.shadow_jobs += shadow
             if shadow:
                 _run(self.shadows, self._shadow, name, entry, epoch, key, call, request, answer, ask_small, hidden)
-        app.forward("POST", "/chat/completions", body, request, noted)
+        self._forward(app, body, request, held, noted)
 
     def _private(self, app, request, body):
         """Passes a call to the big model. Only its count and its part of today's spend are kept, in memory."""
         with self.lock:
             self.private += 1
-        if self.over_spend():
+            held = self._hold(request)
+        if held is None:
             return app.over_spend()
 
         def noted(status, answer, model, usage):
-            if status == 200:
-                with self.lock:
-                    self._paid(savings.tokens(usage, request["messages"], answer), savings.cost_of(usage), savings.cached(usage))
-        app.forward("POST", "/chat/completions", body, noted=noted)
+            paid = (savings.tokens(usage, request.get("messages"), answer), savings.cost_of(usage), savings.cached(usage)) if status == 200 else ()
+            with self.lock:
+                self._paid(held, *paid)
+        self._forward(app, body, None, held, noted)
 
     @staticmethod
     def _ask_small(settings, local, request, shapes, kept=None, hidden=None, within=None):
@@ -650,13 +678,16 @@ class Proxy:
             entry.costs["local_seconds"] += seconds
             self._save(name, entry)
 
-    def _check(self, name, entry, epoch, key, call, request, headers, small, doubt, hidden):
+    def _check(self, name, entry, epoch, key, call, request, headers, small, doubt, hidden, held):
+        """Asks the big model for the answer to a call that the small model answered. held: the number that _hold() gave the check."""
         started = time.monotonic()
         answer, model, usage, status = self.big.ask(request, headers)
         took = time.monotonic() - started
         unusable = answer is not None and entry.settings.guard.misfit(request["messages"], answer)
         wrong = answer is not None and not entry.settings.guard.same(request["messages"], small, answer)
+        paid = (savings.tokens(usage, request["messages"], answer), savings.cost_of(usage), savings.cached(usage)) if answer is not None else ()
         with self.lock:
+            self._paid(held, *paid)
             entry.big_reply(status, answer, model, unusable)
             entry.big_check(answer)
             if answer is None:
@@ -664,11 +695,10 @@ class Proxy:
             else:
                 entry.group.check(epoch, key, wrong)
                 entry.big_seconds.append(took)
-                tokens, cost, cached = savings.tokens(usage, request["messages"], answer), savings.cost_of(usage), savings.cached(usage)
+                tokens, cost, cached = paid
                 self.store.check(call, hidden.text(small), hidden.text(answer), doubt, wrong, tokens, cost, cached)
                 savings.add(entry.costs, "check", tokens, cost, cached)
                 entry.cacheable = sum(cached) or entry.cacheable
-                self._paid(tokens, cost, cached)
                 self._answered(name, entry, key)
             self._save(name, entry)
 

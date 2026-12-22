@@ -63,6 +63,8 @@ class BigHandler(http.server.BaseHTTPRequestHandler):
             return self.send(402, b'{"error": {"message": "plan used up"}}', Content_Type="application/json", Retry_After="11", X_Trace="t2")
         if "hang" in text:
             time.sleep(2)
+        if "slow" in text:
+            time.sleep(0.3)
         answer = text.split()[0]
         content = f"<think>hmm {answer}" if "unfinished" in text else f"<think>hmm secret</think>{answer}" if "think" in text else \
             f"{answer} extra" if "aloud" in text else answer

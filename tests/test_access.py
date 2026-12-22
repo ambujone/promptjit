@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 
 from promptjit.__main__ import access_of, build
 from promptjit.access import DAY, Access, Rate, Spend, digest, loopback, read_keys
@@ -82,6 +83,14 @@ class Limits(unittest.TestCase):
         now[0] = 4 * DAY
         self.assertFalse(spend.over())
         self.assertEqual(Spend.start_of_today(4 * DAY + 5), 4 * DAY)
+
+    def test_a_call_holds_its_dollars_until_its_cost_is_known(self):
+        spend = Spend(1.0, 0.5)
+        call = spend.hold(0.5)
+        self.assertTrue(spend.over())  # a call at the same time sees them
+        spend.add(0.25, call)
+        spend.add(0.0, call)  # once only
+        self.assertEqual((spend.over(), spend.spent, spend.held), (False, 0.75, {}))
 
     def test_loopback_addresses(self):
         self.assertEqual([loopback(h) for h in ("127.0.0.1", "127.0.0.2", "::1", "localhost", "0.0.0.0", "::", "10.0.0.5", "example.com")],
@@ -302,6 +311,15 @@ class Shared(ProxyTest):
         self.stop()
         self.start(**cap)
         self.assertEqual(self.http("POST", "/v1/chat/completions", self.chat_body("word4"))[0], 429)
+        self.assertEqual(len(self.big.seen), 2)
+
+    def test_calls_at_the_same_time_stop_at_the_daily_spend(self):
+        # Each call holds the price of its prompt, $0.007, while the big model works on it and then costs $0.008
+        self.start(spend_per_day=0.01, big_model=dict(self.write_config_big(), price=dict(input=1000, output=1000)))
+        self.key = SEARCH
+        with ThreadPoolExecutor(6) as pool:
+            statuses = pool.map(lambda i: self.http("POST", "/v1/chat/completions", self.chat_body(f"word{i} slow"))[0], range(6))
+        self.assertEqual(sorted(statuses), [200, 200, 429, 429, 429, 429])  # as many as one after the other
         self.assertEqual(len(self.big.seen), 2)
 
     def write_config_big(self):
