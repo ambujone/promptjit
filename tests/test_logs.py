@@ -97,6 +97,46 @@ class Reading(Files):
         self.assertEqual(calls[0].request["response_format"], dict(type="json_object"))
         self.assertEqual(calls[0].request["model"], "gpt-4o-mini")
 
+    def test_anthropic_batches_and_calls(self):
+        """https://platform.claude.com/docs/en/build-with-claude/batch-processing"""
+        def message(text, end="end_turn"):
+            return dict(id="msg", type="message", role="assistant", model="claude", content=[dict(type="text", text=text)], stop_reason=end,
+                        stop_sequence=None, usage=dict(input_tokens=7, cache_read_input_tokens=20, cache_creation_input_tokens=3, output_tokens=2))
+        asked = [dict(custom_id=f"r{i}", params=dict(model="claude", max_tokens=64, system=[dict(type="text", text=SYSTEM)],
+                                                     messages=[dict(role="user", content=str(i))])) for i in range(4)]
+        results = self.write("results.jsonl", [dict(custom_id="r2", result=dict(type="errored", error=dict(type="error"))),
+                                               dict(custom_id="r1", result=dict(type="succeeded", message=message("cut", "max_tokens"))),
+                                               dict(custom_id="r0", result=dict(type="succeeded", message=message("zero")))])
+        usage = dict(prompt_tokens=30, completion_tokens=2)
+        for name, lines in (("in.jsonl", asked), ("in.json", [json.dumps(dict(requests=asked), indent=2)]), ("one.json", [dict(requests=asked)])):
+            calls, broken = self.read(self.write(name, lines), results)
+            self.assertEqual(broken, [])
+            self.assertEqual([(c.answer, c.usage) for c in calls], [("zero", usage), (None, usage), (None, None), (None, None)])
+            self.assertEqual(prompts.split(calls[0].request), (SYSTEM, "0"))
+        plain = dict(asked[0]["params"], system=SYSTEM)
+        calls, broken = self.read(self.write("calls.jsonl", [dict(request=plain, response=message("a")), dict(plain, response=message("b")),
+                                                             dict(request=dict(plain, tools=[{}]), response=message("c", "tool_use"))]))
+        self.assertEqual((broken, [c.answer for c in calls]), ([], ["a", "b", None]))
+        self.assertEqual([prompts.split(c.request) for c in calls], [(SYSTEM, "0"), (SYSTEM, "0"), None])
+
+    def test_calls_of_the_responses_api(self):
+        """https://developers.openai.com/api/docs/guides/batch"""
+        def reply(text, status="completed"):
+            return dict(id="resp", object="response", status=status, output=[dict(type="reasoning", summary=[]), dict(
+                type="message", role="assistant", content=[dict(type="output_text", text=text)])], usage=dict(input_tokens=9, output_tokens=2))
+        schema = dict(name="s", strict=True, schema=dict(type="object"))
+        asked = [dict(model="m", instructions=SYSTEM, input="x", text=dict(format=dict(type="json_schema", **schema))),
+                 dict(model="m", input=[dict(role="developer", content=SYSTEM), dict(role="user", content=[dict(type="input_text", text="y")])])]
+        batch = [dict(custom_id=str(i), method="POST", url="/v1/responses", body=body) for i, body in enumerate(asked)]
+        output = [dict(custom_id=str(i), response=dict(status_code=200, body=body), error=None) for i, body in enumerate([reply("a"), reply("b", "incomplete")])]
+        calls, broken = self.read(self.write("in.jsonl", batch), self.write("out.jsonl", output))
+        self.assertEqual(broken, [])
+        self.assertEqual([(prompts.split(c.request), c.answer) for c in calls], [((SYSTEM, "x"), "a"), ((SYSTEM, "y"), None)])
+        self.assertEqual(calls[0].usage, dict(prompt_tokens=9, completion_tokens=2))
+        self.assertEqual(calls[0].request["response_format"], dict(type="json_schema", json_schema=schema))  # as a chat call has it
+        embedding = dict(request=dict(model="e", input="x"), response=dict(data=[dict(embedding=[0.1])]))
+        self.assertEqual(prompts.big_only(self.read(self.write("e.jsonl", [embedding]))[0][0].request), "not a chat")
+
     def test_broken_lines_are_named_and_the_rest_is_read(self):
         path = self.write("calls.jsonl", [chat("x"), "not json\n", "\n", "[1, 2]\n", dict(hello="world"), chat("y")])
         calls, broken = self.read(path)
@@ -110,6 +150,9 @@ class Reading(Files):
             calls, broken = self.read(path)
             self.assertEqual([c.request["messages"][1]["content"] for c in calls], ["x", "y"])
             self.assertEqual(broken, [f"{path} item 2: not a JSON object"])
+        for name, lines in (("one.json", [json.dumps(chat("x"), indent=2)]), ("answer.json", [dict(data=[chat("x")])])):
+            calls, broken = self.read(self.write(name, lines))
+            self.assertEqual((broken, calls[0].answer), ([], "a"))
         calls, broken = self.read(self.write("calls.jsonl", ["[1, 2]\n", chat("x")]))  # lines whose first one is a list
         self.assertEqual((len(calls), len(broken)), (1, 1))
 

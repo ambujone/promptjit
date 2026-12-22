@@ -76,7 +76,7 @@ It replays [the test](https://github.com/ambujone/promptjit/blob/main/docs/resul
 
 **The bill fell by 79% for medical papers and by 55% for receipts** in our tests. What about your calls? This takes about a minute.
 
-Do you keep logs of your calls? Your file needs [one call on each line](#check-your-old-logs). Logs of LiteLLM and batch files of OpenAI work too:
+Do you keep logs of your calls? Your file needs [one call on each line](#check-your-old-logs). Logs of LiteLLM and batch files of OpenAI and Anthropic work too:
 
 ```
 promptjit check calls.jsonl
@@ -189,7 +189,16 @@ That is a made-up log to show the output.
 
 On three public jobs with fixed settings it said yes to 53% of new bank messages, 31% of complaints and 89% of research papers. Its error on those was 1.5%, 0% and 4.3%. Each is one run.
 
-`check` reads OpenAI's chat format as above, OpenAI batch files (give the input and the output file) and the standard logging payload of LiteLLM. It groups the calls as the proxy does. For each prompt that repeats it shows the calls, the separate messages and whether there are enough answers to train. Tokens and spend are shown when the log has them. The spend comes from LiteLLM's `response_cost` or from the `usage.cost` that OpenRouter puts in each reply. It also counts the calls that only the big model can answer because they use tools or images.
+`check` reads these logs. A file can be JSON or JSONL and may end with `.gz`:
+
+| your calls went to | what to give |
+|---|---|
+| OpenAI | your own log of requests and replies, or the input and the output file of a batch. The Responses API works too |
+| Anthropic | your own log of requests and replies, or the requests and the results of a batch |
+| OpenRouter | your own log of requests and replies. It has the cost of each call |
+| LiteLLM | the standard logging payload, as its S3 and GCS logs write it |
+
+It groups the calls as the proxy does. For each prompt that repeats it shows the calls, the separate messages and whether there are enough answers to train. Tokens and spend are shown when the log has them. The spend comes from LiteLLM's `response_cost` or from the `usage.cost` that OpenRouter puts in each reply. It also counts the calls that only the big model can answer because they use tools or images.
 
 If the log has token counts but no costs give the price of your big model in dollars for one million tokens in and out:
 

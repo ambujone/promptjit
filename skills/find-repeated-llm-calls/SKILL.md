@@ -40,18 +40,19 @@ python3 -m promptjit check --price IN OUT /full/path/calls.jsonl
 One JSON object per line. A file that ends with `.gz` works too.
 
 - OpenAI chat: `{"messages": [...], "response": {...}}`, `{"request": {...}, "response": {...}}` or `messages` that end with the assistant's answer
-- OpenAI batch: give the input file and the output file together
+- the same with requests and replies of the Claude API or of OpenAI's Responses API
+- a batch of OpenAI or Anthropic: give the file of requests and the file of results together
 - LiteLLM: the standard logging payload
 
-If most lines could not be read, the log has another format. Logs of the Claude API are one case. Offer to write a small script that turns each call into one line like this in a temporary folder:
+If most lines could not be read, the log has another format. Offer to write a small script that turns each call into one line like this in a temporary folder:
 
 ```json
 {"model": "name", "messages": [{"role": "system", "content": "the fixed prompt"}, {"role": "user", "content": "the message"}], "response": {"choices": [{"message": {"role": "assistant", "content": "the answer"}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 60, "completion_tokens": 4}}}
 ```
 
 - Show the user the script before you run it and never change the original file.
-- Keep the system prompt of each call as it was, because calls are grouped by it. The Claude API has it in `system` and not in `messages`.
-- Write `"finish_reason": "stop"` only for an answer that ended by itself (`end_turn` in the Claude API). Any other answer counts as cut off.
+- Keep the system prompt of each call as it was, because calls are grouped by it.
+- Write `"finish_reason": "stop"` only for an answer that ended by itself. Any other answer counts as cut off.
 - Leave `usage` out if the log has no token counts.
 - Keep `tools` and images if a call has them, so that it is counted as one for the big model.
 

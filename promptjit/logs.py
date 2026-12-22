@@ -5,8 +5,10 @@ These kinds of line are read, in any mix:
                       or {"messages": [...], "response": {a chat completion}} or {"request": {...}, "response": {...}}
   OpenAI batch        the input file {"custom_id", "method", "url", "body"} and the output file
                       {"custom_id", "response": {"status_code", "body"}}, matched on custom_id
+  Anthropic batch     the input file {"custom_id", "params"} and the results {"custom_id", "result": {"type", "message"}}
   LiteLLM             the standard logging payload {"messages", "response", "response_cost", "model", ...}
-A file that is one JSON list of such objects is read too.
+Requests and replies may also be in the format of OpenAI's Responses API or of Anthropic's Messages API.
+A file that is one JSON list of such objects is read too, as is {"data": [...]} or {"requests": [...]}.
 The cost of a call is LiteLLM's response_cost or the usage.cost that OpenRouter puts in each reply.
 A file that ends with .gz is read as gzip.
 """
@@ -15,6 +17,7 @@ import gzip
 import json
 
 from .big import answer_of
+from .claude import ENDS
 from .savings import cost_of
 
 # request: the call as the app sent it. answer: the whole text answer or None.
@@ -34,9 +37,9 @@ def read(paths, broken):
             for where, record in _records(f, path, broken):
                 if not isinstance(record, dict):
                     broken.append(f"{where}: not a JSON object")
-                elif isinstance(record.get("custom_id"), str) and "body" in record:
+                elif isinstance(record.get("custom_id"), str) and ("body" in record or "params" in record):
                     batch.setdefault(record["custom_id"], record)
-                elif isinstance(record.get("custom_id"), str) and ("response" in record or "error" in record):
+                elif isinstance(record.get("custom_id"), str) and {"response", "error", "result"} & set(record):
                     answers[record["custom_id"]] = (record, where)
                 else:
                     call = _call(record.get("standard_logging_object", record))
@@ -45,9 +48,13 @@ def read(paths, broken):
                     else:
                         yield call
     for custom_id, record in batch.items():
-        response = answers.pop(custom_id, ({}, None))[0].get("response")
-        body = response.get("body") if isinstance(response, dict) and response.get("status_code") == 200 else None
-        yield Call(record["body"] if isinstance(record["body"], dict) else {}, _answer(body), _usage(body), _cost(body))
+        found = answers.pop(custom_id, ({}, None))[0]
+        response, result = found.get("response"), found.get("result")
+        if isinstance(result, dict):  # Anthropic
+            body = result.get("message")
+        else:
+            body = response.get("body") if isinstance(response, dict) and response.get("status_code") == 200 else None
+        yield _pair(record.get("body", record.get("params")), body)
     for _, where in answers.values():
         broken.append(f"{where}: a batch answer without its request. Give the batch input file too")
 
@@ -60,31 +67,39 @@ def plain(path):
         record = json.loads(first.decode("utf-8-sig"))
     except (ValueError, RecursionError):
         return False
-    return isinstance(record, dict) and not {"messages", "custom_id"} & set(record) and _call(record.get("standard_logging_object", record)) is None
+    return isinstance(record, dict) and not {"messages", "custom_id"} & set(record) and _inside(record) is None and \
+        _call(record.get("standard_logging_object", record)) is None
 
 
 def _records(f, path, broken):
-    """Yields (where it is, the JSON value) of each line, or of each item when the whole file is one list."""
-    start = f.read(1)
-    while start.isspace():
-        start = f.read(1)
+    """Yields (where it is, the JSON value) of each line, or of each item when the whole file is one list or one object."""
+    first = next((line.strip() for line in f if line.strip()), "")
     f.seek(0)
-    if start == "[":
+    if first.startswith("[") or first == "{":
         try:
             whole = json.load(f)
         except ValueError:  # lines, and the first one is a list
             whole = None
             f.seek(0)
         if whole is not None:
-            for number, record in enumerate(whole, 1):
+            for number, record in enumerate(whole if isinstance(whole, list) else _inside(whole) or [whole], 1):
                 yield f"{path} item {number}", record
             return
     for number, line in enumerate(f, 1):
         if line.strip():
             try:
-                yield f"{path} line {number}", json.loads(line)
+                record = json.loads(line)
             except ValueError:
                 broken.append(f"{path} line {number}: not JSON")
+                continue
+            for item in _inside(record) or [record]:
+                yield f"{path} line {number}", item
+
+
+def _inside(record):
+    """The list in an answer of an API {"data": [...]} or in the body of a new Anthropic batch {"requests": [...]}, or None."""
+    lists = [record.get(k) for k in ("data", "requests")] if isinstance(record, dict) and "messages" not in record else []
+    return next((x for x in lists if isinstance(x, list)), None)
 
 
 def _call(record):
@@ -93,18 +108,19 @@ def _call(record):
         return None
     if "response_cost" in record and "messages" in record:  # LiteLLM
         parameters = record.get("model_parameters") if isinstance(record.get("model_parameters"), dict) else {}
-        request = dict(parameters, model=record.get("model"), messages=record["messages"])
+        request = _chat(dict(parameters, model=record.get("model"), messages=record["messages"]))
         cost = record["response_cost"] if isinstance(record["response_cost"], (int, float)) else None
         answer = _answer(record.get("response")) if record.get("status", "success") == "success" else None
         return Call(request, answer, _usage(dict(usage=record)), cost)  # its token counts are at the top
     if isinstance(record.get("request"), dict):
-        return Call(record["request"], _answer(record.get("response")), _usage(record.get("response")), _cost(record.get("response")))
+        return _pair(record["request"], record.get("response"))
     messages = record.get("messages")
     if not isinstance(messages, list) or not messages:
         return None
-    request = {k: v for k, v in record.items() if k not in ("response", "usage")}
+    request = _chat({k: v for k, v in record.items() if k not in ("response", "usage")})
+    messages = request["messages"]
     if "response" in record:
-        return Call(request, _answer(record["response"]), _usage(record["response"]), _cost(record["response"]))
+        return _pair(request, record["response"])
     last = messages[-1]
     if not isinstance(last, dict) or last.get("role") != "assistant":
         return Call(request, None, _usage(record), _cost(record))
@@ -112,9 +128,48 @@ def _call(record):
     return Call(dict(request, messages=messages[:-1]), answer, _usage(record), _cost(record))
 
 
+def _pair(request, response):
+    return Call(_chat(request, response) if isinstance(request, dict) else {}, _answer(response), _usage(response), _cost(response))
+
+
+def _chat(request, response=None):
+    """A request in OpenAI's chat format.
+
+    Anthropic has the system prompt beside the messages. The Responses API has "instructions" and "input", as embeddings have, so
+    a reply without "output" says that it was no chat.
+    """
+    request = dict(request)
+    if "input" in request and "messages" not in request and (not isinstance(response, dict) or "output" in response):
+        said, form = request.pop("input"), request.pop("text", None)
+        request["messages"] = [dict(role="user", content=said)] if isinstance(said, str) else said
+        form = form.get("format") if isinstance(form, dict) else None
+        if isinstance(form, dict) and form.get("type") == "json_schema":
+            request["response_format"] = dict(type="json_schema", json_schema={k: v for k, v in form.items() if k != "type"})
+        elif isinstance(form, dict) and form.get("type") != "text":
+            request["response_format"] = form
+    for name in ("system", "instructions"):
+        if request.get(name) and isinstance(request.get("messages"), list):
+            request["messages"] = [dict(role="system", content=request.pop(name))] + request["messages"]
+    return request
+
+
+def _completion(reply):
+    """A reply of Anthropic or of the Responses API as a chat completion. Any other comes back as it is."""
+    if isinstance(reply.get("content"), list) and "stop_reason" in reply:
+        parts, end = reply["content"], ENDS.get(str(reply["stop_reason"]), "length")
+    elif isinstance(reply.get("output"), list):
+        said = [item for item in reply["output"] if isinstance(item, dict) and item.get("type") == "message"]
+        parts = [p for item in said if isinstance(item.get("content"), list) for p in item["content"]]
+        end = "stop" if reply.get("status") == "completed" else "length"
+    else:
+        return reply
+    text = "".join(str(p.get("text")) for p in parts if isinstance(p, dict) and p.get("type") in ("text", "output_text"))
+    return dict(choices=[dict(message=dict(role="assistant", content=text or None), finish_reason=end)])
+
+
 def _answer(response):
-    """The whole text answer of a chat completion, or None."""
-    answer = answer_of(json.dumps(response), False)[0] if isinstance(response, dict) else None
+    """The whole text answer of a reply, or None."""
+    answer = answer_of(json.dumps(_completion(response)), False)[0] if isinstance(response, dict) else None
     return answer if isinstance(answer, str) else None
 
 
@@ -126,5 +181,10 @@ def _cost(response):
 def _usage(response):
     """The prompt and completion tokens in the usage of a reply, or None."""
     usage = response.get("usage") if isinstance(response, dict) else None
-    tokens = {k: usage.get(k) for k in ("prompt_tokens", "completion_tokens")} if isinstance(usage, dict) else {}
-    return tokens if tokens and all(type(n) is int and n >= 0 for n in tokens.values()) else None
+    if not isinstance(usage, dict):
+        return None
+    if "input_tokens" in usage:  # Anthropic leaves the tokens of its cache out of them. The Responses API does not and has no such fields
+        parts = [usage["input_tokens"]] + [usage.get(k) or 0 for k in ("cache_read_input_tokens", "cache_creation_input_tokens")]
+        usage = dict(prompt_tokens=sum(parts) if all(type(n) is int for n in parts) else None, completion_tokens=usage.get("output_tokens"))
+    tokens = {k: usage.get(k) for k in ("prompt_tokens", "completion_tokens")}
+    return tokens if all(type(n) is int and n >= 0 for n in tokens.values()) else None
