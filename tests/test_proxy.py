@@ -1431,12 +1431,16 @@ class Config(unittest.TestCase):
             self.assertEqual((proxy.price, proxy.hourly), (dict(input=3, output=15), 0.5))
             proxy.close()
 
-    def test_private_must_be_true_or_false(self):
+    def test_private_and_no_hurry_must_be_true_or_false(self):
         with tempfile.TemporaryDirectory() as folder:
-            config = dict(state_dir="state", frugl=sys.executable, big_model=dict(base_url="http://127.0.0.1:1", model="m", key_env=None),
-                          groups=[dict(match="x", private="yes")])
-            with self.assertRaisesRegex(ValueError, "private of a group must be true or false"):
-                build(config, folder)
+            for key in ("private", "no_hurry"):
+                config = dict(state_dir="state", frugl=sys.executable, big_model=dict(base_url="http://127.0.0.1:1", model="m", key_env=None),
+                              groups=[{"match": "x", key: "yes"}])
+                with self.assertRaisesRegex(ValueError, f"{key} of a group must be true or false"):
+                    build(config, folder)
+            proxy = build(dict(config, groups=[dict(match="x", no_hurry=True)]), folder)
+            self.assertEqual([s.no_hurry for s in proxy.settings], [True])
+            proxy.close()
 
     def test_fixed_headers_refuse_authorization(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -1556,20 +1560,25 @@ class OverTheDailySpend(unittest.TestCase):
 
 class WaitForTheSmallModel(unittest.TestCase):
     def test_a_call_may_wait_as_long_as_the_big_model_takes(self):
-        asked = []  # the time that each call to the small model may take
-        small = mock.Mock(model="m", version=lambda: "1", ask=lambda request, within: asked.append(within) or ("a", 0.0, None))
-        store = mock.Mock(groups=dict, imported_groups=dict, imported=lambda group=None: [])
-        proxy = Proxy(None, store, [], Settings("all", "", 0.05, Guard({"allowed": ["a"]}), "m", None), lambda folder: small, hot_after=0)
-        app = mock.Mock(forward=lambda *args: time.sleep(0.05) or (200, "a", "big", None))
-        body = json.dumps(dict(messages=[dict(role="system", content=SYSTEM), dict(role="user", content="a")])).encode()
-        for _ in range(3):
+        for no_hurry in (False, True):
+            asked = []  # the time that each call to the small model may take
+            small = mock.Mock(model="m", version=lambda: "1", ask=lambda request, within: asked.append(within) or ("a", 0.0, None))
+            store = mock.Mock(groups=dict, imported_groups=dict, imported=lambda group=None: [])
+            proxy = Proxy(None, store, [], Settings("all", "", 0.05, Guard({"allowed": ["a"]}), "m", None, no_hurry=no_hurry),
+                          lambda folder: small, hot_after=0)
+            app = mock.Mock(forward=lambda *args: time.sleep(0.05) or (200, "a", "big", None))
+            body = json.dumps(dict(messages=[dict(role="system", content=SYSTEM), dict(role="user", content="a")])).encode()
+            for _ in range(3):
+                proxy.chat(body, {}, app)
+            proxy.shadows.shutdown(wait=True)
+            next(iter(proxy.entries.values())).group.go_live(0.5, 0.1)
+            proxy.rng = mock.Mock(random=lambda: 1.0)  # no check
             proxy.chat(body, {}, app)
-        proxy.shadows.shutdown(wait=True)
-        next(iter(proxy.entries.values())).group.go_live(0.5, 0.1)
-        proxy.rng = mock.Mock(random=lambda: 1.0)  # no check
-        proxy.chat(body, {}, app)
-        self.assertEqual(asked[0], 0.0)  # the big model's time is not known yet
-        self.assertTrue(0.05 <= asked[3] < 1, asked)
+            if no_hurry:
+                self.assertEqual(asked, [None] * 4)
+            else:
+                self.assertEqual(asked[0], 0.0)  # the big model's time is not known yet
+                self.assertTrue(0.05 <= asked[3] < 1, asked)
 
 
 class Servers(unittest.TestCase):

@@ -62,11 +62,12 @@ def private(headers):
 class Settings:
     """What the user set for the groups whose fixed part contains `match`."""
 
-    def __init__(self, name, match, limit, guard, model, check, small_system=None, private=False):
+    def __init__(self, name, match, limit, guard, model, check, small_system=None, private=False, no_hurry=False):
         self.name, self.match, self.limit, self.guard, self.model = name, match, limit, guard, model
         self.check = check  # the check as written in the config
         self.small_system = small_system
         self.private = private  # its calls go to the big model and are not logged or trained on
+        self.no_hurry = no_hurry  # its calls wait for the small model as long as it takes
 
     def small(self, request):
         """The request as the small model gets it, in training and later. Its text is plain strings."""
@@ -162,7 +163,9 @@ class Entry:
                     unwritten=self.unwritten, cacheable=self.cacheable)
 
     def within(self):
-        """The seconds in which the small model should answer: the big model's usual time."""
+        """The seconds in which the small model should answer: the big model's usual time. None when the group is in no hurry."""
+        if self.settings.no_hurry:
+            return None
         return statistics.median(self.big_seconds) if self.big_seconds else 0.0
 
     def arrive(self):
