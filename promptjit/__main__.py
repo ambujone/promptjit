@@ -580,6 +580,8 @@ def options(args):
 
 def main():
     args, host, no_auth, keep_days, mode = sys.argv[1:], "127.0.0.1", False, None, None
+    if args[:1] == ["help"] or {"--help", "-h"} & set(args):
+        return print(USAGE + "The guide: https://github.com/ambujone/promptjit#quickstarts")
     if args[:1] == ["demo"]:
         return demo.main(args[1:])
     if args[:1] not in (["check"], ["server-check"]):
@@ -587,6 +589,8 @@ def main():
     command = args[0] if args[:1] in (["check"], ["new"], ["server-check"]) else (args[1:2] or [None])[0]
     fits = {None: len(args) == 1, "train": len(args) <= 3, "approve": len(args) <= 3, "rollback": len(args) <= 5, "models": len(args) == 2,
             "import": len(args) >= 3, "audit": len(args) >= 3, "delete": len(args) >= 3, "check": True, "new": True, "server-check": True}
+    if args and args[0].endswith(".json") and command not in fits:
+        sys.exit(f"promptjit: there is no command {command}\n{USAGE}")
     if not args or args[0].startswith("-") or not fits.get(command) or mode is not None and command:
         sys.exit(USAGE)
     try:

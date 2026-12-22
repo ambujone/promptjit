@@ -249,6 +249,17 @@ class Command(Files):
     def test_a_price_needs_two_numbers(self):
         self.assertIn("such as --price 2.50 10", self.fails("--price", "2.50", "calls.jsonl"))
 
+    def test_help_is_no_error(self):
+        for args in (["--help"], ["-h"], ["help"], ["check", "--help"], ["my-config.json", "import", "--help"]):
+            done = subprocess.run([sys.executable, "-m", "promptjit", *args], cwd=HERE, capture_output=True, text=True)
+            self.assertEqual((done.returncode, done.stderr), (0, ""))
+            self.assertIn("usage: python3 -m promptjit config.json", done.stdout)
+
+    def test_a_mistyped_command_is_named(self):
+        done = subprocess.run([sys.executable, "-m", "promptjit", "my-config.json", "trian"], cwd=HERE, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 1)
+        self.assertTrue(done.stderr.startswith("promptjit: there is no command trian\nusage: "), done.stderr)
+
 
 class Importing(Files):
     def load(self, lines, model="m"):
