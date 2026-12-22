@@ -169,6 +169,16 @@ class Checking(Files):
         self.assertNotIn("a training needs", enough)
         self.assertNotIn("more calls with new messages", enough)
 
+    def test_a_name_in_the_system_prompt_is_the_reason_that_nothing_repeats(self):
+        def by_name(calls):
+            return [dict(messages=[dict(role="system", content=f"Sort the message. The customer is {word(i // 2)}."),
+                                   dict(role="user", content=word(i)), dict(role="assistant", content="card")]) for i in range(calls)]
+        text = "\n".join(self.report(by_name(30) + [chat(word(i)) for i in range(10)]))
+        self.assertIn("30 calls of 40 came with a system prompt that is hardly ever used again.", text)
+        self.assertIn("Move the part that changes to the user message.", text)
+        self.assertNotIn("more calls with new messages", text)
+        self.assertNotIn("hardly ever", "\n".join(self.report(by_name(30) + [chat(word(i)) for i in range(30)])))
+
 
 class Forecast(unittest.TestCase):
     """What a word model makes of old answers."""

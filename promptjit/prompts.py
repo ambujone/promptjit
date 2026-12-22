@@ -6,6 +6,9 @@ import re
 # With any of these the request needs more than one plain text answer, so only the big model gets it.
 BIG_ONLY = ("tools", "functions", "logprobs", "top_logprobs", "audio", "modalities")
 ROLES = ("system", "developer", "user", "assistant")
+FEW = 5  # a group with fewer calls is one whose prompt probably changes with each customer or document
+CHANGING = ("A name, a date in words or a document in the system prompt makes it a new prompt each time and no tiny AI can learn it. "
+            "Move the part that changes to the user message.")
 
 
 def text_of(message):
@@ -71,6 +74,15 @@ def group_id(request, fixed):
     """Calls with the same fixed part, model and answer format are one group. Numbers such as dates may differ."""
     parts = [re.sub(r"\d+", "0", fixed), request.get("model"), request.get("response_format")]
     return _hash(json.dumps(parts, sort_keys=True))
+
+
+def changing(sizes):
+    """How many calls sit in groups too small to learn from, when that is most of the calls. Else 0.
+
+    sizes: the calls of each group. A name or a document in the system prompt does this: it makes a new group each time.
+    """
+    few = sum(n for n in sizes if n < FEW)
+    return few if few >= 20 and 2 * few > sum(sizes) else 0
 
 
 def message_key(message):
