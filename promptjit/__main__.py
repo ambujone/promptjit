@@ -3,7 +3,7 @@
        python3 -m promptjit config.json import FILE... | audit verify [HASH]
        python3 -m promptjit [config.json] import RECORDS --question COLUMN --answer COLUMN [--group GROUP | --system FILE]
        python3 -m promptjit config.json delete --all | delete [--group GROUP] [--before YYYY-MM-DD]
-       python3 -m promptjit check [--price IN OUT] [--days N] FILE... | --sample
+       python3 -m promptjit check [--price IN OUT] [--days N] FILE... | --sample | RECORDS --question COLUMN --answer COLUMN
        python3 -m promptjit new ADDRESS MODEL
        python3 -m promptjit server-check ADDRESS MODEL
        python3 -m promptjit demo [PORT]
@@ -459,7 +459,12 @@ def groups_of(store, config, wanted):
 
 
 def check_logs(args):
-    """check [--price IN OUT] [--days N] FILE... or --sample: IN and OUT are the dollars for one million tokens, N the days that the log holds."""
+    """check [--price IN OUT] [--days N] FILE... or --sample: IN and OUT are the dollars for one million tokens, N the days that the log holds.
+
+    check RECORDS --question COLUMN --answer COLUMN tries the user's own records.
+    """
+    if {"--question", "--answer"} & set(args):
+        return check_records(args)
     price = days = None
     if "--price" in args:
         at = args.index("--price")
@@ -488,6 +493,18 @@ def check_logs(args):
         raise ValueError(f"give a file with old calls, such as: {COMMAND} check calls.jsonl. Or try made-up calls: {COMMAND} check --sample")
     broken = []
     check.check(read(args, broken), broken, args, price, days=days)
+
+
+def check_records(args):
+    paths, asked, rest = [], {}, iter(args)
+    for arg in rest:
+        if arg in ("--question", "--answer"):
+            asked[arg] = next(rest, "")
+        else:
+            paths.append(arg)
+    if len(paths) != 1 or paths[0].startswith("--") or not all(asked.get(k) for k in ("--question", "--answer")):
+        raise ValueError(f"give one file of your own records and its two columns, such as: {COMMAND} check records.csv --question text --answer label")
+    records.check(paths[0], asked["--question"], asked["--answer"])
 
 
 def new(args):

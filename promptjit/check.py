@@ -117,7 +117,7 @@ def check(calls, broken, paths, price=None, out=print, days=None):
         if any(path.lower().endswith(SHEETS) for path in paths):
             says += "\nIs it an export of Langfuse or Helicone? Export it as JSONL."
         if any(path.lower().endswith(SHEETS) or plain(path) for path in paths):
-            says += (f"\nFor a file of your own records there is: {COMMAND} import records.csv "
+            says += (f"\nFor a file of your own records there is: {COMMAND} check records.csv "
                      "--question COLUMN --answer COLUMN")
         raise ValueError(says)
     if paths == [SAMPLE]:
