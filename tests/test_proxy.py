@@ -1447,6 +1447,19 @@ class Config(unittest.TestCase):
         for model in ("Qwen/Qwen3.6-35B", "openai/gpt-oss-120b", "auto"):
             self.assertEqual(notes({}, base_url="https://openrouter.ai/api/v1", model=model), [])
 
+    def test_a_base_model_that_is_not_all_there_is_named(self):
+        with tempfile.TemporaryDirectory() as folder:
+            config = dict(state_dir="state", frugl=sys.executable, big_model=dict(base_url="http://127.0.0.1:1/v1", model="m", key_env=None),
+                          train=dict(base="."))
+            with self.assertRaisesRegex(ValueError, 'no base model in .* Step 2 of "Let the tiny AI take over"'):
+                build(config, folder)
+            with open(os.path.join(folder, "tokenizer.json"), "w"):
+                pass
+            with self.assertRaisesRegex(ValueError, "has no weights. Download its model.safetensors"):
+                build(config, folder)
+        with open(os.path.join(os.path.dirname(HERE), "README.md")) as f:
+            self.assertIn("\n### Let the tiny AI take over\n", f.read())
+
     def test_learn_from_must_be_all_or_own(self):
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaisesRegex(ValueError, 'learn_from must be "all" or "own"'):
