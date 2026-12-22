@@ -135,6 +135,7 @@ class Running(ProxyTest):
         self.start(big_model=dict(base_url=f"http://127.0.0.1:{self.big.server_port}/inference/v1", model="auto", key_env="BIG_KEY",
                                   timeout=1, price=dict(input=2.0, output=8.0)))
         self.answer(self.word(1))
+        self.wait(lambda: self.group()["savings"]["money"])  # the cost is noted after the answer went out
         group = self.group()
         found = self.metrics()
         labels = dict(group=group["id"], name="sorting")
