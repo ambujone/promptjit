@@ -476,7 +476,7 @@ With nginx it is `proxy_pass http://127.0.0.1:8400;` in a `location /` block of 
 
 ## Run it in Docker
 
-The image holds the proxy alone. It passes calls on to the big model, logs them and shows on the dashboard which prompts repeat. It has no frugl, so the only small model that it can make is a [word model](#start-with-a-word-model). We have not tried that in Docker yet. No image is published. Get this repo and build it:
+The image holds the proxy alone. It passes calls on to the big model, logs them and shows on the dashboard which prompts repeat. It has no frugl, so the only small model that it can make is a [word model](#start-with-a-word-model). We have not tried that in Docker yet. Each release is published for amd64 and arm64 as `ghcr.io/ambujone/promptjit`, with its version such as `:0.3.2` and as `:latest`. To build it yourself get this repo and write `promptjit` where the commands below say `ghcr.io/ambujone/promptjit`:
 
 ```
 git clone https://github.com/ambujone/promptjit
@@ -494,7 +494,7 @@ docker run -d --name promptjit -p 127.0.0.1:8400:8400 \
   -v "$PWD/config:/config:ro" \
   -v promptjit-state:/home/promptjit/.promptjit \
   -e BIG_MODEL_API_KEY \
-  promptjit
+  ghcr.io/ambujone/promptjit
 ```
 
 Your app uses `http://127.0.0.1:8400/v1` with its team key. Only this computer reaches it. For other computers put a server with TLS in front as in [Share it with a team](#share-it-with-a-team). The volume `promptjit-state` keeps the log when the container is replaced. Docker asks `/healthz` every 30 seconds. If nothing answers `docker logs promptjit` says why.
@@ -502,7 +502,7 @@ Your app uses `http://127.0.0.1:8400/v1` with its team key. Only this computer r
 The same image checks old logs with no network:
 
 ```
-docker run --rm --network none -v "$PWD:/logs:ro" promptjit check /logs/calls.jsonl
+docker run --rm --network none -v "$PWD:/logs:ro" ghcr.io/ambujone/promptjit check /logs/calls.jsonl
 ```
 
 To train and run a small model promptjit starts frugl itself. So frugl has to be where promptjit runs. Run promptjit on the host as in [Use it with your app](#use-it-with-your-app). Or build an image of your own with promptjit, frugl, a C compiler and the `ps` command. For an NVIDIA GPU start from an image with the CUDA toolkit because frugl needs `nvcc`. Run it with `--gpus all`. That needs NVIDIA's Container Toolkit on the host. We have not tried such an image.
