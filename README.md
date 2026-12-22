@@ -193,7 +193,7 @@ The file can also be one JSON list of such calls. `import` takes the same files 
 
 Do you have a spreadsheet with questions and the right answers, such as sorted tickets or typed receipts? The tiny AI can learn from it.
 
-1. Do steps 1 to 4 of [Use it with your app](#use-it-with-your-app). Send one call of your app through promptjit and stop it with Ctrl-C. Now promptjit knows the prompt that goes with your records.
+1. Set promptjit up. Do your records have short labels as answers? Then a [word model](#start-with-a-word-model) can learn them with no GPU. For other answers do steps 1 to 4 of [Let the tiny AI take over](#let-the-tiny-ai-take-over). Send one call of your app through promptjit and stop it with Ctrl-C. Now promptjit knows the prompt that goes with your records.
 2. Save the spreadsheet as CSV. In Excel that is Save As and then CSV UTF-8.
 3. Import it. `text` and `label` stand for the names at the top of your two columns:
 
@@ -201,11 +201,13 @@ Do you have a spreadsheet with questions and the right answers, such as sorted t
 promptjit my-config.json import records.csv --question text --answer label
 ```
 
-4. Start promptjit again. With 300 records or more you can start the training yourself:
+4. Start promptjit again. With 300 records or more you can start the training yourself in a second terminal:
 
 ```
-promptjit my-config.json train "bank messages"
+promptjit my-config.json train
 ```
+
+With more than one prompt in the log add the name from your config, such as `train "bank messages"`.
 
 Your records are training data and never count in the trial. The tiny AI still has to prove itself on new calls.
 
@@ -281,7 +283,7 @@ for f in config.json generation_config.json tokenizer_config.json tokenizer.json
 done
 ```
 
-3. Get the example.
+3. Get the example. This writes over a `my-config.json` that you have in this folder already.
 
 ```
 curl -fsSL -o my-config.json https://raw.githubusercontent.com/ambujone/promptjit/main/examples/train.json
