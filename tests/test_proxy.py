@@ -1118,8 +1118,10 @@ class Training(ProxyTest):
 
     def test_a_failed_training_says_why_and_waits_for_the_user(self):
         self.start(after=10000)
+        self.assertIn("there is no group yet", self.command().stderr)
         self.send(0, 20)
         self.assertIn("2 groups", self.command_error_with_two_groups())
+        self.assertRegex(self.command("bank messages").stderr, r'there is no group "bank messages", give one id or name of: \w+ \(sorting\), \w+\. ')
         self.assertIn("is queued", self.command("sorting").stdout)
         self.assertIn("too few", self.ends("failed")["error"])
         self.send(20, 320, " breaks")
