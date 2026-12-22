@@ -35,7 +35,7 @@ KEYS = {"port", "state_dir", "big_model", "frugl", "frugl_args", "local_timeout"
         "team_keys", "calls_per_minute", "spend_per_day", "redact", "keep_days", "approve"}
 BIG_KEYS = {"base_url", "model", "key_env", "key_file", "timeout", "price", "headers"}
 USAGE = "usage: " + __doc__.replace("python3 -m promptjit", COMMAND)
-GROUP_KEYS = {"name", "match", "model", "limit", "check", "small_system", "private"}
+GROUP_KEYS = {"name", "match", "model", "limit", "check", "small_system", "private", "no_hurry"}
 TRAIN_KEYS = {"base", "after", "again_after", "args", "learn_from"}
 CUDA = "/usr/local/cuda/bin"  # where NVIDIA's installer puts nvcc. It does not add the folder to the PATH
 
@@ -92,11 +92,11 @@ def after_of(config):
     return LATEST if train is not None and "base" not in train else (train or {}).get("after", AFTER)
 
 
-def private_of(group):
-    """True for a group whose calls are not logged."""
-    if type(group.get("private", False)) is not bool:
-        raise ValueError("private of a group must be true or false")
-    return group.get("private", False)
+def flag_of(group, key):
+    """A setting of a group that is true or false, such as private for a group whose calls are not logged."""
+    if type(group.get(key, False)) is not bool:
+        raise ValueError(f"{key} of a group must be true or false")
+    return group.get(key, False)
 
 
 def redactor_of(config, folder):
@@ -199,7 +199,8 @@ def build(config, folder, admins=()):
         if model and not os.path.isdir(path(model)):
             raise ValueError(f"no model folder {path(model)}")
         settings.append(Settings(group.get("name"), group["match"], limit_of(group.get("limit", limit)), Guard(check),
-                                 model and os.path.realpath(path(model)), check, group.get("small_system"), private_of(group)))
+                                 model and os.path.realpath(path(model)), check, group.get("small_system"), flag_of(group, "private"),
+                                 flag_of(group, "no_hurry")))
     train, trainer = config.get("train"), None
     if train is not None:
         known(train, TRAIN_KEYS, "train")
@@ -298,7 +299,7 @@ def import_records(config, folder, path, asked):
 
     def settings_of(fixed):
         group = next((g for g in config.get("groups", []) if g.get("match", "") in fixed), {})
-        return group.get("name"), Guard(check_of(group, folder)), private_of(group)
+        return group.get("name"), Guard(check_of(group, folder)), flag_of(group, "private")
     own, after, redactor = own_only(config), after_of(config), redactor_of(config, folder)
     store = store_to_import(config, folder)
     try:
@@ -324,7 +325,7 @@ def import_logs(config, folder, paths):
     broken, private, train, redactor = [], [0], config.get("train"), redactor_of(config, folder)
     store = store_to_import(config, folder)
     try:
-        calls = kept(read(paths, broken), redactor, lambda fixed: private_of(group_of(fixed)), private)
+        calls = kept(read(paths, broken), redactor, lambda fixed: flag_of(group_of(fixed), "private"), private)
         added = check.load(store, calls, config.get("big_model", {}).get("model"), lambda fixed: group_of(fixed).get("name"),
                            after_of(config), own=own_only(config))
     finally:
