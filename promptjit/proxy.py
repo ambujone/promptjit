@@ -553,7 +553,7 @@ class Proxy:
         if parts is None:
             with self.lock:
                 self.ungrouped += 1
-            return app.over_spend() if self.over_spend() else app.forward("POST", "/chat/completions", body)
+            return self._unlogged(app, request, body)
 
         fixed, message = parts
         if self._settings(fixed).private:
@@ -642,6 +642,11 @@ class Proxy:
         """Passes a call to the big model. Only its count and its part of today's spend are kept, in memory."""
         with self.lock:
             self.private += 1
+        self._unlogged(app, request, body)
+
+    def _unlogged(self, app, request, body):
+        """Passes a call that promptjit does not log to the big model. Only its part of today's spend is kept, in memory."""
+        with self.lock:
             held = self._hold(request)
         if held is None:
             return app.over_spend()
