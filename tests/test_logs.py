@@ -225,6 +225,7 @@ class Command(Files):
             self.assertIn(why, says)
             self.assertIn(f"one call as JSON on each line, such as {EXAMPLE}", says)
             self.assertEqual("import records.csv --question COLUMN" in says, name == "c.csv")
+        self.assertIn("import records.csv --question COLUMN", self.fails(self.write("d.jsonl", [dict(text="x", label="a")])))
 
     def test_the_example_is_a_call_that_can_train(self):
         calls, _ = self.read(self.write("calls.jsonl", [EXAMPLE]))
@@ -252,6 +253,13 @@ class Command(Files):
                               capture_output=True, text=True)
         self.assertIn("Imported 1 answer", done.stdout, done.stderr)
         self.assertIn('add "train": {}, after the first { of the config', done.stdout)
+
+    def test_records_without_their_columns_name_them(self):
+        config = self.write("config.json", [dict(state_dir="state")])
+        for name, lines in (("records.csv", ["text,label\n", "x,a\n"]), ("records.jsonl", [dict(text="x", label="a")])):
+            done = subprocess.run([sys.executable, "-m", "promptjit", config, "import", self.write(name, lines)], cwd=HERE, capture_output=True, text=True)
+            self.assertIn("say which columns to learn from with --question COLUMN and --answer COLUMN", done.stderr)
+            self.assertIn("has: text, label", done.stderr)
 
     def test_a_price_needs_two_numbers(self):
         self.assertIn("such as --price 2.50 10", self.fails("--price", "2.50", "calls.jsonl"))

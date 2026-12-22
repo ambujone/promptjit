@@ -187,11 +187,11 @@ promptjit my-config.json import calls.jsonl
 
 The first training then does not wait for 2,000 new messages. Imported answers are only training data. They never count in the trial and the small model still has to prove itself on new calls. A call that is imported twice is kept once.
 
-The file can also be one JSON list of such calls. `import` takes the same files as `check`. For a spreadsheet see [Train it on your own records](#train-it-on-your-own-records).
+The file can also be one JSON list of such calls. `import` takes the same files as `check`. For a spreadsheet or a JSONL file of your own records see [Train it on your own records](#train-it-on-your-own-records).
 
 ## Train it on your own records
 
-Do you have a spreadsheet with questions and the right answers, such as sorted tickets or typed receipts? The tiny AI can learn from it.
+Do you have a spreadsheet or a JSONL file with questions and the right answers, such as sorted tickets or typed receipts? The tiny AI can learn from it.
 
 1. Set promptjit up. Do your records have short labels as answers? Then a [word model](#start-with-a-word-model) can learn them with no GPU. For other answers do steps 1 to 4 of [Let the tiny AI take over](#let-the-tiny-ai-take-over). Send one call of your app through promptjit and stop it with Ctrl-C. Now promptjit knows the prompt that goes with your records.
 2. Save the spreadsheet as CSV. In Excel that is Save As and then CSV UTF-8.
@@ -211,12 +211,13 @@ With more than one prompt in the log add the name from your config, such as `tra
 
 Your records are training data and never count in the trial. The tiny AI still has to prove itself on new calls.
 
-The import says how many rows it took. It leaves out rows without a question or an answer and names each kind with its row numbers. It also shows a row next to a call of your app. The two must look the same, because the tiny AI learns from the rows and then gets the calls. If your app puts words around the question write them too:
+The import says how many rows it took. It leaves out rows without a question or an answer and names each kind with its row numbers. Correct them and import the file again. It also shows a row next to a call of your app. The two must look the same, because the tiny AI learns from the rows and then gets the calls. If your app puts words around the question write them too:
 
 ```
 promptjit my-config.json import records.csv --question "Message: {text}" --answer label
 ```
 
+- A JSONL file works too, with one object on each line such as `{"text": "I lost my card", "label": "card_lost"}`. The names of its fields are the columns and the import names its lines. A value can be a text, a number, true or false. Lines with `messages` are calls and go in [without `--question`](#check-your-old-logs).
 - `{text}` stands for the column. You can name several columns and `\n` starts a new line. When ten or more different calls in the log all have such words and the rows do not, nothing is imported.
 - An answer in JSON can come from several columns: `--answer '{"shop": "{shop}", "total": {total}}'`.
 - If the log holds more than one prompt add `--group` with the name from your config.

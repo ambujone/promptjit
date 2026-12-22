@@ -1,7 +1,7 @@
 """python3 -m promptjit config.json [--host HOST] [--no-auth] [--keep-days N] [--approve manual]
        python3 -m promptjit config.json train [GROUP] | approve [GROUP] | rollback [GROUP] [--to VERSION|big] | models
        python3 -m promptjit config.json import FILE... | audit verify [HASH]
-       python3 -m promptjit config.json import FILE.csv --question COLUMN --answer COLUMN [--group GROUP | --system FILE]
+       python3 -m promptjit config.json import RECORDS --question COLUMN --answer COLUMN [--group GROUP | --system FILE]
        python3 -m promptjit config.json delete --all | delete [--group GROUP] [--before YYYY-MM-DD]
        python3 -m promptjit check [--price IN OUT] FILE...
        python3 -m promptjit new ADDRESS MODEL
@@ -26,7 +26,7 @@ from .audit import Audit, verify
 from .big import Big, read_key
 from .guard import Guard
 from .local import Local, stop_leftovers
-from .logs import Call, read
+from .logs import Call, plain, read
 from .proxy import Proxy, Settings, serve
 from .redact import Redactor, read_patterns
 from .store import Store
@@ -271,7 +271,7 @@ def state_dir_of(config, folder):
 
 
 def import_files(config, folder, args):
-    """import FILE... for old logs, or import FILE.csv --question COLUMN --answer COLUMN for a spreadsheet of the user's own."""
+    """import FILE... for old logs, or import FILE --question COLUMN --answer COLUMN for a CSV or JSONL file of the user's own."""
     known(config, KEYS, "the config")
     paths, asked, rest = [], {}, iter(args)
     for arg in rest:
@@ -283,10 +283,10 @@ def import_files(config, folder, args):
                 raise ValueError(f"{arg} needs a value")
         else:
             raise ValueError(f"import does not know {arg}")
-    if not asked and not any(p.lower().endswith(check.SHEETS) for p in paths):
+    if not asked and not any(p.lower().endswith(check.SHEETS) or plain(p) for p in paths):
         return import_logs(config, folder, paths)
     if len(paths) != 1:
-        raise ValueError("import takes one spreadsheet at a time")
+        raise ValueError("import takes one file of your own records at a time")
     if not {"question", "answer"} <= set(asked):
         names = ", ".join(n for n in records.columns(paths[0])[3] if n)
         raise ValueError(f"say which columns to learn from with --question COLUMN and --answer COLUMN. {paths[0]} has: {names}")
@@ -296,7 +296,7 @@ def import_files(config, folder, args):
 
 
 def import_records(config, folder, path, asked):
-    """Loads the rows of a CSV file into the call log as the user's own records."""
+    """Loads the rows of a CSV or JSONL file into the call log as the user's own records."""
     system = None
     if "system" in asked:
         with open(asked["system"], encoding="utf-8-sig") as f:
