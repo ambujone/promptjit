@@ -1462,6 +1462,24 @@ class Config(unittest.TestCase):
         with open(os.path.join(os.path.dirname(HERE), "README.md")) as f:
             self.assertIn("\n### Let the tiny AI take over\n", f.read())
 
+    def test_an_address_without_v1_is_explained(self):
+        with tempfile.TemporaryDirectory() as folder:
+            proxy = build(dict(state_dir="state", big_model=dict(base_url="http://127.0.0.1:1/v1", model="m", key_env=None)), folder)
+            server = serve(proxy, 0)
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                for method, path, why in (("POST", "/chat/completions", "ends with /v1"), ("GET", "/v1", "dashboard is at /"), ("GET", "/nothing", "/nothing")):
+                    connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=10)
+                    connection.request(method, path, "{}" if method == "POST" else None)
+                    reply = connection.getresponse()
+                    self.assertEqual(reply.status, 404)
+                    self.assertTrue(json.loads(reply.read())["error"]["message"].endswith(why))
+                    connection.close()
+            finally:
+                server.shutdown()
+                server.server_close()
+                proxy.close()
+
     def test_learn_from_must_be_all_or_own(self):
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaisesRegex(ValueError, 'learn_from must be "all" or "own"'):
