@@ -45,7 +45,7 @@ select { margin-left: auto; }
 #controls { display: flex; gap: 14px; align-items: center; margin-top: 10px; }
 #controls input { flex: 1; min-width: 0; min-height: 44px; accent-color: var(--small); }
 button { min-width: 88px; }
-#trouble { margin: 8px 0 0; font-size: 18px; }
+#trouble { margin: 8px 0 0; font-size: 18px; overflow-wrap: anywhere; }
 #login { margin: 8px 0 0; font-size: 18px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 #login[hidden] { display: none; }
 #login input { font: inherit; min-height: 44px; padding: 8px 12px; border: 1px solid var(--axis); border-radius: 10px; background: var(--card); color: var(--fg); }
@@ -99,7 +99,7 @@ footer a { color: inherit; }
   #answers > div { padding: 14px 16px; }
   .value { margin: 4px 0 8px !important; }
   .card { padding: 18px 14px; margin-top: 16px; border-radius: 14px; }
-  #name { margin: 0; width: 100%; }
+  #name { margin: 8px 0 0; width: 100%; }
   select { margin: 4px 0; width: 100%; }
 }
 @media (max-width: 480px) { #moves td:last-child, .when { display: none; } }
@@ -403,6 +403,8 @@ function show() {
     $("phase-more").textContent = `The last training gave no model: ${job.error}. It tries again with ${count(job.need)} messages.`;
   else if (job && job.need && now.phase === "waiting")
     $("phase-more").textContent = `${count(job.answers)} of the ${count(job.words_need > job.answers ? Math.min(job.need, job.words_need) : job.need)} ${job.learn_from === "own" ? "own records" : "messages"} for the next training are there.`;
+  else if (!data.replay && !job && !group.model && now.phase === "waiting")
+    $("phase-more").textContent = "This prompt repeats. Add a train part to the config and a small model can learn it.";
   $("share").textContent = percent(now.share, 0);
   $("share").className = now.share ? "value small" : "value";
   $("share-bar").firstChild.style.width = percent(now.share);
@@ -478,7 +480,7 @@ async function load() {
     const changing = data.changing_prompts;
     $("trouble").hidden = data.groups.length > 0 && !changing;
     $("trouble").textContent = changing ? `${count(changing.calls)} calls came with a system prompt that is hardly ever used again. ${changing.note}`
-      : "No calls yet. Point your app at this address with /v1 at the end.";
+      : `No calls yet. Point your app at ${new URL("v1", location.href.split("#")[0])}`;
   } catch (e) {
     $("trouble").hidden = false;
     $("trouble").textContent = "promptjit does not answer. " + (data ? "These are the last numbers." : "Is it running?");
