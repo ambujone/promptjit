@@ -86,6 +86,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             os._exit(1)
         if "slow" in text:
             time.sleep(3)
+        if "tenth" in text:
+            time.sleep(0.1)
         answer = "other" if "differs" in text else "bad shape" if "misfit" in text else text.split()[0]
         logprob = -3.0 if "unsure" in text else -0.001
         token = dict(token=answer, logprob=logprob, top_logprobs=[dict(token=answer, logprob=logprob), dict(token="x", logprob=-9.0)])

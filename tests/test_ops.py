@@ -95,6 +95,8 @@ class Running(ProxyTest):
         self.assertEqual(values(empty, "promptjit_ungrouped_calls_total"), {(): 0})
         self.assertEqual(empty["promptjit_calls_total"][1], [])
         self.take_over()
+        # a call that came while the small model compared an earlier one may have gone to the big model
+        busy = values(self.metrics(), "promptjit_calls_total", group=self.group()["id"], name="sorting").get((("route", "fallback"),), 0)
         self.answer("word unsure")
         self.ask("hello", tools=[{"type": "function", "function": {"name": "f"}}])
         self.ask("word unsure limited")  # the big model answers 429
@@ -105,7 +107,7 @@ class Running(ProxyTest):
         labels = dict(group=group["id"], name="sorting")
         calls = values(found, "promptjit_calls_total", **labels)
         self.assertEqual(calls[(("route", "small"),)], group["local"])
-        self.assertEqual(calls[(("route", "fallback"),)], 2)  # the unsure calls
+        self.assertEqual(calls[(("route", "fallback"),)], busy + 2)  # the unsure calls
         self.assertEqual(sum(calls.values()), group["calls"])
         self.assertEqual(values(found, "promptjit_ungrouped_calls_total"), {(): 1})
         self.assertEqual(values(found, "promptjit_big_model_errors_total", **labels), {(): 1})

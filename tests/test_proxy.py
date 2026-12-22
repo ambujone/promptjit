@@ -1491,7 +1491,7 @@ class FullDisk(unittest.TestCase):
         class Small:
             model = "m"
             version = staticmethod(lambda: "1")
-            ask = staticmethod(lambda request: ("a", 0.0, None))
+            ask = staticmethod(lambda request, within: ("a", 0.0, None))
             start = staticmethod(lambda: None)
 
         class App:
@@ -1532,7 +1532,7 @@ class FullDisk(unittest.TestCase):
 
 class OverTheDailySpend(unittest.TestCase):
     def test_a_skipped_check_is_no_result_and_new_answers_still_move_back(self):
-        small = mock.Mock(model="m", version=lambda: "1", ask=lambda request: (request["messages"][-1]["content"].split()[0], 0.0, None))
+        small = mock.Mock(model="m", version=lambda: "1", ask=lambda request, within: (request["messages"][-1]["content"].split()[0], 0.0, None))
         store = mock.Mock(groups=dict, imported_groups=dict, imported=lambda group=None: [])
         proxy = Proxy(None, store, [], Settings("all", "", 0.05, Guard({"allowed": ["a", "b", "c"]}), "m", None), lambda folder: small, hot_after=0)
         app = mock.Mock(forward=mock.Mock(return_value=(502, None, None, None)))
@@ -1552,6 +1552,24 @@ class OverTheDailySpend(unittest.TestCase):
         self.assertEqual((group.phase, group.checks, group.checked), ("waiting", [], 0))
         self.assertIn("never gave in its trial", group.moves[-1][2])
         self.assertEqual(app.forward.call_count, 1)  # only the call that made the group
+
+
+class WaitForTheSmallModel(unittest.TestCase):
+    def test_a_call_may_wait_as_long_as_the_big_model_takes(self):
+        asked = []  # the time that each call to the small model may take
+        small = mock.Mock(model="m", version=lambda: "1", ask=lambda request, within: asked.append(within) or ("a", 0.0, None))
+        store = mock.Mock(groups=dict, imported_groups=dict, imported=lambda group=None: [])
+        proxy = Proxy(None, store, [], Settings("all", "", 0.05, Guard({"allowed": ["a"]}), "m", None), lambda folder: small, hot_after=0)
+        app = mock.Mock(forward=lambda *args: time.sleep(0.05) or (200, "a", "big", None))
+        body = json.dumps(dict(messages=[dict(role="system", content=SYSTEM), dict(role="user", content="a")])).encode()
+        for _ in range(3):
+            proxy.chat(body, {}, app)
+        proxy.shadows.shutdown(wait=True)
+        next(iter(proxy.entries.values())).group.go_live(0.5, 0.1)
+        proxy.rng = mock.Mock(random=lambda: 1.0)  # no check
+        proxy.chat(body, {}, app)
+        self.assertEqual(asked[0], 0.0)  # the big model's time is not known yet
+        self.assertTrue(0.05 <= asked[3] < 1, asked)
 
 
 class Servers(unittest.TestCase):
