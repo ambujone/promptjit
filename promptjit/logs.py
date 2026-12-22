@@ -16,6 +16,7 @@ The cost of a call is the one that LiteLLM, Langfuse or Helicone counted or the 
 A file that ends with .gz is read as gzip.
 """
 import collections
+import datetime
 import gzip
 import json
 import re
@@ -26,8 +27,9 @@ from .prompts import text_of
 from .savings import cost_of
 
 # request: the call as the app sent it. answer: the whole text answer or None.
-# usage: {"prompt_tokens", "completion_tokens"} and cost: dollars. Each is None if the log has none.
-Call = collections.namedtuple("Call", "request answer usage cost")
+# usage: {"prompt_tokens", "completion_tokens"} and cost: dollars. time: seconds since 1970. Each is None if the log has none.
+Call = collections.namedtuple("Call", "request answer usage cost time", defaults=[None])
+TIMES = ("startTime", "start_time", "request_created_at", "created_at", "created", "timestamp", "time")  # their names in the logs
 
 
 def read(paths, broken):
@@ -55,7 +57,8 @@ def read(paths, broken):
                     if call is None:
                         broken.append(f"{where}: {_why(record) or 'not a call of a kind promptjit knows'}")
                     else:
-                        yield call
+                        found = [record.get("standard_logging_object"), record, record.get("request"), record.get("response")]
+                        yield call._replace(time=next((t for t in map(_time, found) if t is not None), None))
     for custom_id, record in batch.items():
         found = answers.pop(custom_id, ({}, None))[0]
         response, result = found.get("response"), found.get("result")
@@ -63,7 +66,8 @@ def read(paths, broken):
             body = result.get("message")
         else:
             body = response.get("body") if isinstance(response, dict) and response.get("status_code") == 200 else None
-        yield _pair(record.get("body", record.get("params")), body)
+        call = _pair(record.get("body", record.get("params")), body)
+        yield call._replace(time=_time(body))
     if steps:
         broken.append(f"steps of Langfuse that are no calls of a model: {steps:,}")
     for _, where in answers.values():
@@ -249,6 +253,19 @@ def _answer(response):
     """The whole text answer of a reply, or None."""
     answer = answer_of(json.dumps(_completion(response)), False)[0] if isinstance(response, dict) else None
     return answer if isinstance(answer, str) else None
+
+
+def _time(record):
+    """When a call started, in seconds since 1970, from the first field that holds a time. A time zone is not looked at. None if there is none."""
+    for value in (record.get(name) for name in TIMES) if isinstance(record, dict) else ():
+        try:
+            if isinstance(value, str):  # such as 2026-12-01T10:00:00.123Z
+                return datetime.datetime.fromisoformat(value[:19]).replace(tzinfo=datetime.timezone.utc).timestamp()
+            if type(value) in (int, float) and 1e9 < value < 1e13:
+                return value / 1000 if value > 1e11 else value
+        except ValueError:
+            pass
+    return None
 
 
 def _dollars(value):

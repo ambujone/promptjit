@@ -74,6 +74,17 @@ class Reading(Files):
         ]))
         self.assertEqual([c.cost for c in calls], [0.003, 0.0021, 0.004, None])
 
+    def test_the_time_of_a_call(self):
+        request, at = dict(model="m", messages=chat("x")["messages"][:2]), 1796119200.0
+        row = dict(id="1", trace_id="t", type="GENERATION", input=request, output="a", start_time="2026-12-01 10:00:00.123000")
+        lines = [dict(request=request, response=dict(completion("a"), created=int(at))), dict(chat("x"), timestamp="2026-12-01T10:00:00.123Z"),
+                 dict(messages=request["messages"], response_cost=1, startTime=at), dict(chat("x"), time=at * 1000), row,
+                 chat("x"), dict(chat("x"), time="soon"), dict(chat("x"), time=5)]
+        self.assertEqual([c.time for c in self.read(self.write("calls.jsonl", lines))[0]], [at] * 5 + [None] * 3)
+        batch = self.write("in.jsonl", [dict(custom_id="1", body=request)])
+        answers = self.write("out.jsonl", [dict(custom_id="1", response=dict(status_code=200, body=dict(completion("a"), created=int(at))))])
+        self.assertEqual(self.read(batch, answers)[0][0].time, at)
+
     def test_openai_batch_files_in_any_order(self):
         inputs = [dict(custom_id=f"r{i}", method="POST", url="/v1/chat/completions", body=dict(model="m", messages=[dict(role="user", content=str(i))]))
                   for i in range(4)]
@@ -205,10 +216,10 @@ class Reading(Files):
 
 
 class Checking(Files):
-    def report(self, lines, price=None):
+    def report(self, lines, price=None, days=None):
         path = self.write("calls.jsonl", lines)
         printed, broken = [], []
-        check(read([path], broken), broken, [path], price, printed.append)
+        check(read([path], broken), broken, [path], price, printed.append, days)
         return printed
 
     def test_the_report(self):
@@ -235,6 +246,23 @@ class Checking(Files):
         self.assertIn("at $2.00 for one million tokens in and $10.00 out.", text)
         self.assertIn("1 call had no token counts in the log. Its tokens were counted from the text.", text)
         self.assertIn("Only the big model can answer 1 call (0%): 1 uses tools.", text)
+
+    def test_the_last_lines_say_what_moves_in_a_year(self):
+        def calls(days, n=400, **more):
+            return [dict(chat(word(i), model="m"), usage=dict(prompt_tokens=10, completion_tokens=2, cost=0.01), created=1766000000 + i * days * 86400 / (n - 1),
+                         **more) for i in range(n)]
+        text = self.report(calls(20))
+        self.assertEqual(text[-3:], ["You pay about $73.00 a year now. About $73.00 of that could move to a tiny AI of your own.",  # $4 in 20 days
+                                     "  It assumes that every day of the year is like the 20 days in this log.",
+                                     "  Not taken off: your machine and the checks, which send about one in ten of the moved calls to the big model too."])
+        text = self.report(calls(0.5) + [chat("x")])  # half a day says little about a year
+        self.assertIn("You paid about $4.00 for the calls in this log. About $4.00 of that", text[-4])
+        self.assertIn("Add --days 30", text[-3])
+        self.assertEqual(text[-1], "  1 call had no cost and is not counted.")
+        text = self.report(calls(0.5, tools=[{}]), days=2)
+        self.assertEqual(text[-2:], ["You pay about $730 a year now. This check found nothing that could move yet.",
+                                     "  It assumes that every day of the year is like the 2 days in this log."])
+        self.assertNotIn("You pa", "\n".join(self.report([chat(word(i)) for i in range(400)])))  # no price is known
 
     def test_groups_as_the_proxy_does(self):
         calls, _ = self.read(self.write("calls.jsonl", [chat("Hi, I am Anna. Card 1"), chat("Hi, I am Bob. Card 2", model="m"), chat("Hi", tools=[{}])]))
@@ -384,6 +412,13 @@ class Command(Files):
     def test_a_price_needs_two_numbers(self):
         self.assertIn("such as --price 2.50 10", self.fails("--price", "2.50", "calls.jsonl"))
         self.assertIn("such as --price 2.50 10", self.fails("calls.jsonl", "--price", "2.50"))
+
+    def test_days_needs_a_number(self):
+        for args in (["--days"], ["--days", "x", "calls.jsonl"], ["calls.jsonl", "--days", "0"]):
+            self.assertIn("such as --days 30", self.fails(*args))
+        done = subprocess.run([sys.executable, "-m", "promptjit", "check", "--price", "2.50", "10", "--sample", "--days", "30"], cwd=HERE,
+                              capture_output=True, text=True)
+        self.assertRegex(done.stdout, r"\nYou pay about \$1.39 a year now. About \$0.\d\d of that could move", done.stderr)
 
     def test_the_price_may_come_after_the_file(self):
         path = self.write("calls.jsonl", [EXAMPLE + "\n"] * 2)

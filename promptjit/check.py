@@ -18,6 +18,7 @@ from .train import AFTER, LATEST
 
 SHEETS = (".csv", ".tsv", ".xls", ".xlsx")
 SAMPLE = os.path.join(os.path.dirname(__file__), "sample.jsonl")  # made-up calls of a made-up shop
+DAY = 24 * 60 * 60
 SHOWN = 15  # prompts in the table
 TRIED = 3   # the busiest prompts that get a forecast
 EXAMPLE = ('{"messages": [{"role": "system", "content": "Sort the message."}, {"role": "user", "content": "I lost my card"}, '
@@ -71,15 +72,16 @@ def priced(call, price):
     return (tokens[0] * price["input"] + tokens[1] * price["output"]) / 1e6, bool(tokens[2])
 
 
-def check(calls, broken, paths, price=None, out=print):
+def check(calls, broken, paths, price=None, out=print, days=None):
     """Prints which prompts in old calls repeat and if they have enough answers to train.
 
     price: {"input", "output"} dollars for one million tokens, for calls whose log has no cost. Or None.
+    days: the days that the log holds, or None to take them from the times in it.
     It is an error when no call could be read.
     """
     groups, reasons, total = {}, collections.Counter(), dict(calls=0, tokens=0, cost=0.0)
     with_tokens = with_cost = False
-    guessed = 0
+    guessed, uncosted, times = 0, 0, []
     for call, request, group, fixed, key in grouped(calls):
         tokens = sum(call.usage.values()) if call.usage else 0
         cost, guess = priced(call, price)
@@ -89,6 +91,9 @@ def check(calls, broken, paths, price=None, out=print):
         with_tokens |= call.usage is not None
         with_cost |= cost is not None
         guessed += guess
+        uncosted += cost is None
+        if call.time is not None:
+            times.append(call.time)
         if group is None:
             reasons[fixed] += 1
             continue
@@ -175,16 +180,40 @@ def check(calls, broken, paths, price=None, out=print):
             f"and {price_text(price['output'])} out.")
     if guessed:
         out(f"{count(guessed, 'call')} had no token counts in the log. {'Its' if guessed == 1 else 'Their'} tokens were counted from the text.")
+    saved = 0.0
     if ready:
-        show_forecast(ready[:TRIED], models, with_cost, out)
+        saved = show_forecast(ready[:TRIED], models, with_cost, out)
         if paths == [SAMPLE]:
             out(f"All of this was made-up data. To see your own calls: {COMMAND} check calls.jsonl")
         else:
             out(f"To train on these answers: {COMMAND} my-config.json import " + " ".join(paths))
+    if total["cost"] >= 0.005:
+        if days is None and len(times) >= 0.9 * total["calls"] and max(times) - min(times) >= DAY:
+            days = (max(times) - min(times)) / DAY
+        show_money(total["cost"], saved, days, uncosted, out)
+
+
+def show_money(paid, saved, days, uncosted, out):
+    """Prints what the calls cost now and what could move. For a year if it is known how many days the log holds."""
+    times, moves = 365 / days if days else 1, saved >= 0.005
+    paid, saved = (savings.dollars(x) if x < 100 else f"${x:,.0f}" for x in (paid * times, saved * times))
+    could = f"About {saved} of that could move to a tiny AI of your own." if moves else "This check found nothing that could move yet."
+    out("")
+    out((f"You pay about {paid} a year now. " if days else f"You paid about {paid} for the calls in this log. ") + could)
+    if days:
+        out(f"  It assumes that every day of the year is like the {f'{days:,.0f} days' if days >= 1.5 else 'day'} in this log.")
+    else:
+        out("  The log does not say how many days it holds. Add --days 30 if it holds 30 to see a year.")
+    if moves:
+        out("  Not taken off: your machine and the checks, which send about one in ten of the moved calls to the big model too.")
+    if uncosted:
+        out(f"  {count(uncosted, 'call')} had no cost and {'is' if uncosted == 1 else 'are'} not counted.")
 
 
 def show_forecast(groups, models, with_cost, out):
-    """Prints how much of the busiest prompts a tiny AI could take, tried on old answers that it had not seen."""
+    """Prints how much of the busiest prompts a tiny AI could take, tried on old answers that it had not seen.
+
+    Returns the dollars that they cost."""
     out("")
     out("How much of it could a tiny AI take? Trying it on your old answers. This can take a minute.")
     with concurrent.futures.ProcessPoolExecutor(TRIED) as pool:
@@ -199,12 +228,11 @@ def show_forecast(groups, models, with_cost, out):
     if any(found):
         out(f"could take: the share that it was sure about, with at most {LIMIT:.0%} wrong as the goal. The big model answers the rest.")
         out("wrong: how often its answer was not the one in your log.")
-    if saved:
-        out(f"That is about {savings.dollars(saved)} of the {savings.dollars(sum(g['cost'] for g in groups))} these prompts cost.")
     if not all(found):
         out("cannot tell: too few of its answers come again. This forecast works for short answers that repeat, such as labels.")
     out("A simple word model learned this on your computer. It is a forecast and no proof. "
         "promptjit tests a tiny AI on new calls and the big model answers every call until it passes.")
+    return saved
 
 
 def name(group, models):

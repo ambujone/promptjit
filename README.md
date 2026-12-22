@@ -88,7 +88,7 @@ To try it without a log of your own use the made-up calls of a shop that come wi
 promptjit check --sample
 ```
 
-You see which prompts repeat, what they cost if your log has it and how many of those calls a tiny AI could take. Nothing is sent anywhere.
+You see which prompts repeat, what they cost and how many of those calls a tiny AI could take. The last line says what you pay in a year and how much of it could move. If your log has no costs add `--price IN OUT` with the dollars for one million tokens. Nothing is sent anywhere.
 
 ### Find out what you lose every month
 
@@ -180,7 +180,10 @@ How much of it could a tiny AI take? Trying it on your old answers. This can tak
           59%   3.7%       446  $6.79  You sort messages from bank customers into one intent.
   cannot tell                          Pull the total and the date out of this receipt as JSON.
 ...
-That is about $6.79 of the $19.50 these prompts cost.
+
+You pay about $293 a year now. About $83 of that could move to a tiny AI of your own.
+  It assumes that every day of the year is like the 30 days in this log.
+  Not taken off: your machine and the checks, which send about one in ten of the moved calls to the big model too.
 ```
 
 That is a made-up log to show the output.
@@ -207,6 +210,8 @@ If the log has token counts but no costs give the price of your big model in dol
 ```
 promptjit check --price 2.50 10 calls.jsonl
 ```
+
+A year needs to know how many days your log holds. `check` takes them from the times in it. If it has none or holds less than a day add the days yourself, such as `--days 30`. The money counts all calls at the cost in the log or at the price that you give, so give a lower price for batches or if much of your input is cached. What could move comes from the forecast of your three busiest prompts that could train.
 
 The forecast is no proof. Only the trial on new calls shows if a tiny AI is good enough.
 
