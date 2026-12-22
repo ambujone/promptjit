@@ -347,6 +347,17 @@ class Compiling(ProxyTest):
             self.assertEqual(self.answer(f"delta {self.word(5000 + calls)}")[0], "delta")
         self.assertEqual(self.group()["moves"][-1]["reason"], "moved back: too many answers that it never gave in its trial")
 
+    def test_the_status_says_when_the_system_prompt_changes_with_each_call(self):
+        self.start(groups=[])
+        for i in range(20):
+            self.assertIsNone(self.status()["changing_prompts"])
+            body = dict(model="auto", messages=[dict(role="system", content=f"Sort the message. The customer is {self.word(i)}."),
+                                                dict(role="user", content="card")])
+            self.assertEqual(self.http("POST", "/v1/chat/completions", json.dumps(body))[0], 200)
+        found = self.status()["changing_prompts"]
+        self.assertEqual(found["calls"], 20)
+        self.assertIn("Move the part that changes to the user message", found["note"])
+
     def test_status(self):
         self.start()
         self.take_over()
