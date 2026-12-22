@@ -368,7 +368,13 @@ Auto has no `price`. Savings need one to show money. Check whether the terms of 
 
 ### Keep a stranger's text from posing as a system message
 
-Do you run your own AI server, such as Ollama? A line in an email or a receipt can hold the marks that start a system message, and some servers read them as real. Turn this on and your server gets them as plain text:
+Do you run your own AI server, such as Ollama? A line in an email or a receipt can hold the marks that start a system message, and some servers read them as real. See if yours does. It takes under a minute:
+
+```
+promptjit server-check http://127.0.0.1:11434/v1 qwen3:0.6b
+```
+
+Turn this on and your server gets them as plain text:
 
 ```
 "big_model": {"base_url": "http://127.0.0.1:11434/v1", "model": "qwen3:0.6b", "key_env": "", "plain_marks": true}
