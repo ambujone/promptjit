@@ -188,6 +188,6 @@ class Local:
             whole = tokens and choice.get("finish_reason") == "stop"
             return choice["message"]["content"] or "", doubt_of(tokens) if whole else math.inf, reply.get("usage")
         except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, IndexError) as e:
-            raise LocalError(f"the local server failed: {type(e).__name__}") from e
+            raise LocalError(cause(f"the local server failed: {type(e).__name__}", str(e))) from e
         finally:
             connection.close()
