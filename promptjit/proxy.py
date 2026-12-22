@@ -920,7 +920,9 @@ class Proxy:
                     savings=entry.savings(self.price, self.hourly)))
             groups.sort(key=lambda g: -g["calls"])
             servers = {l.model: dict(running=l.port is not None, last_line=l.last_line) for l in self.locals.values()}
+            changing = prompts.changing([g["calls"] for g in groups])
             return dict(time=time.time(), hot_after=self.hot_after, ungrouped_calls=self.ungrouped, private_calls=self.private,
+                        changing_prompts=dict(calls=changing, note=prompts.CHANGING) if changing else None,
                         local_servers=servers, groups=groups,
                         savings=savings.total([g["savings"] for g in groups], self.price, self.hourly))
 

@@ -547,7 +547,7 @@ If the line of an approval, a rollback, a training started by hand or a delete c
 
 ## How it decides
 
-**Group.** Calls with the same system prompt, model and answer format are one group. Numbers in the prompt may differ. A group is hot after 50 calls.
+**Group.** Calls with the same system prompt, model and answer format are one group. Numbers in the prompt may differ. A group is hot after 50 calls. Keep names, dates in words and documents out of the system prompt and in the user message. Else each one makes a new group and none gets hot.
 
 **Guard.** Every local answer must pass your check. It can be a list of allowed answers, a JSON schema or a Python function:
 
@@ -698,6 +698,7 @@ The dashboard is at http://127.0.0.1:8400. `GET /status` returns the same state 
 |---|---|
 | `time`, `hot_after` | the time now and the calls that make a group hot |
 | `ungrouped_calls` | calls since the start that have no fixed prompt or need tools, images or several answers. They always go to the big model |
+| `changing_prompts` | `calls` whose system prompt is hardly ever used again and a `note` on what to change, or `null`. It shows when these are more than half of the calls |
 | `private_calls` | calls since the start that were private. They always go to the big model and nothing else of them is kept |
 | `local_servers` | for each model folder: `running` and the `last_line` that frugl printed |
 | `groups` | one entry for each prompt, the busiest at the top |

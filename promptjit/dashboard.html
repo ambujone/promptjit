@@ -476,8 +476,10 @@ async function load() {
     }
     if (!reply.ok) throw new Error();
     data = await reply.json();
-    $("trouble").hidden = data.groups.length > 0;
-    $("trouble").textContent = "No calls yet. Point your app at this address with /v1 at the end.";
+    const changing = data.changing_prompts;
+    $("trouble").hidden = data.groups.length > 0 && !changing;
+    $("trouble").textContent = changing ? `${count(changing.calls)} calls came with a system prompt that is hardly ever used again. ${changing.note}`
+      : "No calls yet. Point your app at this address with /v1 at the end.";
   } catch (e) {
     $("trouble").hidden = false;
     $("trouble").textContent = "promptjit does not answer. " + (data ? "These are the last numbers." : "Is it running?");
