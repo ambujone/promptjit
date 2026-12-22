@@ -3,7 +3,7 @@
        python3 -m promptjit config.json import FILE... | audit verify [HASH]
        python3 -m promptjit [config.json] import RECORDS --question COLUMN --answer COLUMN [--group GROUP | --system FILE]
        python3 -m promptjit config.json delete --all | delete [--group GROUP] [--before YYYY-MM-DD]
-       python3 -m promptjit check [--price IN OUT] FILE...
+       python3 -m promptjit check [--price IN OUT] FILE... | --sample
        python3 -m promptjit new ADDRESS MODEL
        python3 -m promptjit server-check ADDRESS MODEL
        python3 -m promptjit demo [PORT]
@@ -436,7 +436,7 @@ def groups_of(store, config, wanted):
 
 
 def check_logs(args):
-    """check [--price IN OUT] FILE...: IN and OUT are the dollars for one million tokens."""
+    """check [--price IN OUT] FILE... or --sample: IN and OUT are the dollars for one million tokens."""
     price = None
     if "--price" in args:
         at = args.index("--price")
@@ -445,11 +445,15 @@ def check_logs(args):
         except (IndexError, ValueError):
             raise ValueError("--price needs two numbers, the dollars for one million tokens in and out, such as --price 2.50 10") from None
         price, args = {k: money(v, "--price") for k, v in price.items()}, args[:at] + args[at + 3:]
+    if args == ["--sample"]:
+        args = [check.SAMPLE]
+    elif "--sample" in args:
+        raise ValueError("--sample takes no file")
     unknown = [arg for arg in args if arg.startswith("--")]
     if unknown:
         raise ValueError(f"check does not know {unknown[0]}")
     if not args:
-        raise ValueError(f"give a file with old calls, such as: {COMMAND} check calls.jsonl")
+        raise ValueError(f"give a file with old calls, such as: {COMMAND} check calls.jsonl. Or try made-up calls: {COMMAND} check --sample")
     broken = []
     check.check(read(args, broken), broken, args, price)
 

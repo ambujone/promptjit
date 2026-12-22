@@ -15,6 +15,8 @@ brew install ambujone/tap/promptjit
 promptjit check calls.jsonl
 ```
 
+You have no log at hand? `promptjit check --sample` shows it on made-up calls.
+
 **[Quickstarts](#quickstarts)** · **[See what you lose without it](https://ambujone.github.io/promptjit/#bill)** · [Watch the work move](https://ambujone.github.io/promptjit/#demo) · [Check your old logs](#check-your-old-logs) · [Train it on your own records](#train-it-on-your-own-records) · [Use it with your app](#use-it-with-your-app) · [Run it for your team](docs/production.md)
 
 <img src="https://raw.githubusercontent.com/ambujone/frugl/main/docs/favicon.svg" height="24" align="absmiddle" alt=""> **An add-on for [frugl](https://github.com/ambujone/frugl).** frugl trains the tiny AI and runs it on your computer. promptjit decides which calls it gets.
@@ -66,6 +68,12 @@ Do you keep logs of your calls? Your file needs [one call on each line](#check-y
 
 ```
 promptjit check calls.jsonl
+```
+
+To try it without a log of your own use the made-up calls of a shop that come with promptjit:
+
+```
+promptjit check --sample
 ```
 
 You see which prompts repeat, what they cost if your log has it and how many of those calls a tiny AI could take. Nothing is sent anywhere.
