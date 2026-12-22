@@ -19,7 +19,7 @@ Never put API keys or private prompts in an issue, a test or a pull request. Sec
 You need Python 3.9 or newer and nothing else. The tests need no GPU, no API key and no model.
 
 ```sh
-python3 -m unittest                          # all tests, about two minutes
+python3 -m unittest                          # all tests, about four minutes
 python3 -m unittest tests.test_engine        # one file
 ```
 

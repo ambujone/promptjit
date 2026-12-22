@@ -825,7 +825,7 @@ The numbers of a group have the labels `group` (its id) and `name` (from the con
 ```
 python3 -m promptjit.replay ~/.promptjit/calls.db   # your own logged calls
 python3 -m tests.measure                            # bad models on purpose and recorded answers of a real one, about ten minutes
-python3 -m unittest                                 # the tests, about two minutes
+python3 -m unittest                                 # the tests, about four minutes
 python3 -m tests.make_site                          # the recorded results of the web page in docs/, after a change of the rules
 ```
 
