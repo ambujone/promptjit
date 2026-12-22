@@ -31,6 +31,27 @@ jobs:
           promptjit-demo &
           curl -fsS --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:8401/ > /dev/null
 
+  # Trains and serves a tiny model with the latest release of frugl, which writes and reads the text that promptjit expects.
+  frugl:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install the latest frugl
+        run: |
+          cd "$RUNNER_TEMP"
+          for file in frugl-linux-x86_64.tar.gz SHA256SUMS; do
+            curl -fsSL --retry 3 -O "https://github.com/ambujone/frugl/releases/latest/download/$file"
+          done
+          sha256sum --check --ignore-missing --strict SHA256SUMS
+          tar xzf frugl-linux-x86_64.tar.gz
+          echo "$RUNNER_TEMP/frugl-linux-x86_64" >> "$GITHUB_PATH"
+      - run: frugl --version
+      - run: python3 -m unittest -v tests.test_frugl
+
   # Builds the image and runs it as the README says. Nothing is published.
   docker:
     runs-on: ubuntu-latest
