@@ -1483,6 +1483,16 @@ class Config(unittest.TestCase):
         with open(os.path.join(os.path.dirname(HERE), "README.md")) as f:
             self.assertIn("\n### Let the tiny AI take over\n", f.read())
 
+    def test_a_second_promptjit_in_the_same_folder_says_what_to_do(self):
+        with tempfile.TemporaryDirectory() as folder:
+            config = dict(state_dir="state", big_model=dict(base_url="http://127.0.0.1:1/v1", model="m", key_env=None))
+            first = build(config, folder)
+            try:
+                with self.assertRaisesRegex(ValueError, 'another promptjit uses .*state. Stop it first or set "state_dir"'):
+                    build(config, folder)
+            finally:
+                first.close()
+
     def test_an_address_without_v1_is_explained(self):
         with tempfile.TemporaryDirectory() as folder:
             proxy = build(dict(state_dir="state", big_model=dict(base_url="http://127.0.0.1:1/v1", model="m", key_env=None)), folder)
