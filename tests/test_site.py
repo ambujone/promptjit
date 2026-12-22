@@ -58,6 +58,12 @@ class Page(unittest.TestCase):
         for word in ("innerHTML", "@import", "url(", "fetch("):
             self.assertNotIn(word, page)
 
+    def test_the_top_says_what_it_costs(self):
+        page = read("index.html")
+        free = page.index("promptjit is free and open source.</b> You still pay your AI company")
+        self.assertLess(page.index("<h1>Save <b>55%</b> of the AI bill</h1>"), free)
+        self.assertLess(free, page.index('<p class="cta">'))
+
     def test_the_questions_for_search_engines_are_those_on_the_page(self):
         page = read("index.html")
         faq = next(d for d in map(json.loads, re.findall(r'<script type="application/ld\+json">(.*?)</script>', page, re.S)) if d["@type"] == "FAQPage")
