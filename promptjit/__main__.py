@@ -10,6 +10,7 @@
        python3 -m promptjit --version
 """
 import errno
+import glob
 import http.client
 import json
 import os
@@ -149,6 +150,25 @@ def on_gpu(args):
     """frugl's arguments with the GPU of this computer, unless they name a backend."""
     gpu = {"darwin": "metal", "linux": "cuda"}.get(sys.platform)
     return args if gpu is None or "--backend" in args else ["--backend", gpu, *args]
+
+
+def no_frugl(config):
+    """Why frugl cannot train on this computer, or None if it can or is not asked to."""
+    train = config.get("train")
+    if not isinstance(train, dict) or "base" not in train or "cuda" not in on_gpu(train.get("args", [])):
+        return None
+    if not shutil.which("nvidia-smi") and not glob.glob("/dev/nvidia*") and not glob.glob("/dev/nvhost*"):  # nvhost: a Jetson
+        return "there is no NVIDIA GPU here"
+    if shutil.which("nvcc"):
+        return None
+    if shutil.which("nvcc", path=CUDA):
+        return f'nvcc is not on the PATH (run export PATH="$PATH:{CUDA}" and start again)'
+    return "there is no nvcc on the PATH, which comes with NVIDIA's CUDA toolkit"
+
+
+def words_only(config):
+    """The config without the training with frugl. A word model still learns."""
+    return dict(config, train={k: v for k, v in config["train"].items() if k not in ("base", "after", "args")})
 
 
 def build(config, folder, admins=()):
@@ -610,6 +630,9 @@ def main():
             except json.JSONDecodeError as e:
                 raise ValueError(f"{args[0]} is not JSON: {e}") from None
         folder = os.path.dirname(os.path.abspath(args[0]))
+        why = no_frugl(config)
+        if why:  # a training with frugl would fail after the calls are collected
+            config = words_only(config)
         if command == "import":
             return import_files(config, folder, args[2:])
         if command == "audit":
@@ -655,6 +678,8 @@ def main():
         print(f"Each call needs the key of one of the {len(access.keys)} teams in {config['team_keys']}", flush=True)
         print(f"Only these may train, approve and roll back: {', '.join(access.admins)}" if access.admins else
               "Every team may train, approve and roll back. To limit that put the word admin after a key", flush=True)
+    if why:
+        print(f"Note: {why}, so frugl trains nothing. A word model learns instead. It fits short answers such as labels", flush=True)
     for warning in warnings_of(config):
         print(f"Note: {warning}", flush=True)
     try:

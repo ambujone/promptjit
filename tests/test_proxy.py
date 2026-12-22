@@ -20,7 +20,7 @@ from unittest import mock
 
 from promptjit import demo
 from promptjit.audit import verify
-from promptjit.__main__ import build, on_gpu, warnings_of
+from promptjit.__main__ import build, no_frugl, on_gpu, warnings_of, words_only
 from promptjit.big import Big, answer_of
 from promptjit.guard import Guard
 from promptjit.proxy import Entry, Handler, LocalServer, Proxy, Settings, serve
@@ -860,7 +860,7 @@ class Training(ProxyTest):
             with open(os.path.join(base, name), "w") as f:
                 f.write("{}")
         group = dict(name="sorting", match="Sort the", small_system="Short.", **(dict(model=model) if model else {}))
-        return dict(groups=[group], train=dict(base="base", after=after, again_after=50, args=[]))
+        return dict(groups=[group], train=dict(base="base", after=after, again_after=50, args=["--backend", "c"]))
 
     def send(self, start, stop, more=""):
         for i in range(start, stop):
@@ -1436,6 +1436,39 @@ class Config(unittest.TestCase):
             self.assertIn('export PATH="$PATH:/usr/local/cuda/bin"', list(warnings_of(config))[1])
         with mock.patch("shutil.which", return_value="/usr/bin/nvcc"), mock.patch.dict(os.environ, NO_SUCH_KEY="x"):
             self.assertEqual(list(warnings_of(config)), [])
+
+    def test_frugl_trains_only_where_it_can(self):
+        config = dict(train=dict(base="base", after=2000, args=[], learn_from="own"))
+        found = lambda *there: mock.patch("shutil.which", side_effect=lambda program, path=None: program in there and path is None)
+        with mock.patch("sys.platform", "linux"), mock.patch("glob.glob", return_value=[]):
+            with found("nvcc"):
+                self.assertIn("no NVIDIA GPU", no_frugl(config))
+                self.assertIsNone(no_frugl(dict(train={})))
+                self.assertIsNone(no_frugl({}))
+                self.assertIsNone(no_frugl(dict(train=dict(base="base", args=["--backend", "c"]))))
+            with found("nvidia-smi"):
+                self.assertIn("no nvcc", no_frugl(config))
+            with found("nvidia-smi", "nvcc"):
+                self.assertIsNone(no_frugl(config))
+            with mock.patch("sys.platform", "darwin"), found():
+                self.assertIsNone(no_frugl(config))
+        self.assertEqual(words_only(config), dict(train=dict(learn_from="own")))
+
+    @unittest.skipUnless(sys.platform == "linux" and no_frugl(dict(train=dict(base="b"))), "this computer has a GPU")
+    def test_without_a_gpu_it_starts_with_a_word_model_and_says_so_once(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "config.json")
+            with open(path, "w") as f:  # neither frugl nor the base model is there
+                json.dump(dict(port=0, state_dir="state", frugl="no-such-frugl", train=dict(base="none", after=2000),
+                               big_model=dict(base_url="http://127.0.0.1:1/v1", model="m", key_env=None)), f)
+            process = subprocess.Popen([sys.executable, "-m", "promptjit", path], cwd=os.path.dirname(HERE), stdout=subprocess.PIPE, text=True)
+            with process.stdout as out:
+                self.assertIn("dashboard at", out.readline())
+                process.terminate()
+                rest = out.read()
+            process.wait(15)
+        self.assertEqual(rest.count("Note:"), 1, rest)
+        self.assertIn("frugl trains nothing. A word model learns instead", rest)
 
     def test_a_base_model_that_is_not_all_there_is_named(self):
         with tempfile.TemporaryDirectory() as folder:
