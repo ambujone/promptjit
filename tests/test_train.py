@@ -1,6 +1,7 @@
 import unittest
+from unittest import mock
 
-from promptjit.train import TrainError, recipe, split
+from promptjit.train import TrainError, recipe, split, with_budget
 
 from .fake_frugl import NEW
 
@@ -40,6 +41,16 @@ class Recipe(unittest.TestCase):
     def test_another_kind_of_program_is_refused(self):
         with self.assertRaisesRegex(TrainError, "another kind"):
             recipe(PROGRAM.replace("lr = 1e-3", "lr = 5e-4"), 100)
+
+
+class Budget(unittest.TestCase):
+    def test_half_the_memory_on_the_gpu_of_a_mac(self):
+        sizes = {"SC_PHYS_PAGES": 2 ** 20, "SC_PAGE_SIZE": 2 ** 14}  # 16 GiB
+        with mock.patch("os.sysconf", sizes.get):
+            self.assertEqual(with_budget(["--backend", "metal"]), ["--backend", "metal", "--budget", "8GiB"])
+            self.assertEqual(with_budget(["--backend", "metal", "--budget", "12GiB"]), ["--backend", "metal", "--budget", "12GiB"])
+            for args in (["--backend", "cuda"], ["--backend", "c"], []):
+                self.assertEqual(with_budget(args), args)
 
 
 if __name__ == "__main__":

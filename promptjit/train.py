@@ -60,11 +60,22 @@ def recipe(program, steps):
     return program
 
 
+def with_budget(args):
+    """frugl's train arguments with a budget of half the memory on the GPU of a Mac, unless they give one.
+
+    Without a budget frugl plans the step of long prompts for more memory than Metal gives and stops at step 0.
+    """
+    if "metal" not in args or "--budget" in args:
+        return args
+    memory = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
+    return [*args, "--budget", f"{memory // 2 ** 31}GiB"]
+
+
 class Trainer:
     """Runs one training at a time. Every model gets a folder of its own in state_dir/models."""
 
     def __init__(self, frugl, base, args, state_dir, hide_env):
-        self.frugl, self.base, self.args = os.path.expanduser(frugl), base, args
+        self.frugl, self.base, self.args = os.path.expanduser(frugl), base, with_budget(args)
         self.env = {k: v for k, v in os.environ.items() if k not in hide_env}
         self.work, self.models = os.path.join(state_dir, "training"), os.path.join(state_dir, "models")
         self.pid_file = os.path.join(state_dir, "frugl-training.pid")
