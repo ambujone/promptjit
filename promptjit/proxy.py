@@ -1078,7 +1078,8 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path.startswith("/v1/"):
                 self.forward(method, self.path[3:], body)
             else:
-                self.error(404, f"no such path {path}")
+                self.error(404, f"no such path {path}" + (". The address for an app ends with /v1" if "/v1" + path == CHAT else
+                                                          ". Your app adds the rest of the path. The dashboard is at /" if path == "/v1" else ""))
         except (BrokenPipeError, ConnectionResetError):
             self.close_connection = True  # the app went away
 
