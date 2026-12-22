@@ -57,9 +57,9 @@ class Now:
 class Big:
     """Gives the recorded answer to the big model's part of the proxy and to the app."""
 
-    def forward(self, method, path, body, request=None):
+    def forward(self, method, path, body, request=None, noted=None):
         self.local = False
-        return 200, self.right, "recorded", None
+        noted(200, self.right, "recorded", None)
 
     def answer(self, request, call, text, usage):
         self.local, self.differs = True, not same(text, self.right)

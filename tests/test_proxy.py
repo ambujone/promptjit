@@ -291,8 +291,21 @@ class Passing(ProxyTest):
         reply = mock.Mock(status=200, headers={"Content-Type": "text/event-stream"}, read1=lambda size: parts.pop(0), usage=None)
         app = mock.Mock(headers={}, request_version="HTTP/1.1")
         app.proxy.big.open.return_value, app.wfile.write = reply, write
-        self.assertEqual(Handler.forward(app, "POST", "/chat/completions", b"{}"), (200, "ab", "m", None))
-        self.assertEqual(sent, [b"", b"%x\r\n%s\r\n" % (len(events), events)])
+        noted = mock.Mock()
+        Handler.forward(app, "POST", "/chat/completions", b"{}", noted=noted)
+        noted.assert_called_once_with(200, "ab", "m", None)
+        self.assertEqual(sent, [b"%x\r\n%s\r\n" % (len(events), events)])
+
+    def test_a_reply_counts_before_the_app_gets_it(self):
+        data = b'{"model": "m", "choices": [{"message": {"content": "ab"}, "finish_reason": "stop"}]}'
+        reply = mock.Mock(status=200, headers={"Content-Type": "application/json"}, read=lambda: data, usage=None)
+        app = mock.Mock(headers={}, request_version="HTTP/1.1")
+        app.proxy.big.open.return_value = reply
+        app.wfile.write.side_effect = BrokenPipeError  # an app that waited too long and left
+        noted = mock.Mock()
+        with self.assertRaises(BrokenPipeError):
+            Handler.forward(app, "POST", "/chat/completions", b"{}", noted=noted)
+        noted.assert_called_once_with(200, "ab", "m", None)
 
     def test_a_cut_stream_is_no_sample(self):
         self.start()
@@ -1513,9 +1526,11 @@ class FullDisk(unittest.TestCase):
             answered = 0
 
             @classmethod
-            def forward(cls, *args):
-                cls.answered += 1
-                return 200, None, None, None
+            def forward(cls, method, path, body, request=None, noted=None):
+                try:
+                    noted(200, None, None, None)
+                finally:  # the app gets its answer even when the call cannot be logged
+                    cls.answered += 1
 
         proxy = Proxy(None, Store(), [], Settings("all", "", 0.05, Guard({"allowed": ["a"]}), "m", None),
                       lambda folder: Small(), hot_after=0)
@@ -1550,7 +1565,7 @@ class OverTheDailySpend(unittest.TestCase):
         small = mock.Mock(model="m", version=lambda: "1", ask=lambda request, within: (request["messages"][-1]["content"].split()[0], 0.0, None))
         store = mock.Mock(groups=dict, imported_groups=dict, imported=lambda group=None: [])
         proxy = Proxy(None, store, [], Settings("all", "", 0.05, Guard({"allowed": ["a", "b", "c"]}), "m", None), lambda folder: small, hot_after=0)
-        app = mock.Mock(forward=mock.Mock(return_value=(502, None, None, None)))
+        app = mock.Mock(forward=mock.Mock(side_effect=lambda method, path, body, request=None, noted=None: noted(502, None, None, None)))
 
         def ask(text):
             proxy.chat(json.dumps(dict(messages=[dict(role="system", content=SYSTEM), dict(role="user", content=text)])).encode(), {}, app)
@@ -1577,7 +1592,7 @@ class WaitForTheSmallModel(unittest.TestCase):
             store = mock.Mock(groups=dict, imported_groups=dict, imported=lambda group=None: [])
             proxy = Proxy(None, store, [], Settings("all", "", 0.05, Guard({"allowed": ["a"]}), "m", None, no_hurry=no_hurry),
                           lambda folder: small, hot_after=0)
-            app = mock.Mock(forward=lambda *args: time.sleep(0.05) or (200, "a", "big", None))
+            app = mock.Mock(forward=lambda method, path, body, request=None, noted=None: time.sleep(0.05) or noted(200, "a", "big", None))
             body = json.dumps(dict(messages=[dict(role="system", content=SYSTEM), dict(role="user", content="a")])).encode()
             for _ in range(3):
                 proxy.chat(body, {}, app)
