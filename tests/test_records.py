@@ -23,7 +23,7 @@ class Reading(Files):
         with open(path, "wb") as f:
             f.write(data)
         left_out = collections.defaultdict(list)
-        found, read, sure = rows(path, question, answer, left_out)
+        found, read, sure, _ = rows(path, question, answer, left_out)
         return {q: a for q, a, _ in found}, read, sure, dict(left_out)
 
     def test_what_a_spreadsheet_program_writes(self):
@@ -60,6 +60,29 @@ class Reading(Files):
         self.assertEqual({q: json.loads(a) for q, a in found.items()},
                          {'Shop: The "Hut"\ntea': dict(total=12.5, day='Mon The "Hut"'), "Shop: \nmilk": dict(total=3, day="Tue ")})
         self.assertEqual(left_out, {"an answer that is not JSON": [4]})
+
+    def test_a_jsonl_file_of_plain_objects(self):
+        data = ('\ufeff{"text": " My \u2028 card,\\r\\nplease ", "label": "lost", "id": 7}\r\n\n{"label": true, "text": 12.50}\n'
+                '{"text": "half \\ud83d", "label": 3}').encode()
+        found, read, sure, left_out = self.rows(data)
+        self.assertEqual((found, read, sure, left_out), ({"My \u2028 card,\nplease": "lost", "12.50": "true", "half ?": "3"}, 3, True, {}))
+        found = self.rows(b'{"shop": "The \\"Hut\\"", "total": 12.50}\n{"shop": "X"}\n', "Shop: {shop}", '{"shop": "{shop}", "total": {total}}')
+        self.assertEqual((found[0], found[3]), ({'Shop: The "Hut"': '{"shop": "The \\"Hut\\"", "total": 12.50}'}, {"an answer that is not JSON": [2]}))
+
+    def test_lines_that_cannot_be_used_are_named_with_their_number(self):
+        found, read, _, left_out = self.rows(b'{"text": "x", "label": "a", "more": []}\n\n{"text": "y"\n["y", "b"]\n{"text": "y", "label": ["b"]}\n'
+                                             b'{"label": "b"}\n{"text": "y", "label": null}\n{"text": "y", "label": NaN}\n')
+        self.assertEqual((found, read), ({"x": "a"}, 7))
+        self.assertEqual(left_out, {"not one whole JSON object on one line": [3, 4], "a list or an object where a text belongs": [5],
+                                    "no question": [6], "no answer": [7, 8]})
+
+    def test_a_json_file_of_another_kind_says_what_to_do(self):
+        for data, says in ((b'\n{\n"text": "a"\n}\n', "records.csv line 2: this is not one whole JSON object. Write each record on one line"),
+                           (b'[\n {"text": "a", "label": "b"}]', "one JSON list. Write each object on a line of its own"),
+                           (b'{"text": "a", "kind": "b"}', 'no column "label". Its columns: text, kind$'),
+                           (b'{"messages": []}', "messages. Calls with messages are imported without --question")):
+            with self.assertRaisesRegex(ValueError, says):
+                self.rows(data)
 
 
 class Loading(Files):
@@ -101,6 +124,16 @@ class Loading(Files):
                          {prompts.message_key("hello")})
         self.assertIn("300 separate messages  can train: by hand  sorting", self.printed[-1])
         self.assertIn("  your app sends: hello", self.printed)
+
+    def test_the_lines_of_a_jsonl_file_join_the_group_too(self):
+        group = self.app("hello")
+        path = self.write("records.jsonl", [dict(text="x", label="a"), "\n", dict(text="y"), dict(text="z", label=2)])
+        self.printed = []
+        added = load(self.store, path, "text", "label", None, None, "m", Redactor(), lambda fixed: (None, Guard(None), False), True, 2000,
+                     self.printed.append)
+        self.assertEqual((added, sorted((r["messages"][1]["content"], a) for r, a in self.own(group))), (2, [("x", "a"), ("z", "2")]))
+        self.assertEqual(self.printed[:3], [f"Read 3 lines from {path}. Took 2 as your own records.", "Left out 1 line: no answer (line 3).",
+                                            "Correct them in the file and import it again. No row is taken twice."])
 
     def test_the_last_answer_to_a_question_counts(self):
         group = self.app("hello")

@@ -1,4 +1,4 @@
-"""The user's own records from a spreadsheet saved as CSV, as training data.
+"""The user's own records from a spreadsheet saved as CSV or from a JSONL file of plain objects, as training data.
 
     python3 -m promptjit config.json import records.csv --question COLUMN --answer COLUMN
 
@@ -21,12 +21,13 @@ from .guard import label, shape
 SEPARATORS = ",;\t|"
 COLUMN = re.compile(r"\{([^{}]+)\}")
 CELL_ERRORS = {"#N/A", "#REF!", "#VALUE!", "#NAME?", "#DIV/0!", "#NULL!", "#NUM!"}  # what a formula that failed leaves in a cell
+AGAIN = "a question that comes again further down, where the last answer counts"
 SAMPLE = 200  # calls of the app that the rows are compared with
 ENOUGH = 10   # separate messages that show the text around each question of the app
 
 
 def read(path):
-    """(the text of a CSV file, whether its letters are sure). Excel writes UTF-8, UTF-16 or the old Windows letters."""
+    """(the text of a file, whether its letters are sure). Excel writes UTF-8, UTF-16 or the old Windows letters."""
     with open(path, "rb") as f:
         data = f.read()
     if data.startswith((b"PK\x03\x04", b"\xd0\xcf\x11\xe0")):
@@ -59,9 +60,42 @@ def used(template, names):
     return [template] if template in names or not COLUMN.search(template) else COLUMN.findall(template)
 
 
+def objects(text):
+    """[(line number, the object or None if the line is none)] of a JSONL file. Numbers stay as they are written, such as 12.50."""
+    found = []
+    for number, line in enumerate(text.split("\n"), 1):
+        if line.strip():
+            try:
+                value = json.loads(line, parse_int=str, parse_float=str, parse_constant=lambda _: None)
+            except (ValueError, RecursionError):
+                value = None
+            found.append((number, value if isinstance(value, dict) else None))
+    return found
+
+
+def cell(value):
+    """The text of a value in a JSONL file, or None for a list or an object."""
+    if value is None or isinstance(value, bool):
+        return "" if value is None else json.dumps(value)
+    # Half of an emoji, which JSON can hold, cannot be stored
+    return value.encode("utf-8", "replace").decode().replace("\r\n", "\n").strip() if isinstance(value, str) else None
+
+
 def columns(path, *templates):
-    """(text, sure, separator, names) of a CSV file. The separator is the one that gives the wanted columns, or else the most."""
+    """(text, sure, separator, names) of a CSV file. The separator is the one that gives the wanted columns, or else the most.
+
+    A file that starts with { is JSONL. It has its objects() as the text, None as the separator and the names of all its fields.
+    """
     text, sure = read(path)
+    if text.lstrip().startswith("{"):
+        lines = objects(text)
+        names = list(dict.fromkeys(name for _, value in lines for name in value or ()))
+        if not names:
+            raise ValueError(f"{path} line {lines[0][0]}: this is not one whole JSON object. Write each record on one line, such as "
+                             '{"text": "I lost my card", "label": "card_lost"}')
+        return lines, sure, None, names
+    if re.match(r"\s*\[\s*\{", text):
+        raise ValueError(f"{path} is one JSON list. Write each object on a line of its own, without the brackets and the commas around them")
 
     def fit(separator):
         names = header(text, separator)
@@ -84,18 +118,9 @@ def fill(template, cells):
     return COLUMN.sub(lambda m: put(cells[m[1]]), template)
 
 
-def rows(path, question, answer, left_out):
-    """([(question, answer, row number)], rows read, whether the letters are sure). The numbers are those of the spreadsheet.
-
-    Adds the numbers of the rows without both to left_out: {why: [number]}.
-    """
-    text, sure, separator, names = columns(path, question, answer)
-    wanted = used(question, names) + used(answer, names)
-    for column in wanted:
-        if names.count(column) != 1:
-            there = ", ".join(n for n in names if n) or "none, the file is empty"
-            raise ValueError(f'{path} has {"no column" if column not in names else "more than one column"} "{column}". Its columns: {there}')
-    found, number, begun, lines = [], 0, 0, reader(text, separator, strict=True)
+def table(path, text, separator, names):
+    """Yields (row number, {column: text}, why the row cannot be used or None) of a CSV file. The numbers are those of the spreadsheet."""
+    number, begun, lines = 0, False, reader(text, separator, strict=True)
     while True:
         line = lines.line_num + 1
         try:
@@ -104,22 +129,47 @@ def rows(path, question, answer, left_out):
             raise ValueError(f"{path} line {line}: the quotes around a cell do not match, so the rows after it cannot be told apart. "
                              "Correct that line or save the spreadsheet as CSV again. Nothing was imported") from None
         if row is None:
-            return found, number - begun, sure
+            return
         number += 1
         texts = [c.replace("\r\n", "\n").strip() for c in row]
-        if not begun:
-            begun = number if any(texts) else 0
-            continue
-        cells = dict(zip(names, texts + [""] * (len(names) - len(texts))))
-        asked, said = fill(question, cells), fill(answer, cells)
-        why = ("empty" if not any(texts) else "more cells than the header has columns" if any(texts[len(names):]) else
-               "no question" if not asked else "no answer" if not said else
+        if begun:
+            why = "empty" if not any(texts) else "more cells than the header has columns" if any(texts[len(names):]) else None
+            yield number, dict(zip(names, texts + [""] * (len(names) - len(texts)))), why
+        begun = begun or any(texts)
+
+
+def fields(lines, names, wanted):
+    """The same for the objects() of a JSONL file, with the numbers of its lines. A field that an object does not have is empty."""
+    for number, value in lines:
+        cells = {name: cell((value or {}).get(name)) for name in names}
+        yield number, cells, ("not one whole JSON object on one line" if value is None else
+                              "a list or an object where a text belongs" if any(cells[c] is None for c in wanted) else None)
+
+
+def rows(path, question, answer, left_out):
+    """([(question, answer, number)], rows read, whether the letters are sure, "row" or "line" for what the numbers count).
+
+    Adds the numbers of the rows without both to left_out: {why: [number]}.
+    """
+    text, sure, separator, names = columns(path, question, answer)
+    wanted = used(question, names) + used(answer, names)
+    for column in wanted:
+        if names.count(column) != 1:
+            there = ", ".join(n for n in names if n) or "none, the file is empty"
+            raise ValueError(f'{path} has {"no column" if column not in names else "more than one column"} "{column}". Its columns: {there}'
+                             + (". Calls with messages are imported without --question and --answer" if "messages" in names else ""))
+    found, read_rows = [], 0
+    for number, cells, why in fields(text, names, wanted) if separator is None else table(path, text, separator, names):
+        read_rows += 1
+        asked, said = ("", "") if why else (fill(question, cells), fill(answer, cells))
+        why = (why or "no question" if not asked else "no answer" if not said else
                "an error of the spreadsheet such as #N/A" if CELL_ERRORS & {cells[c] for c in wanted} else
                "an answer that is not JSON" if is_json(answer) and not parses(said) else None)
         if why:
             left_out[why].append(number)
         else:
             found.append((asked, said, number))
+    return found, read_rows, sure, "row" if separator else "line"
 
 
 def parses(text):
@@ -185,14 +235,14 @@ def unlike(own, big, guard):
 
 
 def load(store, path, question, answer, system, wanted, model, redactor, settings_of, own, after, out=print):
-    """Adds the rows of a CSV file to the store as answers of the user's own. Returns how many are new.
+    """Adds the rows of a CSV or JSONL file to the store as answers of the user's own. Returns how many are new.
 
     system: the system prompt when the log has no call of the app yet, for the big model `model`. wanted: the group in the log.
     settings_of: fixed part -> (the name of its group in the config or None, its guard, whether it is private).
     own: only own records train. after: separate messages that start a training.
     """
     question, answer, left_out = question.replace("\\n", "\n"), answer.replace("\\n", "\n"), collections.defaultdict(list)
-    found, read_rows, sure = rows(path, question, answer, left_out)
+    found, read_rows, sure, unit = rows(path, question, answer, left_out)
     if system is None:
         group = app_group(store, wanted, lambda fixed: settings_of(fixed)[0])
         base = json.loads(store.app_calls(group, 1)[0][0])
@@ -237,7 +287,7 @@ def load(store, path, question, answer, system, wanted, model, redactor, setting
         elif guard.misfit(call[3]["messages"], call[4]):
             left_out["an answer that fails the check in your config"].append(call[5])
         elif last[call[2]] != call[5]:
-            left_out["a question that comes again further down, where the last answer counts"].append(call[5])
+            left_out[AGAIN].append(call[5])
     bad = {number for numbers in left_out.values() for number in numbers}
     good = [c for c in inside if c[5] not in bad]
     known = {prompts.split(json.loads(request))[1]: said for _, request, said in store.answers(group, own=True)} if good else {}
@@ -246,14 +296,17 @@ def load(store, path, question, answer, system, wanted, model, redactor, setting
     for _, _, message, request, said, _ in new:
         store.call(group, prompts.message_key(message), "imported", None, 200, json.dumps(request, sort_keys=True), said, origin="own")
 
-    out(f"Read {count(read_rows, 'row')} from {path}. Took {len(new):,} as your own records.")
+    out(f"Read {count(read_rows, unit)} from {path}. Took {len(new):,} as your own records.")
     if len(good) > len(new):
-        out(f"Left out {count(len(good) - len(new), 'row')} that you imported before.")
+        out(f"Left out {count(len(good) - len(new), unit)} that you imported before.")
     for why, numbers in left_out.items():
-        named, more = "row" if len(numbers) == 1 else "rows", f" and {len(numbers) - 5:,} more" if len(numbers) > 5 else ""
-        out(f"Left out {count(len(numbers), 'row')}: {why} ({named} {', '.join(map(str, sorted(numbers)[:5]))}{more}).")
+        named, more = unit if len(numbers) == 1 else unit + "s", f" and {len(numbers) - 5:,} more" if len(numbers) > 5 else ""
+        out(f"Left out {count(len(numbers), unit)}: {why} ({named} {', '.join(map(str, sorted(numbers)[:5]))}{more}).")
+    if set(left_out) - {AGAIN, "empty"}:
+        out("Correct them in the file and import it again. No row is taken twice.")
     if not sure:
-        out("The file is not UTF-8 and was read with the letters of Windows. If letters such as é look wrong below save it as CSV UTF-8.")
+        out("The file is not UTF-8 and was read with the letters of Windows. If letters such as é look wrong below save it as "
+            f"{'CSV ' if unit == 'row' else ''}UTF-8.")
     if not good:
         return 0
     out("Compare a row with a call of your app. The small model learns from the rows, so both must look the same:")

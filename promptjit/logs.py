@@ -52,6 +52,17 @@ def read(paths, broken):
         broken.append(f"{where}: a batch answer without its request. Give the batch input file too")
 
 
+def plain(path):
+    """Whether the first line of a file is a JSON object that is no call, such as {"text": "I lost my card", "label": "card_lost"}."""
+    with open(path, "rb") as f:
+        first = next((line for line in f if line.strip()), b"")
+    try:
+        record = json.loads(first.decode("utf-8-sig"))
+    except (ValueError, RecursionError):
+        return False
+    return isinstance(record, dict) and not {"messages", "custom_id"} & set(record) and _call(record.get("standard_logging_object", record)) is None
+
+
 def _records(f, path, broken):
     """Yields (where it is, the JSON value) of each line, or of each item when the whole file is one list."""
     start = f.read(1)
