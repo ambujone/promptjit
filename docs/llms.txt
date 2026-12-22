@@ -6,7 +6,7 @@ In one live run on 187 real receipts the bill for the big AI fell by 55%. The sm
 
 It learns from the big AI's answers and frugl trains a small model on them. The small model answers new messages next to the big one until a test shows that its error is under your limit. Calls that it is not sure about go to the big model and some of its other answers are checked. If too many are unsure or wrong all calls go back.
 
-It needs Python 3.9 or newer. For short answers such as labels it trains a word model with no GPU. Other answers need frugl and a Mac with Apple silicon or Linux with an NVIDIA GPU. OpenRouter can be the big model. It can read logs from OpenAI, Anthropic, OpenRouter and LiteLLM to show which prompts repeat and how much of that work a tiny AI could take. It is open source under the MIT license.
+It needs Python 3.9 or newer. For short answers such as labels it trains a word model with no GPU. Other answers need frugl and a Mac with Apple silicon or Linux with an NVIDIA GPU. OpenRouter can be the big model. It can read logs from OpenAI, Anthropic, OpenRouter, LiteLLM, Langfuse and Helicone to show which prompts repeat and how much of that work a tiny AI could take. It is open source under the MIT license.
 
 ## Docs
 

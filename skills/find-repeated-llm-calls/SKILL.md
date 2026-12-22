@@ -1,6 +1,6 @@
 ---
 name: find-repeated-llm-calls
-description: Reads logs of old LLM API calls on this computer and shows which prompts repeat, how many calls, tokens and dollars each one takes and which have enough answers to fine-tune a small model. Use when the user wants to lower LLM API costs, asks what their OpenAI, OpenRouter or LiteLLM calls are spent on, wants to replace repeated calls to a big model with a small model they own, or has a JSONL file of chat completions to look through.
+description: Reads logs of old LLM API calls on this computer and shows which prompts repeat, how many calls, tokens and dollars each one takes and which have enough answers to fine-tune a small model. Use when the user wants to lower LLM API costs, asks what their OpenAI, Anthropic, OpenRouter or LiteLLM calls are spent on, wants to replace repeated calls to a big model with a small model they own, or has a JSONL file of chat completions to look through.
 license: MIT
 compatibility: Needs Python 3.9 or newer and git. No GPU, no API key and no pip packages.
 ---
@@ -43,6 +43,8 @@ One JSON object per line. A file that ends with `.gz` works too.
 - the same with requests and replies of the Claude API or of OpenAI's Responses API
 - a batch of OpenAI or Anthropic: give the file of requests and the file of results together
 - LiteLLM: the standard logging payload
+- Langfuse: an export of the observations as JSONL or JSON
+- Helicone: the file that `npx @helicone/export --include-body` writes
 
 If most lines could not be read, the log has another format. Offer to write a small script that turns each call into one line like this in a temporary folder:
 

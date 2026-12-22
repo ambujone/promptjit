@@ -7,17 +7,22 @@ These kinds of line are read, in any mix:
                       {"custom_id", "response": {"status_code", "body"}}, matched on custom_id
   Anthropic batch     the input file {"custom_id", "params"} and the results {"custom_id", "result": {"type", "message"}}
   LiteLLM             the standard logging payload {"messages", "response", "response_cost", "model", ...}
+  Langfuse            observations of the type GENERATION, from an export of its table or to a bucket
+  Helicone            the rows that npx @helicone/export --include-body writes, with "request_body" and "response_body"
+  OpenRouter          its stored prompt and answer of a call {"data": {"input": {"messages"}, "output": {"completion"}}}
 Requests and replies may also be in the format of OpenAI's Responses API or of Anthropic's Messages API.
 A file that is one JSON list of such objects is read too, as is {"data": [...]} or {"requests": [...]}.
-The cost of a call is LiteLLM's response_cost or the usage.cost that OpenRouter puts in each reply.
+The cost of a call is the one that LiteLLM, Langfuse or Helicone counted or the usage.cost that OpenRouter puts in each reply.
 A file that ends with .gz is read as gzip.
 """
 import collections
 import gzip
 import json
+import re
 
-from .big import answer_of
+from .big import answer_of, cut_think
 from .claude import ENDS
+from .prompts import text_of
 from .savings import cost_of
 
 # request: the call as the app sent it. answer: the whole text answer or None.
@@ -30,7 +35,7 @@ def read(paths, broken):
 
     The calls of a batch come last, in the order of its input file.
     """
-    batch, answers = {}, {}
+    batch, answers, seen, steps = {}, {}, set(), 0
     for path in paths:
         opener = gzip.open if path.endswith(".gz") else open
         with opener(path, "rt", encoding="utf-8", errors="replace") as f:
@@ -41,10 +46,14 @@ def read(paths, broken):
                     batch.setdefault(record["custom_id"], record)
                 elif isinstance(record.get("custom_id"), str) and {"response", "error", "result"} & set(record):
                     answers[record["custom_id"]] = (record, where)
+                elif _of_langfuse(record) and (record["type"] != "GENERATION" or record["id"] in seen):  # its exports to a bucket overlap
+                    steps += record["type"] != "GENERATION"
                 else:
+                    if _of_langfuse(record):
+                        seen.add(record["id"])
                     call = _call(record.get("standard_logging_object", record))
                     if call is None:
-                        broken.append(f"{where}: not a call of a kind promptjit knows")
+                        broken.append(f"{where}: {_why(record) or 'not a call of a kind promptjit knows'}")
                     else:
                         yield call
     for custom_id, record in batch.items():
@@ -55,6 +64,8 @@ def read(paths, broken):
         else:
             body = response.get("body") if isinstance(response, dict) and response.get("status_code") == 200 else None
         yield _pair(record.get("body", record.get("params")), body)
+    if steps:
+        broken.append(f"steps of Langfuse that are no calls of a model: {steps:,}")
     for _, where in answers.values():
         broken.append(f"{where}: a batch answer without its request. Give the batch input file too")
 
@@ -68,7 +79,7 @@ def plain(path):
     except (ValueError, RecursionError):
         return False
     return isinstance(record, dict) and not {"messages", "custom_id"} & set(record) and _inside(record) is None and \
-        _call(record.get("standard_logging_object", record)) is None
+        _why(record) is None and _call(record.get("standard_logging_object", record)) is None
 
 
 def _records(f, path, broken):
@@ -102,6 +113,21 @@ def _inside(record):
     return next((x for x in lists if isinstance(x, list)), None)
 
 
+def _of_langfuse(record):
+    return isinstance(record.get("type"), str) and ("trace_id" in record or "traceId" in record) and isinstance(record.get("id"), str)
+
+
+def _why(record):
+    """Why a line of a known tool holds no call that can be read, or None."""
+    if _of_langfuse(record):
+        return "a call without its messages"
+    if "request_body" in record:
+        return "a call without its messages. Export from Helicone with --include-body"
+    if record.get("object") in ("chat.completion", "response"):
+        return "a reply without its request"
+    return None
+
+
 def _call(record):
     """The call in one line that is not part of a batch, or None."""
     if not isinstance(record, dict):
@@ -109,9 +135,19 @@ def _call(record):
     if "response_cost" in record and "messages" in record:  # LiteLLM
         parameters = record.get("model_parameters") if isinstance(record.get("model_parameters"), dict) else {}
         request = _chat(dict(parameters, model=record.get("model"), messages=record["messages"]))
-        cost = record["response_cost"] if isinstance(record["response_cost"], (int, float)) else None
+        cost = _dollars(record["response_cost"])
         answer = _answer(record.get("response")) if record.get("status", "success") == "success" else None
         return Call(request, answer, _usage(dict(usage=record)), cost)  # its token counts are at the top
+    if _of_langfuse(record):
+        return _generation(record)
+    if "request_body" in record:  # Helicone
+        body = record["request_body"]
+        if not isinstance(body, dict) or not {"messages", "input"} & set(body):
+            return None
+        return _pair(body, record.get("response_body"))._replace(usage=_usage(dict(usage=record)), cost=_dollars(record.get("cost")))
+    data = record.get("data")
+    if isinstance(data, dict) and isinstance(data.get("input"), dict) and isinstance(data.get("output"), dict):  # OpenRouter
+        return Call(_chat(data["input"]), _text(data["output"].get("completion")), None, None)
     if isinstance(record.get("request"), dict):
         return _pair(record["request"], record.get("response"))
     messages = record.get("messages")
@@ -126,6 +162,48 @@ def _call(record):
         return Call(request, None, _usage(record), _cost(record))
     answer = last.get("content") if isinstance(last.get("content"), str) and not last.get("tool_calls") else None
     return Call(dict(request, messages=messages[:-1]), answer, _usage(record), _cost(record))
+
+
+def _generation(record):
+    """A call in Langfuse. Its exports write the names of the fields as total_cost or as totalCost and what the app sent as text or as JSON."""
+    def field(name):
+        return record.get(name, record.get(re.sub("_(.)", lambda m: m[1].upper(), name)))
+    asked = _json(record.get("input"))
+    if isinstance(asked, dict) and isinstance(asked.get("messages"), list):
+        request = asked
+    elif isinstance(asked, (list, str)) and asked:
+        request = dict(messages=asked if isinstance(asked, list) else [dict(role="user", content=asked)])
+    else:
+        return None
+    counts, usage = field("usage_details"), None
+    if isinstance(counts, dict):  # such as input, input_cached_tokens and output. Langfuse adds them up in the same way
+        counts = {k: v for k, v in counts.items() if type(v) is int}
+        usage = _usage(dict(usage={f"{to}_tokens": sum(v for k, v in counts.items() if name in k) or None
+                                   for to, name in (("prompt", "input"), ("completion", "output"))}))
+    model = field("provided_model_name") or record.get("model") or request.get("model")
+    answer = _text(record.get("output")) if record.get("level") != "ERROR" else None
+    return Call(_chat(dict(request, model=model)), answer, usage, _dollars(field("total_cost")))
+
+
+def _json(value):
+    """The list or object that a text holds, or the value as it is."""
+    try:
+        found = json.loads(value) if isinstance(value, str) else value
+    except (ValueError, RecursionError):
+        return value
+    return found if isinstance(found, (list, dict)) else value
+
+
+def _text(output):
+    """The answer in what a tool kept of a reply: a text, a message or the whole reply. None if there is none or it calls a tool."""
+    found = _json(output)
+    if isinstance(found, dict) and ("choices" in found or _completion(found) is not found):
+        return _answer(found)
+    if isinstance(found, dict) and found.get("role") == "assistant":
+        output = None if found.get("tool_calls") else text_of(found)
+    elif isinstance(output, dict):  # an answer in JSON that the tool parsed
+        output = json.dumps(output, ensure_ascii=False)
+    return cut_think(output) or None if isinstance(output, str) else None
 
 
 def _pair(request, response):
@@ -157,7 +235,7 @@ def _completion(reply):
     """A reply of Anthropic or of the Responses API as a chat completion. Any other comes back as it is."""
     if isinstance(reply.get("content"), list) and "stop_reason" in reply:
         parts, end = reply["content"], ENDS.get(str(reply["stop_reason"]), "length")
-    elif isinstance(reply.get("output"), list):
+    elif isinstance(reply.get("output"), list) and "status" in reply:
         said = [item for item in reply["output"] if isinstance(item, dict) and item.get("type") == "message"]
         parts = [p for item in said if isinstance(item.get("content"), list) for p in item["content"]]
         end = "stop" if reply.get("status") == "completed" else "length"
@@ -171,6 +249,10 @@ def _answer(response):
     """The whole text answer of a reply, or None."""
     answer = answer_of(json.dumps(_completion(response)), False)[0] if isinstance(response, dict) else None
     return answer if isinstance(answer, str) else None
+
+
+def _dollars(value):
+    return value if type(value) in (int, float) and 0 <= value < float("inf") else None
 
 
 def _cost(response):
