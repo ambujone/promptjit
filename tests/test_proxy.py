@@ -1374,6 +1374,11 @@ class Control(ProxyTest):
 
 
 class Connections(unittest.TestCase):
+    def test_many_apps_may_connect_at_the_same_moment(self):
+        with LocalServer(("127.0.0.1", 0), BigHandler) as server:  # it accepts none yet
+            for _ in range(100):  # macOS queues at most 128
+                self.addCleanup(socket.create_connection(server.server_address, timeout=0.5).close)
+
     def test_the_certificates_are_read_once_and_checked(self):
         with mock.patch("ssl.create_default_context", wraps=ssl.create_default_context) as read, \
                 mock.patch("ssl._create_default_https_context", side_effect=AssertionError("read for one call")), \
