@@ -6,7 +6,7 @@ promptjit makes no outside calls except to the big model that you set. On a mach
 
 1. **promptjit.** Clone this repository or download its zip on another machine. It is Python and needs nothing from pip. The machine needs Python 3.9 or newer.
 2. **frugl 0.5.8 or newer**, to train and run the small model. Download the archive for the machine and `SHA256SUMS` from [frugl's releases](https://github.com/ambujone/frugl/releases): `frugl-linux-x86_64.tar.gz` for Linux or `frugl-macos-arm64.tar.gz` for a Mac with Apple silicon. Check it with `sha256sum -c --ignore-missing SHA256SUMS` (`shasum -a 256` on a Mac). frugl also needs a C compiler on the machine and for an NVIDIA GPU the CUDA toolkit with `nvcc`. See [how to install frugl](https://github.com/ambujone/frugl/blob/main/docs/guide.md#install).
-3. **The base model.** Download the five files of step 2 in [Use it with your app](../README.md#use-it-with-your-app) and copy the folder.
+3. **The base model.** Download the five files of step 2 in [Let the tiny AI take over](../README.md#let-the-tiny-ai-take-over) and copy the folder.
 4. **Old logs**, if you want to [check or import them](../README.md#check-your-old-logs).
 
 To use Docker build the image on a machine with internet and the same kind of processor. Then copy it as a file:
