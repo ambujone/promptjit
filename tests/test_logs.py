@@ -246,6 +246,13 @@ class Command(Files):
             self.assertEqual(json.load(f)["big_model"], dict(base_url="https://api.openai.com/v1", model="gpt-x", key_env="BIG_MODEL_API_KEY"))
         self.assertIn("is here already", run("new", "https://api.openai.com/v1", "other").stderr)
 
+    def test_an_import_says_how_to_train_on_the_answers(self):
+        config = self.write("my-config.json", [json.dumps(dict(state_dir="state", big_model=dict(base_url="http://127.0.0.1:1/v1", model="m", key_env=None)))])
+        done = subprocess.run([sys.executable, "-m", "promptjit", config, "import", self.write("calls.jsonl", [EXAMPLE])], cwd=HERE,
+                              capture_output=True, text=True)
+        self.assertIn("Imported 1 answer", done.stdout, done.stderr)
+        self.assertIn('add "train": {}, after the first { of the config', done.stdout)
+
     def test_a_price_needs_two_numbers(self):
         self.assertIn("such as --price 2.50 10", self.fails("--price", "2.50", "calls.jsonl"))
         self.assertIn("such as --price 2.50 10", self.fails("calls.jsonl", "--price", "2.50"))
