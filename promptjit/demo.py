@@ -86,7 +86,8 @@ def main(args=None):
     try:
         server = serve(port)
     except OSError as e:
-        sys.exit(f"promptjit: {e}. For another port than {port}: {COMMAND} demo 8402")
+        print(f"promptjit: port {port} cannot be used ({e.strerror or e}). The demo takes a free one instead", file=sys.stderr)
+        server = serve(0)
     print(f"a replay of a recorded run is at http://127.0.0.1:{server.server_port}, Ctrl-C stops it", flush=True)
     try:
         server.serve_forever()
