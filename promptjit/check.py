@@ -170,7 +170,7 @@ def check(calls, broken, paths, price=None, out=print):
         out(f"{count(guessed, 'call')} had no token counts in the log. {'Its' if guessed == 1 else 'Their'} tokens were counted from the text.")
     if ready:
         show_forecast(ready[:TRIED], models, with_cost, out)
-        out(f"To train on these answers: {COMMAND} config.json import " + " ".join(paths))
+        out(f"To train on these answers: {COMMAND} my-config.json import " + " ".join(paths))
 
 
 def show_forecast(groups, models, with_cost, out):

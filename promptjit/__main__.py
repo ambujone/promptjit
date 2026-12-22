@@ -348,7 +348,9 @@ def next_steps(config):
     """What to do after an import."""
     train = config.get("train")
     if train is None:
-        print("Add a train part to the config so that promptjit can train on them.")
+        print('To train on them add "train": {}, after the first { of the config. A word model then learns from them with no GPU. '
+              'It fits short answers such as labels.\n'
+              'For other answers follow "Let the tiny AI take over" in the README.')
         return
     print(f"Start promptjit. A group trains by itself once it has {after_of(config):,} separate messages and the big model "
           f"answered {config.get('hot_after', 50)} new calls of it.")
