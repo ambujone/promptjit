@@ -453,15 +453,18 @@ With nginx it is `proxy_pass http://127.0.0.1:8400;` in a `location /` block of 
 
 ## Run it in Docker
 
-The image holds the proxy alone. It passes calls on to the big model, logs them and shows on the dashboard which prompts repeat. It has no frugl, so the only small model that it can make is a [word model](#start-with-a-word-model). We have not tried that in Docker yet. No image is published. Build it in this folder:
+The image holds the proxy alone. It passes calls on to the big model, logs them and shows on the dashboard which prompts repeat. It has no frugl, so the only small model that it can make is a [word model](#start-with-a-word-model). We have not tried that in Docker yet. No image is published. Get this repo and build it:
 
 ```
+git clone https://github.com/ambujone/promptjit
+cd promptjit
 docker build -t promptjit .
 ```
 
-Put your config and the [team keys](#share-it-with-a-team) in a folder `config`, as `config.json` and `teams.txt`. The config needs `"team_keys": "teams.txt"` because the container listens on all its addresses. Without team keys promptjit does not start. Leave out the `base` of `train` and the `model` of each group and keep the port 8400. The container runs as user 10001 and not as root. Let only that user read the files and start it:
+Put your config and the [team keys](#share-it-with-a-team) in a folder `config`, as `config.json` and `teams.txt`. The config needs `"team_keys": "teams.txt"` because the container listens on all its addresses. Without team keys promptjit does not start. Leave out the `base` of `train` and the `model` of each group and keep the port 8400. The container runs as user 10001 and not as root. Let only that user read the files, set your key and start it:
 
 ```
+export BIG_MODEL_API_KEY=...
 chmod 700 config && chmod 600 config/*
 sudo chown -R 10001 config
 docker run -d --name promptjit -p 127.0.0.1:8400:8400 \
@@ -471,7 +474,7 @@ docker run -d --name promptjit -p 127.0.0.1:8400:8400 \
   promptjit
 ```
 
-Your app uses `http://127.0.0.1:8400/v1` with its team key. Only this computer reaches it. For other computers put a server with TLS in front as in [Share it with a team](#share-it-with-a-team). The volume `promptjit-state` keeps the log when the container is replaced. Docker asks `/healthz` every 30 seconds.
+Your app uses `http://127.0.0.1:8400/v1` with its team key. Only this computer reaches it. For other computers put a server with TLS in front as in [Share it with a team](#share-it-with-a-team). The volume `promptjit-state` keeps the log when the container is replaced. Docker asks `/healthz` every 30 seconds. If nothing answers `docker logs promptjit` says why.
 
 The same image checks old logs with no network:
 
