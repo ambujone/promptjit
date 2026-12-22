@@ -10,9 +10,9 @@ It needs Python 3.9 or newer and frugl. Training needs a Mac with Apple silicon 
 
 ## Docs
 
-- [promptjit on GitHub](https://github.com/ambujone/promptjit): the README has the setup, the rules, all results and the limits
-- [Test on receipts with a real bill](https://github.com/ambujone/promptjit#test-on-receipts-with-a-real-bill): the 55%, how it was counted and what it does not show
-- [Result of a real run](https://github.com/ambujone/promptjit#result-of-a-real-run): one run on bank messages and what it does not show
+- [promptjit on GitHub](https://github.com/ambujone/promptjit): the README has the setup, the rules and the limits
+- [Test on receipts with a real bill](https://github.com/ambujone/promptjit/blob/main/docs/results.md#test-on-receipts-with-a-real-bill): the 55%, how it was counted and what it does not show
+- [Result of a real run](https://github.com/ambujone/promptjit/blob/main/docs/results.md#result-of-a-real-run): one run on bank messages and what it does not show
 - [Two more tests](https://github.com/ambujone/promptjit/blob/main/docs/more-tests.md): receipts failed and complaints passed three of four marks
 - [Use it with your app](https://github.com/ambujone/promptjit#use-it-with-your-app): install frugl, download the base model and set up the config
 - [Skill for coding agents](https://github.com/ambujone/promptjit/blob/main/skills/find-repeated-llm-calls/SKILL.md): how an agent checks old logs of LLM calls and says which prompts repeat. It needs no GPU and no API key
