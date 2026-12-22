@@ -35,9 +35,10 @@ def read_key(env, path):
 
 
 class Big:
-    def __init__(self, base_url, key, timeout, headers=None):
+    def __init__(self, base_url, key, timeout, headers=None, plain_marks=False):
         self.url, self.timeout, self._key = urlsplit(base_url.rstrip("/")), timeout, key
         self.headers = dict(headers or {})  # fixed headers that win over the app's
+        self.plain_marks = plain_marks  # names of special tokens in a message stay text. See marks.py
         if self.url.scheme not in ("http", "https") or not self.url.hostname:
             raise ValueError("base_url must start with http:// or https://")
         self.tls = ssl.create_default_context() if self.url.scheme == "https" else None  # reading the certificates takes a few ms

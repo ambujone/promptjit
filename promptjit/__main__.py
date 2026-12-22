@@ -33,7 +33,7 @@ from .words import WordModel, WordTrainer
 
 KEYS = {"port", "state_dir", "big_model", "frugl", "frugl_args", "local_timeout", "hot_after", "limit", "groups", "train", "local_cost_per_hour",
         "team_keys", "calls_per_minute", "spend_per_day", "redact", "keep_days", "approve"}
-BIG_KEYS = {"base_url", "model", "key_env", "key_file", "timeout", "price", "headers"}
+BIG_KEYS = {"base_url", "model", "key_env", "key_file", "timeout", "price", "headers", "plain_marks"}
 USAGE = "usage: " + __doc__.replace("python3 -m promptjit", COMMAND)
 GROUP_KEYS = {"name", "match", "model", "limit", "check", "small_system", "private", "no_hurry"}
 TRAIN_KEYS = {"base", "after", "again_after", "args", "learn_from"}
@@ -168,6 +168,8 @@ def build(config, folder, admins=()):
     missing = [k for k in ("base_url", "model", "key_env") if k not in big]
     if missing:
         raise ValueError(f"big_model in the config needs {', '.join(missing)}")
+    if type(big.get("plain_marks", False)) is not bool:
+        raise ValueError("plain_marks of big_model must be true or false")
     if big["base_url"].startswith("https://api.example.com"):
         raise ValueError("base_url in the config is still the made-up one of the example. "
                          "Set it to the address of your big model, such as https://api.openai.com/v1")
@@ -218,7 +220,7 @@ def build(config, folder, admins=()):
         if WordModel.is_in(folder):
             return WordModel(folder)
         return Local(frugl, folder, on_gpu(config.get("frugl_args", [])), state_dir, config.get("local_timeout", 20), [key_env or ""])
-    upstream = Big(big["base_url"], key, big.get("timeout", 120), fixed)
+    upstream = Big(big["base_url"], key, big.get("timeout", 120), fixed, big.get("plain_marks", False))
     proxy = Proxy(upstream, store, settings, Settings(None, "", limit, Guard(), None, None), new_local, config.get("hot_after", 50),
                   big["model"], trainer, None if train is None else (after_of(config), train.get("again_after", 500)), price=price, hourly=hourly,
                   spend_per_day=spend, redactor=redactor, keep_days=keep_days, state_dir=state_dir, manual=manual, own=own,

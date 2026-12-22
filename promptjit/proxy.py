@@ -20,7 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
-from . import COMMAND, ops, prompts, savings, versions
+from . import COMMAND, marks, ops, prompts, savings, versions
 from .access import Access, Spend
 from .audit import Audit
 from .big import NOT_PASSED, PRIVATE, answer_of
@@ -261,6 +261,7 @@ class Proxy:
         self.audit_fails = False  # the last line could not be written
         self.reports, self.manual = state_dir and os.path.join(state_dir, "reports"), manual
         self.big, self.store, self.settings, self.default = big, store, settings, default
+        self.plain_marks = big is not None and big.plain_marks  # see marks.py
         self.redactor = redactor or Redactor()
         self.price, self.hourly = price, hourly
         self.hot_after, self.model, self.rng = hot_after, model, random.Random(seed)
@@ -495,6 +496,8 @@ class Proxy:
         if "model" not in request:
             request["model"] = self.model
             body = json.dumps(request).encode()
+        if self.plain_marks and (safe := marks.plain(request)) is not request:
+            request, body = safe, json.dumps(safe).encode()
         if private(headers):
             return self._private(app, request, body)
         # The big model gets the request as it is. All that promptjit keeps and the small model see are redacted.
