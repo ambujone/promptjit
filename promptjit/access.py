@@ -3,6 +3,7 @@ import collections
 import hashlib
 import hmac
 import ipaddress
+import itertools
 import json
 import math
 import threading
@@ -111,19 +112,28 @@ class Spend:
     def __init__(self, most, spent, clock=time.time):
         """spent: the dollars paid since the start of today."""
         self.most, self.spent, self.clock = most, spent, clock
+        self.held, self.calls = {}, itertools.count(1)  # the dollars set aside for each call that the big model works on now
         self.day = self.clock() // DAY
 
     def _today(self):
         if self.clock() // DAY != self.day:
             self.day, self.spent = self.clock() // DAY, 0.0
 
-    def add(self, dollars):
+    def hold(self, dollars):
+        """Sets aside dollars for a call that runs now, so that the calls at the same time see them. Returns the call's number."""
+        call = next(self.calls)
+        self.held[call] = dollars
+        return call
+
+    def add(self, dollars, call=None):
+        """Counts what a call cost in place of the dollars that were held for it."""
         self._today()
+        self.held.pop(call, None)
         self.spent += dollars
 
     def over(self):
         self._today()
-        return self.spent >= self.most
+        return self.spent + sum(self.held.values()) >= self.most
 
     def seconds_left(self):
         """Until the next day starts."""
