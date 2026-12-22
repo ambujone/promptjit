@@ -18,7 +18,6 @@ import shutil
 import signal
 import sys
 import time
-from urllib.parse import urlsplit
 
 from . import COMMAND, __version__, check, demo, prompts, records, spoof
 from .access import Access, loopback, read_keys
@@ -136,16 +135,6 @@ def check_of(group, folder):
     return {"python": os.path.join(folder, os.path.expanduser(check["python"]))} if check and "python" in check else check
 
 
-def maker_of(big):
-    """The company behind the big model, if its terms limit training on answers and the config shows that it is the one."""
-    host, model = urlsplit(big.get("base_url", "")).hostname or "", str(big.get("model", "")).lower()
-    if host.endswith("anthropic.com") or "claude" in model:
-        return "Anthropic"
-    if host.endswith(("openai.com", "openai.azure.com")) or re.match(r"(openai/)?(gpt-(?!oss)|chatgpt|o\d)", model):
-        return "OpenAI"
-    return None
-
-
 def policy(config, manual, redactor):
     """The settings that decide which model serves and who may call, for the audit log. They hold no key and their text is redacted."""
     big, hidden = config.get("big_model", {}), redactor.start()
@@ -241,10 +230,6 @@ def warnings_of(config):
     key_env = big["key_env"]
     if key_env and not os.environ.get(key_env) and not big.get("key_file"):
         yield f"{key_env} is not set here, so the big model gets the key that your app sends. To use your own set it and start again"
-    maker = config.get("train") is not None and not own_only(config) and maker_of(big)
-    if maker:
-        yield (f"the small model learns from the answers of a model by {maker}, which limits that in its terms, so read "
-               '"Terms of the big model" in SECURITY.md')
     small = "base" in (config.get("train") or {}) or any(g.get("model") for g in config.get("groups", []))
     if small and "cuda" in on_gpu(config.get("frugl_args", [])) and not shutil.which("nvcc"):
         if shutil.which("nvcc", path=CUDA):
