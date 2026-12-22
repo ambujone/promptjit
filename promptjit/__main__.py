@@ -214,8 +214,11 @@ def build(config, folder, admins=()):
         if train.get("after", LATEST) < LATEST:
             raise ValueError(f"train needs at least {LATEST} messages, after is too small")
         if not os.path.isfile(os.path.join(path(train["base"]), "tokenizer.json")):
-            raise ValueError(f"no base model in {path(train['base'])}. Step 2 of \"Use it with your app\" in the README downloads it. "
+            raise ValueError(f"no base model in {path(train['base'])}. Step 2 of \"Let the tiny AI take over\" in the README downloads it. "
                              "Without train in the config promptjit starts with no model")
+        if not any(name.endswith(".safetensors") for name in os.listdir(path(train["base"]))):
+            raise ValueError(f"the base model in {path(train['base'])} has no weights. Download its model.safetensors too, as in step 2 of "
+                             "\"Let the tiny AI take over\" in the README")
         trainer = Trainer(frugl, os.path.realpath(path(train["base"])), on_gpu(train.get("args", [])), state_dir, [key_env or ""])
 
     def new_local(folder):
