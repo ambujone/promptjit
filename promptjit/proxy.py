@@ -746,8 +746,13 @@ class Proxy:
     def _find(self, wanted):
         """(id, entry) of the group with this name or id. None fits when there is just one group. Use it under the lock."""
         found = [n for n, e in self.entries.items() if wanted in (None, n, e.settings.name)]
+        if not self.entries:
+            raise ValueError("there is no group yet. Send a call with a system prompt first")
+        if not found:
+            names = ", ".join(f"{n} ({e.settings.name})" if e.settings.name else n for n, e in self.entries.items())
+            raise ValueError(f'there is no group "{wanted}", give one id or name of: {names}. A group has a name only if the config gives it one')
         if len(found) != 1:
-            raise ValueError(f"{len(found)} groups fit, give one id of: {', '.join(found or self.entries)}")
+            raise ValueError(f"{len(found)} groups fit, give one id of: {', '.join(found)}")
         if self.entries[found[0]].settings.private:
             raise ValueError("this group is private, so promptjit does not train on it and no small model serves it")
         return found[0], self.entries[found[0]]
