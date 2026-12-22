@@ -53,6 +53,28 @@ def _run(pool, function, *args):
     pool.submit(function, *args).add_done_callback(done)
 
 
+def _reply_of(reply, data, stream):
+    """(status, answer, model, usage) of a whole reply of the big model."""
+    if reply.status != 200:
+        return reply.status, None, None, None
+    answer, model, usage = answer_of(data, stream)
+    return 200, answer, model, usage or getattr(reply, "usage", None)  # Claude counts the tokens of a stream without being asked
+
+
+@contextlib.contextmanager
+def _then(noted, reply):
+    """Runs noted(*reply) before the block that sends the end of the reply to the app. An error of noted is raised after the block."""
+    failed = None
+    try:
+        if noted:
+            noted(*reply)
+    except Exception as e:  # the app gets its reply all the same
+        failed = e
+    yield
+    if failed:
+        raise failed
+
+
 def private(headers):
     """True when the app asked that promptjit keep nothing of a call."""
     value = next((v for k, v in headers.items() if k.lower() == PRIVATE), "")
@@ -561,31 +583,33 @@ class Proxy:
         if self.over_spend():
             return app.over_spend()
         started = time.monotonic()
-        status, answer, model, usage = app.forward("POST", "/chat/completions", body, request)
-        took = time.monotonic() - started
-        unusable = answer is not None and guard.misfit(request["messages"], answer)
-        wrong = None not in (small, answer) and not guard.same(request["messages"], small, answer)
-        tokens = savings.tokens(usage, request["messages"], answer) if status == 200 else (None, None, None)
-        cost, cached = savings.cost_of(usage) if status == 200 else None, savings.cached(usage)
-        with self.lock:
-            call = self.store.call(name, key, "big", model, status, json.dumps(kept), hidden.text(answer), note, tokens, seconds, cost, team,
-                                   cached=cached)
-            savings.add(entry.costs, "big", tokens, cost, cached)
-            if status == 200:
-                entry.big_seconds.append(took)
-            entry.cacheable = sum(cached) or entry.cacheable
-            entry.big_reply(status, answer, model, unusable)
-            self._paid(tokens, cost, cached)
-            if answer is not None:
-                entry.add_shape(answer, hidden)
-                if small is not None:  # both answers are known, so log them for training and replays
-                    self.store.check(call, hidden.text(small), hidden.text(answer), doubt, wrong)
-                self._answered(name, entry, key)
-            self._save(name, entry)
-            shadow = phase == "shadow" and answer is not None and self.shadow_jobs < MAX_SHADOW_JOBS
-            self.shadow_jobs += shadow
-        if shadow:
-            _run(self.shadows, self._shadow, name, entry, epoch, key, call, request, answer, ask_small, hidden)
+
+        def noted(status, answer, model, usage):
+            took = time.monotonic() - started
+            unusable = answer is not None and guard.misfit(request["messages"], answer)
+            wrong = None not in (small, answer) and not guard.same(request["messages"], small, answer)
+            tokens = savings.tokens(usage, request["messages"], answer) if status == 200 else (None, None, None)
+            cost, cached = savings.cost_of(usage) if status == 200 else None, savings.cached(usage)
+            with self.lock:
+                call = self.store.call(name, key, "big", model, status, json.dumps(kept), hidden.text(answer), note, tokens, seconds, cost, team,
+                                       cached=cached)
+                savings.add(entry.costs, "big", tokens, cost, cached)
+                if status == 200:
+                    entry.big_seconds.append(took)
+                entry.cacheable = sum(cached) or entry.cacheable
+                entry.big_reply(status, answer, model, unusable)
+                self._paid(tokens, cost, cached)
+                if answer is not None:
+                    entry.add_shape(answer, hidden)
+                    if small is not None:  # both answers are known, so log them for training and replays
+                        self.store.check(call, hidden.text(small), hidden.text(answer), doubt, wrong)
+                    self._answered(name, entry, key)
+                self._save(name, entry)
+                shadow = phase == "shadow" and answer is not None and self.shadow_jobs < MAX_SHADOW_JOBS
+                self.shadow_jobs += shadow
+            if shadow:
+                _run(self.shadows, self._shadow, name, entry, epoch, key, call, request, answer, ask_small, hidden)
+        app.forward("POST", "/chat/completions", body, request, noted)
 
     def _private(self, app, request, body):
         """Passes a call to the big model. Only its count and its part of today's spend are kept, in memory."""
@@ -593,10 +617,12 @@ class Proxy:
             self.private += 1
         if self.over_spend():
             return app.over_spend()
-        status, answer, _, usage = app.forward("POST", "/chat/completions", body)
-        if status == 200:
-            with self.lock:
-                self._paid(savings.tokens(usage, request["messages"], answer), savings.cost_of(usage), savings.cached(usage))
+
+        def noted(status, answer, model, usage):
+            if status == 200:
+                with self.lock:
+                    self._paid(savings.tokens(usage, request["messages"], answer), savings.cost_of(usage), savings.cached(usage))
+        app.forward("POST", "/chat/completions", body, noted=noted)
 
     @staticmethod
     def _ask_small(settings, local, request, shapes, kept=None, hidden=None, within=None):
@@ -1063,56 +1089,62 @@ class Handler(BaseHTTPRequestHandler):
                         f"in {wait} seconds. Until then only a small model that serves answers the calls that it is sure of",
                    "insufficient_quota", "daily_spend_limit", {"Retry-After": str(wait)})
 
-    def forward(self, method, path, body, request=None):
-        """Passes the request to the big model and its reply back unchanged. Returns (status, answer, model, usage).
+    def forward(self, method, path, body, request=None, noted=None):
+        """Passes the request to the big model and its reply back unchanged.
 
         request: a chat call as an object, so that Claude may cache its prompt. See Big.chat().
+        noted(status, answer, model, usage) runs once the whole reply is read and before the app has its end, so that the app
+        never has an answer that promptjit has not counted. An error of noted comes after the app got the reply.
         """
         big, headers = self.proxy.big, dict(self.headers)
         try:
             reply = big.chat(body, headers, request) if request else big.open(method, path, body, headers)
         except socket.timeout:
-            return self.error(504, "the big model did not answer in time") or (504, None, None, None)
+            with _then(noted, (504, None, None, None)):
+                return self.error(504, "the big model did not answer in time")
         except (OSError, http.client.HTTPException) as e:
-            return self.error(502, f"the big model cannot be reached: {type(e).__name__}") or (502, None, None, None)
+            with _then(noted, (502, None, None, None)):
+                return self.error(502, f"the big model cannot be reached: {type(e).__name__}")
         stream = "text/event-stream" in reply.headers.get("Content-Type", "")
-        chunked = stream and self.request_version == "HTTP/1.1"
         try:
-            try:
-                data = b"" if stream else reply.read()
-            except (OSError, http.client.HTTPException):
-                return self.error(502, "the big model's reply broke off") or (502, None, None, None)
-            self.send_response(reply.status)
-            for name, value in reply.headers.items():
-                if name.lower() not in NOT_PASSED | {"date", "server"}:
-                    self.send_header(name, value)
-            if stream:
-                self.send_header("Connection", "close")
-                self.close_connection = True
-                if chunked:
-                    self.send_header("Transfer-Encoding", "chunked")
-            else:
-                self.send_header("Content-Length", str(len(data)))
-            self.end_headers()
-            self.wfile.write(data)
-            while stream:
+            if not stream:
+                try:
+                    data = reply.read()
+                except (OSError, http.client.HTTPException):
+                    with _then(noted, (502, None, None, None)):
+                        return self.error(502, "the big model's reply broke off")
+                with _then(noted, _reply_of(reply, data, False)):
+                    self._head(reply, {"Content-Length": str(len(data))})
+                    self.wfile.write(data)
+                return
+            chunked = self.request_version == "HTTP/1.1"
+            self.close_connection = True
+            self._head(reply, {"Connection": "close", **({"Transfer-Encoding": "chunked"} if chunked else {})})
+            data, ended = b"", False
+            while not ended:
                 try:
                     part = reply.read1(65536)
                 except (OSError, http.client.HTTPException):
                     break  # without the empty last chunk, so that the app's client sees that the stream broke off
-                if not part:
-                    if chunked:
-                        with contextlib.suppress(OSError):  # an app that has its whole answer may be gone
-                            self.wfile.write(b"0\r\n\r\n")
-                    break
-                self.wfile.write(b"%x\r\n%s\r\n" % (len(part), part) if chunked else part)
-                data += part
+                ended = not part
+                if part:
+                    self.wfile.write(b"%x\r\n%s\r\n" % (len(part), part) if chunked else part)
+                    data += part
+            with _then(noted, _reply_of(reply, data, True)), contextlib.suppress(OSError):  # an app that has its whole answer may be gone
+                if ended and chunked:
+                    self.wfile.write(b"0\r\n\r\n")
         finally:
             reply.connection.close()
-        if reply.status != 200:
-            return reply.status, None, None, None
-        answer, model, usage = answer_of(data, stream)
-        return 200, answer, model, usage or getattr(reply, "usage", None)  # Claude counts the tokens of a stream without being asked
+
+    def _head(self, reply, own):
+        """Sends the status and headers of the big model's reply with the headers in `own`."""
+        self.send_response(reply.status)
+        for name, value in reply.headers.items():
+            if name.lower() not in NOT_PASSED | {"date", "server"}:
+                self.send_header(name, value)
+        for name, value in own.items():
+            self.send_header(name, value)
+        self.end_headers()
 
     def answer(self, request, call, text, usage):
         """Sends a local answer in the form the app asked for."""
