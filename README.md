@@ -275,6 +275,8 @@ In [one run on public data](docs/results.md#test-of-the-word-model) with a limit
 
 You need a Mac with Apple silicon or Linux with an NVIDIA GPU. The [recorded run](docs/results.md#result-of-a-real-run) trained on Linux with an NVIDIA GPU and the one-time test of its models ran on a Mac. The steps below also ran from start to end on one of GitHub's Mac runners with a made-up big model: the small model was trained and in use after about 10 minutes and answered 191 of 200 calls after a restart. When a new kind of message came it handed the work back and trained again by itself. The same steps also ran on Ubuntu 24.04 with an NVIDIA T4, CUDA 13.0 and frugl 0.5.9, again with a made-up big model. The first training took 4 minutes and the second 5. Training used up to 4.3 GB of GPU memory and the small model answered 197 of 200 calls after a restart.
 
+On Linux without an NVIDIA GPU or `nvcc` promptjit says so at the start and trains [a word model](#start-with-a-word-model) in place of frugl's.
+
 1. Install frugl 0.5.8 or newer. Older versions do not give token probabilities. Without [Homebrew](https://brew.sh) you can [download it](https://ambujone.github.io/frugl/#install).
 
 ```
