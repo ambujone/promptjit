@@ -43,10 +43,22 @@ The $10,560 is an example: $2,000 a month for 12 months with 80% of it the same 
 **Stop paying a big AI for easy work.** Pick what you want to do first. Install it once on a Mac or on Linux. It needs no GPU:
 
 ```
+pip install promptjit
+```
+
+Or check your old logs with [Docker](#run-it-in-docker) and install nothing:
+
+```
+docker run --rm --network none -v "$PWD:/logs:ro" ghcr.io/ambujone/promptjit check /logs/calls.jsonl
+```
+
+Or use [Homebrew](https://brew.sh). It also works where pip says `externally-managed-environment`:
+
+```
 brew install ambujone/tap/promptjit
 ```
 
-Without [Homebrew](https://brew.sh) use [uv](https://docs.astral.sh/uv/getting-started/installation/): `uv tool install git+https://github.com/ambujone/promptjit`. Or clone this repo and write `python3 -m promptjit` where this page says `promptjit`. Both need only Python 3.9 or newer.
+Without Homebrew use [uv](https://docs.astral.sh/uv/getting-started/installation/): `uv tool install git+https://github.com/ambujone/promptjit`. Or clone this repo and write `python3 -m promptjit` where this page says `promptjit`. pip, uv and a clone need only Python 3.9 or newer.
 
 ### Watch 86% of the work leave the big AI
 
