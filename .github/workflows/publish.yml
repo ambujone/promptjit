@@ -1,4 +1,4 @@
-name: release
+name: publish
 
 # A tag like v0.3.2 publishes that version on PyPI and as a Docker image.
 # PyPI trusts this file by its name and the environment pypi, so there is no token.
@@ -32,23 +32,20 @@ jobs:
           cd "$RUNNER_TEMP"
           test "$(promptjit --version)" = "promptjit $version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v4
         with:
           name: dist
           path: dist/
           if-no-files-found: error
 
-  pypi:
+  publish:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    environment:
-      name: pypi
-      url: https://pypi.org/project/promptjit/
+    environment: pypi
     permissions:
       id-token: write
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@v4
         with:
           name: dist
           path: dist/
