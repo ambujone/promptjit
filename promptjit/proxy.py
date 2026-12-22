@@ -1160,17 +1160,18 @@ class Handler(BaseHTTPRequestHandler):
                 return
             chunked = self.request_version == "HTTP/1.1"
             self.close_connection = True
-            self._head(reply, {"Connection": "close", **({"Transfer-Encoding": "chunked"} if chunked else {})})
             data, ended = b"", False
-            while not ended:
-                try:
-                    part = reply.read1(65536)
-                except (OSError, http.client.HTTPException):
-                    break  # without the empty last chunk, so that the app's client sees that the stream broke off
-                ended = not part
-                if part:
-                    self.wfile.write(b"%x\r\n%s\r\n" % (len(part), part) if chunked else part)
-                    data += part
+            with contextlib.suppress(OSError):  # an app that leaves early has made a call all the same
+                self._head(reply, {"Connection": "close", **({"Transfer-Encoding": "chunked"} if chunked else {})})
+                while not ended:
+                    try:
+                        part = reply.read1(65536)
+                    except (OSError, http.client.HTTPException):
+                        break  # without the empty last chunk, so that the app's client sees that the stream broke off
+                    ended = not part
+                    if part:
+                        data += part
+                        self.wfile.write(b"%x\r\n%s\r\n" % (len(part), part) if chunked else part)
             with _then(noted, _reply_of(reply, data, True)), contextlib.suppress(OSError):  # an app that has its whole answer may be gone
                 if ended and chunked:
                     self.wfile.write(b"0\r\n\r\n")
