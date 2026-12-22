@@ -619,7 +619,12 @@ def main():
         sys.exit(USAGE)
     try:
         if args[0] == "check":
-            return check_logs(args[1:])
+            try:
+                check_logs(args[1:])
+                sys.stdout.flush()
+            except BrokenPipeError:  # the reader, such as head, had enough
+                os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+            return
         if args[0] == "new":
             return new(args[1:])
         if args[0] == "server-check":

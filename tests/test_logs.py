@@ -246,6 +246,15 @@ class Command(Files):
         self.assertNotIn(" import ", done.stdout)  # nobody should train on it
         self.assertIn("--sample takes no file", self.fails("--sample", "calls.jsonl"))
 
+    def test_a_reader_that_stops_early_is_no_error(self):
+        read_end, write_end = os.pipe()
+        os.close(read_end)
+        try:
+            done = subprocess.run([sys.executable, "-m", "promptjit", "check", "--sample"], cwd=HERE, stdout=write_end, stderr=subprocess.PIPE, text=True)
+        finally:
+            os.close(write_end)
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+
     def test_a_first_config(self):
         def run(*args):
             return subprocess.run([sys.executable, "-m", "promptjit", *args], cwd=self.folder.name, capture_output=True, text=True,
