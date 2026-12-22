@@ -11,7 +11,7 @@ import unittest
 from promptjit import prompts
 from promptjit.check import EXAMPLE, check, grouped, load
 from promptjit.forecast import LIMIT, forecast
-from promptjit.logs import read
+from promptjit.logs import plain, read
 from promptjit.store import Store
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -136,6 +136,49 @@ class Reading(Files):
         self.assertEqual(calls[0].request["response_format"], dict(type="json_schema", json_schema=schema))  # as a chat call has it
         embedding = dict(request=dict(model="e", input="x"), response=dict(data=[dict(embedding=[0.1])]))
         self.assertEqual(prompts.big_only(self.read(self.write("e.jsonl", [embedding]))[0][0].request), "not a chat")
+
+    def test_langfuse_exports(self):
+        """The rows are built as in langfuse/langfuse: observation-field-groups.ts and events-batch-export-format.ts"""
+        messages, answer = chat("x")["messages"][:2], dict(role="assistant", content="a")
+        bucket = dict(id="1", trace_id="t", type="GENERATION", start_time="2026-12-01 10:00:00.123000", level="DEFAULT", input=json.dumps(messages),
+                      output=json.dumps(answer), provided_model_name="m", usage_details=dict(input=7, input_cached_tokens=3, output=2, total=12),
+                      total_cost=0.01)
+        table = dict(id="2", traceId="t", type="GENERATION", startTime="2026-12-02 10:00:00.123000", level="DEFAULT", input=dict(messages=messages),
+                     output="b", providedModelName="m", usageDetails=dict(input=10, output=2, total=12), totalCost=0.02)
+        path = self.write("langfuse.jsonl", [
+            bucket, dict(bucket, id="0", type="SPAN", input=None), table, bucket,  # exports of a bucket overlap
+            dict(table, id="3", output=dict(total=5)), dict(table, id="4", output=dict(answer, tool_calls=[{}])), dict(table, id="5", level="ERROR"),
+            dict(table, id="6", input=None), dict(table, id="7", output='{"output":  [5]}', totalCost=None, usageDetails={})])
+        calls, broken = self.read(path)
+        self.assertEqual([c.answer for c in calls], ["a", "b", '{"total": 5}', None, None, '{"output":  [5]}'])
+        self.assertEqual({prompts.split(c.request) for c in calls}, {(SYSTEM, "x")})
+        self.assertEqual({c.request["model"] for c in calls}, {"m"})
+        self.assertEqual([c.usage for c in calls], [dict(prompt_tokens=10, completion_tokens=2)] * 5 + [None])
+        self.assertEqual([c.cost for c in calls], [0.01, 0.02, 0.02, 0.02, 0.02, None])
+        self.assertEqual(broken, [f"{path} line 8: a call without its messages", "steps of Langfuse that are no calls of a model: 1"])
+
+    def test_helicone_exports(self):
+        """The rows are those of npx @helicone/export 1.0.0 with and without --include-body"""
+        row = dict(response_id="r", request_created_at="2026-12-01 10:00:00.123", response_status=200, model="m", prompt_tokens=30, completion_tokens=2,
+                   cost=0.002, request_body=dict(model="m", messages=chat("x")["messages"][:2]), response_body=completion("a"))
+        bare = dict(helicone_message="fetching body from signed_url...")
+        path = self.write("output.jsonl", [row, dict(row, request_body=bare, response_body=bare)])
+        (call,), broken = self.read(path)
+        self.assertEqual((prompts.split(call.request), call.answer, call.cost), ((SYSTEM, "x"), "a", 0.002))
+        self.assertEqual(call.usage, dict(prompt_tokens=30, completion_tokens=2))
+        self.assertEqual(broken, [f"{path} line 2: a call without its messages. Export from Helicone with --include-body"])
+
+    def test_what_openrouter_keeps_of_a_call(self):
+        """GenerationContentResponse in @openrouter/sdk"""
+        kept = dict(data=dict(input=dict(messages=chat("x")["messages"][:2]), output=dict(completion="a", reasoning=None), error=None))
+        (call,), broken = self.read(self.write("content.jsonl", [kept]))
+        self.assertEqual((broken, prompts.split(call.request), call.answer), ([], (SYSTEM, "x"), "a"))
+
+    def test_own_records_are_told_from_logs(self):
+        for record, own in ((dict(question="x", choices=["a", "b"], answer="a"), True), (dict(input="x", output="a"), True), (completion("a"), True),
+                            (dict(completion("a"), object="chat.completion"), False), (dict(request_body={}), False), (dict(data=[]), False),
+                            (dict(id="1", trace_id="t", type="SPAN"), False)):
+            self.assertEqual(plain(self.write("a.jsonl", [record])), own, record)
 
     def test_broken_lines_are_named_and_the_rest_is_read(self):
         path = self.write("calls.jsonl", [chat("x"), "not json\n", "\n", "[1, 2]\n", dict(hello="world"), chat("y")])
@@ -268,6 +311,7 @@ class Command(Files):
             self.assertIn(why, says)
             self.assertIn(f"one call as JSON on each line, such as {EXAMPLE}", says)
             self.assertEqual("import records.csv --question COLUMN" in says, name == "c.csv")
+            self.assertEqual("Export it as JSONL" in says, name == "c.csv")
         self.assertIn("import records.csv --question COLUMN", self.fails(self.write("d.jsonl", [dict(text="x", label="a")])))
 
     def test_the_example_is_a_call_that_can_train(self):
