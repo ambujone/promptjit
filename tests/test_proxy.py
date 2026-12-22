@@ -138,6 +138,7 @@ class ProxyTest(unittest.TestCase):
                                         env=dict(os.environ, BIG_KEY=KEY), text=True)
         line = self.process.stdout.readline()
         self.port = int(line.split("/v1")[0].rsplit(":", 1)[1])
+        self.assertIn(f"dashboard at http://127.0.0.1:{self.port}, Ctrl-C", line)
         if wait:
             self.wait(self.small_runs)
 

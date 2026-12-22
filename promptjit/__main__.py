@@ -647,7 +647,8 @@ def main():
             raise KeyboardInterrupt
     server.service_actions = stop
     where = f"[{host}]" if ":" in host else host
-    print(f"promptjit at http://{where}:{server.server_port}/v1, state at /status, Ctrl-C stops it", flush=True)
+    here = "127.0.0.1" if host in ("0.0.0.0", "::") else where  # a browser cannot open every address at once
+    print(f"promptjit at http://{where}:{server.server_port}/v1, dashboard at http://{here}:{server.server_port}, Ctrl-C stops it", flush=True)
     if access.keys:
         print(f"Each call needs the key of one of the {len(access.keys)} teams in {config['team_keys']}", flush=True)
         print(f"Only these may train, approve and roll back: {', '.join(access.admins)}" if access.admins else
