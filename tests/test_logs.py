@@ -255,6 +255,11 @@ class Command(Files):
             self.assertEqual((done.returncode, done.stderr), (0, ""))
             self.assertIn("usage: python3 -m promptjit config.json", done.stdout)
 
+    def test_the_version_is_that_of_the_package(self):
+        done = subprocess.run([sys.executable, "-m", "promptjit", "--version"], cwd=HERE, capture_output=True, text=True)
+        with open(os.path.join(HERE, "pyproject.toml")) as f:
+            self.assertIn(f'\nversion = "{done.stdout.split()[1]}"\n', f.read())
+
     def test_a_mistyped_command_is_named(self):
         done = subprocess.run([sys.executable, "-m", "promptjit", "my-config.json", "trian"], cwd=HERE, capture_output=True, text=True)
         self.assertEqual(done.returncode, 1)

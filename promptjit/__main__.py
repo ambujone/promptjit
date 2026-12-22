@@ -7,6 +7,7 @@
        python3 -m promptjit new ADDRESS MODEL
        python3 -m promptjit server-check ADDRESS MODEL
        python3 -m promptjit demo [PORT]
+       python3 -m promptjit --version
 """
 import errno
 import http.client
@@ -19,7 +20,7 @@ import sys
 import time
 from urllib.parse import urlsplit
 
-from . import COMMAND, check, demo, prompts, records, spoof
+from . import COMMAND, __version__, check, demo, prompts, records, spoof
 from .access import Access, loopback, read_keys
 from .audit import Audit, verify
 from .big import Big, read_key
@@ -582,6 +583,8 @@ def main():
     args, host, no_auth, keep_days, mode = sys.argv[1:], "127.0.0.1", False, None, None
     if args[:1] == ["help"] or {"--help", "-h"} & set(args):
         return print(USAGE + "The guide: https://github.com/ambujone/promptjit#quickstarts")
+    if args == ["--version"]:
+        return print(f"promptjit {__version__}")
     if args[:1] == ["demo"]:
         return demo.main(args[1:])
     if args[:1] not in (["check"], ["server-check"]):
