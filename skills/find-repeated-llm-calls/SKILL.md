@@ -72,7 +72,8 @@ If most lines could not be read, the log has another format. Offer to write a sm
 
 1. Which prompts repeat most and their share of the calls. Add the spend if the output has it. Call it an estimate if it comes from a price.
 2. Which of them have enough answers to train and which do not.
-3. The limits: the spend is what these calls cost and not what the user would save. The forecast under "How much of it could a tiny AI take?" was tried on old answers with a simple word model. Give its share and its error together and call it a forecast. "cannot tell" is no bad news: it means that the answers are not short labels. Only a trial on new calls is proof.
+3. What the last lines say about a year, with their assumption. If they ask for `--days` ask the user how many days the log holds and never guess.
+4. The limits: the spend in the table is what these calls cost and not what the user would save. The forecast under "How much of it could a tiny AI take?" was tried on old answers with a simple word model. Give its share and its error together and call it a forecast. "cannot tell" is no bad news: it means that the answers are not short labels. Only a trial on new calls is proof.
 
 If nothing repeats or no prompt has enough answers, say so plainly and stop there. If a prompt has far more calls than separate messages, the same messages come again and again. Say that a cache of answers may help more than a small model. First look for a line about calls with no whole answer, because those are not in the messages column.
 
