@@ -1,9 +1,17 @@
 name: tests
 
+# A change of only these texts runs no tests. The web page and the skill have tests.
 on:
   push:
     branches: [main]
+    paths-ignore: &texts ["*.md", "docs/*.md", ".github/*.md", "integrations/**.md"]
   pull_request:
+    paths-ignore: *texts
+
+# A new push to a pull request cancels the run of its old commit.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
