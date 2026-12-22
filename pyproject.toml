@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "promptjit"
-version = "0.3.1"
+version = "0.3.2"
 description = "Cut your AI bill. An open source LLM proxy that moves repeat calls from a big AI to a tiny AI you own."
 readme = "README.md"
 requires-python = ">=3.9"
