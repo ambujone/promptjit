@@ -75,4 +75,4 @@ If nothing repeats or no prompt has enough answers, say so plainly and stop ther
 
 ## If the user wants to go on
 
-Stop here unless they ask for more. Training needs a Mac with Apple silicon or Linux with an NVIDIA GPU. Some providers do not allow training on their answers, so the user has to check the terms of their big model first. Then follow "Use it with your app" in the promptjit README.
+Stop here unless they ask for more. For short answers that repeat, such as labels, promptjit trains a word model on any computer with no GPU. Other answers need frugl and a Mac with Apple silicon or Linux with an NVIDIA GPU. Some providers do not allow training on their answers, so the user has to check the terms of their big model first. Then follow "Use it with your app" in the promptjit README.
