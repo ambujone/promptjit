@@ -205,7 +205,10 @@ def build(config, folder, admins=()):
     if not shutil.which(frugl) and ("base" in (config.get("train") or {}) or any(g.get("model") for g in config.get("groups", []))):
         raise ValueError(f"there is no program {frugl}. Install it with: brew install ambujone/tap/frugl. "
                          "Or set \"frugl\" in the config to the full path of the one that you downloaded")
-    store = Store(state_dir)
+    try:
+        store = Store(state_dir)
+    except ValueError as e:
+        raise ValueError(f'{e}. Stop it first or set "state_dir" in this config to another folder') from None
     stop_leftovers(state_dir)
     for group in config.get("groups", []):
         known(group, GROUP_KEYS, "a group")
