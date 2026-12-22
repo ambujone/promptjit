@@ -77,6 +77,15 @@ class Replay(unittest.TestCase):
 
 
 class Page(unittest.TestCase):
+    def test_no_name_in_a_function_hides_a_function_of_the_page(self):
+        """A const named words hid words(). The page then stopped at the first move of a prompt and never loaded again."""
+        with open(PAGE, encoding="utf-8") as f:
+            page = f.read()
+        functions = set(re.findall(r"^function (\w+)", page, re.M))
+        self.assertIn("words", functions)
+        hidden = {name for line in re.findall(r"^ +.*?\b(?:const|let) (.*)", page, re.M) for name in re.findall(r"(?:^|, )(\w+) =", line)}
+        self.assertEqual(functions & hidden, set())
+
     def test_it_loads_nothing_from_elsewhere(self):
         with open(PAGE, encoding="utf-8") as f:
             page = f.read()

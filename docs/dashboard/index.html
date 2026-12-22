@@ -403,8 +403,8 @@ function show() {
                 live: "The calls it is unsure about still go to the big model. Some of the rest go to both and are compared."};
   $("phase").textContent = now.phase === "live" ? "The small model" : "The big model";
   $("phase").className = now.phase === "live" ? "value small" : "value big";
-  const words = !data.replay && group.model_kind === "words" && ["shadow", "pending", "live"].includes(now.phase);
-  $("phase-more").textContent = more[now.phase] + (words ? " It is a word model that needs no GPU." : "");
+  const wordModel = !data.replay && group.model_kind === "words" && ["shadow", "pending", "live"].includes(now.phase);
+  $("phase-more").textContent = more[now.phase] + (wordModel ? " It is a word model that needs no GPU." : "");
   const job = data.replay ? null : group.training;
   if (job && ["queued", "preparing", "training", "testing"].includes(job.state))
     $("phase-more").textContent = job.state === "training" && job.step ? `A new small model is training: step ${job.step} of ${job.steps}, about ${Math.ceil(job.seconds_left / 60)} minutes left.`
