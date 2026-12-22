@@ -157,7 +157,10 @@ def check(calls, broken, paths, price=None, out=print):
     if repeat and not ready:
         out(f"The most separate messages of one prompt are {max(len(g['keys']) for g in ranked):,} and a training needs {LATEST}. "
             "Near copies, such as the same text with other numbers, count once.")
-    if ranked and not ready:
+    changing = prompts.changing([g["calls"] for g in ranked])
+    if changing:
+        out(f"{count(changing, 'call')} of {total['calls']:,} came with a system prompt that is hardly ever used again. {prompts.CHANGING}")
+    if ranked and not ready and not changing:
         most = max(ranked, key=lambda g: len(g["keys"]))
         out(f'To train a tiny AI on "{name(most, models)}" promptjit needs {LATEST - len(most["keys"]):,} more calls with new messages.')
     if price is not None:
