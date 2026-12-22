@@ -34,7 +34,7 @@ Team keys are in the file that `team_keys` names. promptjit does not copy them t
 - When the big model is `api.anthropic.com` a call may go there in Anthropic's own format with a mark that asks Claude to cache the system prompt. It holds the same text as the app's call and the same key. Anthropic keeps the cached prompt [for at least 5 minutes after its last use](https://platform.claude.com/docs/en/build-with-claude/prompt-caching#data-retention) and only in memory. If this form does not work the app's call goes out too. A private call is never sent this way. To know which system prompts repeat promptjit keeps a hash of each in memory.
 - About 10% of the answers of the small model, as a copy of the app's call to the big model to check them. It is 3% once these checks prove that the error is under your limit. After a wrong answer the next 5 are checked and after two close together the next 20.
 
-Nothing else. promptjit sends no usage data and does not look for updates. The small model runs on this machine through `frugl serve`, which listens on 127.0.0.1 only. A word model runs inside promptjit. Its training gets the messages through a pipe and writes no copy of them to the disk. Training runs on this machine too. The dashboard links to the promptjit and frugl web pages but loads nothing from them.
+Nothing else. promptjit sends no usage data and does not look for updates. The small model runs on this machine through `frugl serve`, which listens on 127.0.0.1 only. A word model runs inside promptjit. Its training gets the messages through a pipe and writes no copy of them to the disk. Training runs on this machine too. Without a `train` part in the config promptjit trains nothing. The dashboard links to the promptjit and frugl web pages but loads nothing from them.
 
 You download frugl and the base model yourself once. See [the offline guide](docs/offline.md) for a machine with no internet.
 
@@ -70,19 +70,8 @@ promptjit is software that you run yourself. There is no promptjit service and s
 | The key | Whoever has it can spend money at the big model. | Keep it in the environment or in a `key_file` that only your user can read. |
 | The audit log | Its chain of hashes shows a changed line. Someone who can write the file can still write a whole new chain. | Copy the lines or the last hash to another system. See [Audit log](README.md#audit-log). |
 | Team keys | Whoever has one can spend through promptjit and read `/status`. An admin key also changes which model serves. Without an admin every key does. | Mark one team as `admin`. Use long random keys and let only promptjit's user read the file. After a change restart promptjit. Do not use `--no-auth` on a network. Set `calls_per_minute` and `spend_per_day`. |
-| Terms of your big model | Training on its answers may not be allowed. | See below. |
 | Data protection law | The log may hold personal data of your users. Redaction finds patterns such as email addresses and phone numbers but no names or street addresses. | Decide what may be sent through promptjit. Mark calls as private, remove old text with `--keep-days` and delete calls with `delete`. See [What promptjit keeps](README.md#what-promptjit-keeps). |
 
 ## Terms of the big model
 
-promptjit trains a small model on the answers of your big model. That holds for a word model too. The terms of some providers limit how you may use their output to train other models. The terms differ by provider and by plan and they change. Read the ones that apply to your account before you turn on training:
-
-- OpenAI: [Services Agreement](https://openai.com/policies/services-agreement/) and [Terms of Use](https://openai.com/policies/terms-of-use/)
-- Anthropic: [Commercial Terms](https://www.anthropic.com/legal/commercial-terms) and [Consumer Terms](https://www.anthropic.com/legal/consumer-terms)
-- Google: [Gemini API Additional Terms](https://ai.google.dev/gemini-api/terms) and [Google Cloud Service Terms](https://cloud.google.com/terms/service-terms) for Vertex AI
-
-To keep these answers out of the training import your own records and set `"learn_from": "own"`. promptjit then trains on those records alone and uses the big model's answers to compare. See [Keep the big AI's answers out of the training](README.md#keep-the-big-ais-answers-out-of-the-training). promptjit cannot tell who wrote the records that you import. A model that was trained before the change stays in use.
-
-Ask your provider or a lawyer when you are not sure. This page is not legal advice.
-
-Without a `train` part in the config promptjit trains nothing. It still logs the calls and can use a small model that you bring.
+Check the terms of your AI provider before you train on its answers.

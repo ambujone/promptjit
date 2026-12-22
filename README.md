@@ -236,7 +236,7 @@ Import answers that people or your own software wrote. promptjit cannot see if a
 
 ### Keep the big AI's answers out of the training
 
-By default promptjit trains on your records and on the answers of the big AI. Some AI providers limit training on their answers. This setting keeps them out:
+By default promptjit trains on your records and on the answers of the big AI. This setting keeps the answers of the big AI out:
 
 ```
 "train": {"base": "~/models/Qwen3-0.6B", "learn_from": "own"}
@@ -267,7 +267,7 @@ After 300 different messages promptjit makes a word model from the answers of th
 - If it is not good enough yet the big AI goes on and promptjit tries again with twice the messages. A word model that serves stays until a new topic comes. To make a new one from all messages so far run `promptjit my-config.json train`. It then has to pass the test first and the big AI answers until it does.
 - It fits short answers that come again and again. Each must come ten times on average. Prompts with free text or JSON answers never get one.
 - It reads only words and pairs of words. A tiny AI that frugl trained understands more and takes more of the work. With a `base` model in `train` the word model comes first and the tiny AI from frugl takes its place once that is trained.
-- Read the terms of your big model first. A word model learns from its answers too. With `"train": {"learn_from": "own"}` it learns only from [your own records](#train-it-on-your-own-records).
+- A word model learns from the answers of the big model too. With `"train": {"learn_from": "own"}` it learns only from [your own records](#train-it-on-your-own-records).
 
 In [one run on public data](docs/results.md#test-of-the-word-model) with a limit of 5% word models answered 868 of 1,719 bank messages and 1,489 of 2,899 research papers after they took over. 2.2% and 2.7% of those differed from the big AI. They notice a new topic later than we want.
 
@@ -377,7 +377,7 @@ Nexus Auto on the Fireworks API:
 
 `headers` sends fixed headers with every call to the big model and its checks. They win over the app's same header. Do not put a key in `headers`. The `x-nexus-providers` header keeps Auto on open models. `/status` shows which models answered.
 
-Auto has no `price`. Savings need one to show money. Check whether the terms of your provider allow training on its answers. For Nexus this is not clear, so ask Fireworks first. The example does not train. promptjit was not tried with a real Nexus key yet.
+Auto has no `price`. Savings need one to show money. The example does not train. promptjit was not tried with a real Nexus key yet.
 
 ### Keep a stranger's text from posing as a system message
 
