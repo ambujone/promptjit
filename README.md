@@ -574,6 +574,10 @@ The Python file may define `check(messages, answer)` and `same(messages, small, 
 - Too many of the last 20 checks are wrong: 5 for a limit of 5% and 7 for 10%. After one wrong check the next 5 local answers are checked too and after two close together the next 20.
 - The checked error is over the limit. This is looked at every 100 checks.
 
+**When the small model is busy.** frugl answers one call at a time and the others wait in line. A call waits as long as the small model would still answer before the big model usually does. That is the median time of the big model's last 20 answers in the group. Else the big model answers it at once. A call with no other call before it always goes to the small model. In the shadow phase the same rule decides which calls the small model answers next to the big one.
+
+For work with no hurry such as jobs at night put `"no_hurry": true` in the group. Then every call waits for the small model.
+
 A model that was moved back or refused does not try again. With a `train` part promptjit trains a new one. Without `train` put a new model in the folder and restart promptjit.
 
 The limit holds on average over checked calls and not for each answer.
@@ -806,7 +810,7 @@ The alarm levels were picked on these same messages with another model. Expect o
 
 ## Limits
 
-- `frugl serve` runs one call at a time. When more than four wait the rest go to the big model.
+- `frugl serve` runs one call at a time. A call waits for it only while the small model would still answer before the big model usually does. See [How it decides](#how-it-decides).
 - An error that grows slowly is noticed late. A model that goes from 3% to 10% wrong while sure of itself needs about 330 calls (median) and often more.
 - The alarm levels were measured with a limit of 5%. The config takes 1% to 20%.
 - The small model always answers with temperature 0.

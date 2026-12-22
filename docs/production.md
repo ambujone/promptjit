@@ -107,7 +107,7 @@ promptjit does not repeat a call that failed. Your client or LiteLLM has to. Ope
 | **The big model breaks off a streamed answer** | The first part and then a broken connection, as without promptjit. |
 | **The small model stops** | Nothing. The big model answers and promptjit starts the small one again. In our test it answered again about 4 seconds after we killed it and no call failed. |
 | **The small model hangs** | The call waits `local_timeout` (20 seconds by default) and then goes to the big model. |
-| **The small model is busy** | The big model answers. |
+| **The small model is busy** | The call waits while the small model would still answer before the big model usually does. Else the big model answers at once. |
 | **promptjit gets SIGTERM** | Running calls break off and new ones are refused. promptjit ended in 0.2 seconds in our test without a small model. If the big model is checking an answer at that time it waits for that check. OpenAI's Python client asked again by itself and got its answer from the promptjit that had started again. |
 | **promptjit is killed or crashes** | The same. The log keeps the calls that ended before. The next start stops small models that were left running. |
 | **The disk is full** | The big model answers. The call is not logged and `/healthz` gives 503. |
@@ -191,7 +191,9 @@ python3 -m tests.load --stream
 | 4 | about 3 a second | 1.0 s | 3 of 96 calls went to the big model |
 | 8 | about 3 a second | 1.2 s | 108 of 192 calls went to the big model because the small one was busy or unsure |
 
-No call failed. Up to four calls wait for the small model and the others go to the big model at once. So with more than about 3 calls a second of this work the small model takes only a part of it and you save less. A call that the small model is not sure about takes the time of both.
+No call failed. In this test up to four calls waited for the small model and the others went to the big model at once. So with more than about 3 calls a second of this work the small model takes only a part of it and you save less. A call that the small model is not sure about takes the time of both.
+
+Now a call waits as long as the small model would still answer before the big model usually does, so a slow big model leaves more calls to the small one. With the stand-in small model of the tests at 0.1 s a call and a made-up big model of 1 s all 8 of 8 calls at once got the small model. Before 4 went to the big model. A group with `"no_hurry": true` lets every call wait, for work such as jobs at night.
 
 The log grew by about 1.7 KB for each call with a prompt of 1,200 characters. `keep_days` removes old text.
 
