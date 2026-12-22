@@ -1,10 +1,10 @@
-# <img src="docs/favicon.svg" height="48" align="absmiddle" alt=""> promptjit
+# <img src="https://raw.githubusercontent.com/ambujone/promptjit/main/docs/favicon.svg" height="48" align="absmiddle" alt=""> promptjit
 
 ### You could be losing $10,560 every year
 
 Do you send the same type of task to a big AI all day? With a bill of $2,000 a month that is what you could lose without promptjit.
 
-[![Save 55% of the AI bill. Own the tiny AI. Rent the big one only for the hard work. promptjit is an add-on for frugl](docs/og.png)](https://ambujone.github.io/promptjit/)
+[![Save 55% of the AI bill. Own the tiny AI. Rent the big one only for the hard work. promptjit is an add-on for frugl](https://raw.githubusercontent.com/ambujone/promptjit/main/docs/og.png)](https://ambujone.github.io/promptjit/)
 
 **Put promptjit in between.** The easy tasks go to a tiny AI on your computer and the hard ones to the big AI that you already use. You own the tiny AI and rent the big one only for the hard work.
 
@@ -17,7 +17,7 @@ promptjit check calls.jsonl
 
 You have no log at hand? `promptjit check --sample` shows it on made-up calls.
 
-**[Quickstarts](#quickstarts)** · **[See what you lose without it](https://ambujone.github.io/promptjit/#bill)** · [Watch the work move](https://ambujone.github.io/promptjit/#demo) · [Check your old logs](#check-your-old-logs) · [Train it on your own records](#train-it-on-your-own-records) · [Use it with your app](#use-it-with-your-app) · [Run it for your team](docs/production.md)
+**[Quickstarts](#quickstarts)** · **[See what you lose without it](https://ambujone.github.io/promptjit/#bill)** · [Watch the work move](https://ambujone.github.io/promptjit/#demo) · [Check your old logs](#check-your-old-logs) · [Train it on your own records](#train-it-on-your-own-records) · [Use it with your app](#use-it-with-your-app) · [Run it for your team](https://github.com/ambujone/promptjit/blob/main/docs/production.md)
 
 <img src="https://raw.githubusercontent.com/ambujone/frugl/main/docs/favicon.svg" height="24" align="absmiddle" alt=""> **An add-on for [frugl](https://github.com/ambujone/frugl).** frugl trains the tiny AI and runs it on your computer. promptjit decides which calls it gets.
 
@@ -27,16 +27,16 @@ You have no log at hand? `promptjit check --sample` shows it on made-up calls.
 
 | A team that | What the tiny AI took | How it went |
 |---|---|---|
-| sorts medical papers for research | **478 of 500 papers** | **The bill fell by 79%.** 480 right together and 473 with Claude Opus alone. **The tiny AI alone got 473 too.** [The test](docs/research-lab.md) |
-| types receipts | **124 of 187 receipts** | **The bill fell by 55%.** 167 right together and 169 with Claude Opus alone. [The test](docs/results.md#test-on-receipts-with-a-real-bill) |
-| sorts messages from bank customers | **859 of 1,000 messages** | 3.1% of its answers differed from an AI 60 times its size. [The test](docs/results.md#test-on-messages-that-nobody-had-used-before) |
-| sorts complaints about banks and loans | **304 of 600 complaints** | None of its answers differed from the big AI. [The test](docs/more-tests.md#complaints-to-one-label) |
+| sorts medical papers for research | **478 of 500 papers** | **The bill fell by 79%.** 480 right together and 473 with Claude Opus alone. **The tiny AI alone got 473 too.** [The test](https://github.com/ambujone/promptjit/blob/main/docs/research-lab.md) |
+| types receipts | **124 of 187 receipts** | **The bill fell by 55%.** 167 right together and 169 with Claude Opus alone. [The test](https://github.com/ambujone/promptjit/blob/main/docs/results.md#test-on-receipts-with-a-real-bill) |
+| sorts messages from bank customers | **859 of 1,000 messages** | 3.1% of its answers differed from an AI 60 times its size. [The test](https://github.com/ambujone/promptjit/blob/main/docs/results.md#test-on-messages-that-nobody-had-used-before) |
+| sorts complaints about banks and loans | **304 of 600 complaints** | None of its answers differed from the big AI. [The test](https://github.com/ambujone/promptjit/blob/main/docs/more-tests.md#complaints-to-one-label) |
 
 These are examples on real public data and not customers. The tests with papers and receipts measured money, at list price. Your work will give other numbers.
 
 The $10,560 is an example: $2,000 a month for 12 months with 80% of it the same type of task and 55% saved on that part as in the receipts test. [Put in your own bill](https://ambujone.github.io/promptjit/#bill).
 
-**On this page:** [Quickstarts](#quickstarts) · [How it works](#how-it-works) · [Set it up](#use-it-with-your-app) · [Claude](#use-it-with-claude) · [LiteLLM](#use-it-with-litellm) · [Teams](#share-it-with-a-team) · [Docker](#run-it-in-docker) · [Approve and roll back](#control-which-model-serves) · [Savings](#what-it-saves) · [Privacy](#what-promptjit-keeps) · [Status and metrics](#status) · [Tests](docs/results.md) · [Limits](#limits)
+**On this page:** [Quickstarts](#quickstarts) · [How it works](#how-it-works) · [Set it up](#use-it-with-your-app) · [Claude](#use-it-with-claude) · [LiteLLM](#use-it-with-litellm) · [Teams](#share-it-with-a-team) · [Docker](#run-it-in-docker) · [Approve and roll back](#control-which-model-serves) · [Savings](#what-it-saves) · [Privacy](#what-promptjit-keeps) · [Status and metrics](#status) · [Tests](https://github.com/ambujone/promptjit/blob/main/docs/results.md) · [Limits](#limits)
 
 ## Quickstarts
 
@@ -68,9 +68,9 @@ In this recorded test the tiny AI answered 259 of 300 bank messages after it too
 promptjit demo
 ```
 
-It replays [the test](docs/results.md#result-of-a-real-run) through the real decision code. Ctrl-C stops it.
+It replays [the test](https://github.com/ambujone/promptjit/blob/main/docs/results.md#result-of-a-real-run) through the real decision code. Ctrl-C stops it.
 
-![The dashboard in the middle of the replay](docs/dashboard.png)
+![The dashboard in the middle of the replay](https://raw.githubusercontent.com/ambujone/promptjit/main/docs/dashboard.png)
 
 ### See how much of your bill you could save
 
@@ -128,7 +128,7 @@ Do you have a spreadsheet with the right answers? [Train it on your own records]
 
 ### Let your coding agent do it
 
-This adds a [skill](skills/find-repeated-llm-calls/SKILL.md) to Claude Code, Codex, Cursor and other coding agents. It needs Node.js.
+This adds a [skill](https://github.com/ambujone/promptjit/blob/main/skills/find-repeated-llm-calls/SKILL.md) to Claude Code, Codex, Cursor and other coding agents. It needs Node.js.
 
 ```
 npx skills add ambujone/promptjit
@@ -263,7 +263,7 @@ The tiny AI then learns from your imported records alone. They also pick its thr
 
 ## Use it with your app
 
-See first [which of your calls repeat](#find-out-what-you-lose-every-month). When one repeats often start with a word model or add `groups` and `train` from [`examples/train.json`](examples/train.json) to `my-config.json` and follow [the steps for frugl](#let-the-tiny-ai-take-over). The answers that promptjit kept until then count for the first training.
+See first [which of your calls repeat](#find-out-what-you-lose-every-month). When one repeats often start with a word model or add `groups` and `train` from [`examples/train.json`](https://github.com/ambujone/promptjit/blob/main/examples/train.json) to `my-config.json` and follow [the steps for frugl](#let-the-tiny-ai-take-over). The answers that promptjit kept until then count for the first training.
 
 ### Start with a word model
 
@@ -281,11 +281,11 @@ After 300 different messages promptjit makes a word model from the answers of th
 - It reads only words and pairs of words. A tiny AI that frugl trained understands more and takes more of the work. With a `base` model in `train` the word model comes first and the tiny AI from frugl takes its place once that is trained.
 - A word model learns from the answers of the big model too. With `"train": {"learn_from": "own"}` it learns only from [your own records](#train-it-on-your-own-records).
 
-In [one run on public data](docs/results.md#test-of-the-word-model) with a limit of 5% word models answered 868 of 1,719 bank messages and 1,489 of 2,899 research papers after they took over. 2.2% and 2.7% of those differed from the big AI. They notice a new topic later than we want.
+In [one run on public data](https://github.com/ambujone/promptjit/blob/main/docs/results.md#test-of-the-word-model) with a limit of 5% word models answered 868 of 1,719 bank messages and 1,489 of 2,899 research papers after they took over. 2.2% and 2.7% of those differed from the big AI. They notice a new topic later than we want.
 
 ### Let the tiny AI take over
 
-You need a Mac with Apple silicon or Linux with an NVIDIA GPU. The [recorded run](docs/results.md#result-of-a-real-run) trained on Linux with an NVIDIA GPU and the one-time test of its models ran on a Mac. The steps below also ran from start to end on one of GitHub's Mac runners with a made-up big model: the small model was trained and in use after about 10 minutes and answered 191 of 200 calls after a restart. When a new kind of message came it handed the work back and trained again by itself. The same steps also ran on Ubuntu 24.04 with an NVIDIA T4, CUDA 13.0 and frugl 0.5.9, again with a made-up big model. The first training took 4 minutes and the second 5. Training used up to 4.3 GB of GPU memory and the small model answered 197 of 200 calls after a restart.
+You need a Mac with Apple silicon or Linux with an NVIDIA GPU. The [recorded run](https://github.com/ambujone/promptjit/blob/main/docs/results.md#result-of-a-real-run) trained on Linux with an NVIDIA GPU and the one-time test of its models ran on a Mac. The steps below also ran from start to end on one of GitHub's Mac runners with a made-up big model: the small model was trained and in use after about 10 minutes and answered 191 of 200 calls after a restart. When a new kind of message came it handed the work back and trained again by itself. The same steps also ran on Ubuntu 24.04 with an NVIDIA T4, CUDA 13.0 and frugl 0.5.9, again with a made-up big model. The first training took 4 minutes and the second 5. Training used up to 4.3 GB of GPU memory and the small model answered 197 of 200 calls after a restart.
 
 On Linux without an NVIDIA GPU or `nvcc` promptjit says so at the start and trains [a word model](#start-with-a-word-model) in place of frugl's.
 
@@ -343,7 +343,7 @@ Check the terms of your AI provider before you train on its answers.
 
 Add the price of your big model to see what promptjit saves. See [What it saves](#what-it-saves).
 
-If you have a small model already start from [`examples/bank.json`](examples/bank.json). Its `model` is the folder of your model and nothing is trained.
+If you have a small model already start from [`examples/bank.json`](https://github.com/ambujone/promptjit/blob/main/examples/bank.json). Its `model` is the folder of your model and nothing is trained.
 
 frugl uses the GPU of the Mac or the NVIDIA GPU. To choose yourself put `"--backend"` and `"metal"`, `"cuda"` or `"c"` (the processor alone) in `frugl_args` and in the `args` of `train`. On the GPU of a Mac training fits in half of the memory. Put `"--budget"` and a size such as `"12GiB"` in the `args` of `train` to change that.
 
@@ -356,7 +356,7 @@ frugl uses the GPU of the Mac or the NVIDIA GPU. To choose yourself put `"--back
 
 These were the prices of Claude Opus 5.5 on 2026-12-21. Take the current ones from [Anthropic's page](https://platform.claude.com/docs/en/about-claude/pricing).
 
-With this address promptjit also turns on Claude's cache for you. Claude then reads the part of your prompt that repeats at a small part of the price. There is nothing to set and your app does not change. [In a live test](docs/results.md#the-same-receipts-with-claudes-cache) 187 receipts cost $0.29 with 168 right. Claude Opus alone without the cache had cost $1.68 with 169 right.
+With this address promptjit also turns on Claude's cache for you. Claude then reads the part of your prompt that repeats at a small part of the price. There is nothing to set and your app does not change. [In a live test](https://github.com/ambujone/promptjit/blob/main/docs/results.md#the-same-receipts-with-claudes-cache) 187 receipts cost $0.29 with 168 right. Claude Opus alone without the cache had cost $1.68 with 169 right.
 
 Your app speaks OpenAI's format, which has no way to ask Claude for its cache. So promptjit sends such a call in Anthropic's own format and turns the answer back into OpenAI's format. It does this when all of these hold:
 
@@ -385,7 +385,7 @@ Nexus Auto on the Fireworks API:
               "headers": {"x-nexus-providers": "fireworks"}}
 ```
 
-[`examples/nexus.json`](examples/nexus.json) is a full config with no `train` part. Your app must send `auto` or no model. Leave room for thinking in `max_tokens`.
+[`examples/nexus.json`](https://github.com/ambujone/promptjit/blob/main/examples/nexus.json) is a full config with no `train` part. Your app must send `auto` or no model. Leave room for thinking in `max_tokens`.
 
 `headers` sends fixed headers with every call to the big model and its checks. They win over the app's same header. Do not put a key in `headers`. The `x-nexus-providers` header keeps Auto on open models. `/status` shows which models answered.
 
@@ -426,11 +426,11 @@ model_list:
       order: 2
 ```
 
-In the promptjit config set `"key_env": null`. promptjit then passes on the key that LiteLLM sends. With [team keys](#share-it-with-a-team) `api_key` of the first route must be a team key and `key_env` stays set. When promptjit is down LiteLLM sends the calls on the second route as before. [integrations/litellm](integrations/litellm) has the details and a callback that takes the moved calls out of LiteLLM's spend.
+In the promptjit config set `"key_env": null`. promptjit then passes on the key that LiteLLM sends. With [team keys](#share-it-with-a-team) `api_key` of the first route must be a team key and `key_env` stays set. When promptjit is down LiteLLM sends the calls on the second route as before. [integrations/litellm](https://github.com/ambujone/promptjit/tree/main/integrations/litellm) has the details and a callback that takes the moved calls out of LiteLLM's spend.
 
 ## Share it with a team
 
-This part sets up the keys. [Run promptjit for your team](docs/production.md) has the rest: what to put in front, backups, upgrades, what your app sees when something is down, alerts and the measured load.
+This part sets up the keys. [Run promptjit for your team](https://github.com/ambujone/promptjit/blob/main/docs/production.md) has the rest: what to put in front, backups, upgrades, what your app sees when something is down, alerts and the measured load.
 
 By default promptjit listens on 127.0.0.1 and needs no key. To share one promptjit give each team its own key in a file:
 
@@ -472,7 +472,7 @@ promptjit.example.com {
 }
 ```
 
-With nginx it is `proxy_pass http://127.0.0.1:8400;` in a `location /` block of a server with TLS. Behind such a server promptjit can stay on 127.0.0.1 with team keys. nginx needs [a few more lines](docs/production.md#what-to-put-in-front) for streamed and slow answers.
+With nginx it is `proxy_pass http://127.0.0.1:8400;` in a `location /` block of a server with TLS. Behind such a server promptjit can stay on 127.0.0.1 with team keys. nginx needs [a few more lines](https://github.com/ambujone/promptjit/blob/main/docs/production.md#what-to-put-in-front) for streamed and slow answers.
 
 ## Run it in Docker
 
@@ -507,7 +507,7 @@ docker run --rm --network none -v "$PWD:/logs:ro" ghcr.io/ambujone/promptjit che
 
 To train and run a small model promptjit starts frugl itself. So frugl has to be where promptjit runs. Run promptjit on the host as in [Use it with your app](#use-it-with-your-app). Or build an image of your own with promptjit, frugl, a C compiler and the `ps` command. For an NVIDIA GPU start from an image with the CUDA toolkit because frugl needs `nvcc`. Run it with `--gpus all`. That needs NVIDIA's Container Toolkit on the host. We have not tried such an image.
 
-To run promptjit with no internet see [the offline guide](docs/offline.md).
+To run promptjit with no internet see [the offline guide](https://github.com/ambujone/promptjit/blob/main/docs/offline.md).
 
 ## How it trains
 
@@ -868,7 +868,7 @@ The alarm levels were picked on these same messages with another model. Expect o
 - Without team keys promptjit has no password. Every program on your computer can use it. See [Share it with a team](#share-it-with-a-team).
 - A new key file takes effect at the next start.
 
-[SECURITY.md](SECURITY.md) says what promptjit stores, what leaves your machine and what is up to you.
+[SECURITY.md](https://github.com/ambujone/promptjit/blob/main/SECURITY.md) says what promptjit stores, what leaves your machine and what is up to you.
 
 ## Prior work
 
@@ -889,8 +889,8 @@ The older recorded results come from [Banking77](https://github.com/PolyAI-LDN/t
 
 ## Contributing
 
-[CONTRIBUTING.md](CONTRIBUTING.md) says how to run the tests and what a pull request needs. Questions go in [Discussions](https://github.com/ambujone/promptjit/discussions). Report security problems as [SECURITY.md](SECURITY.md) says.
+[CONTRIBUTING.md](https://github.com/ambujone/promptjit/blob/main/CONTRIBUTING.md) says how to run the tests and what a pull request needs. Questions go in [Discussions](https://github.com/ambujone/promptjit/discussions). Report security problems as [SECURITY.md](https://github.com/ambujone/promptjit/blob/main/SECURITY.md) says.
 
 ## License
 
-[MIT](LICENSE), the same as frugl.
+[MIT](https://github.com/ambujone/promptjit/blob/main/LICENSE), the same as frugl.

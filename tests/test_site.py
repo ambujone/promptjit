@@ -50,6 +50,16 @@ class Files(unittest.TestCase):
             self.assertIn(text, page)
 
 
+class Readme(unittest.TestCase):
+    def test_its_links_work_on_pypi_too(self):
+        """PyPI shows the README as the page of the package. A link to a file beside it leads nowhere there."""
+        with open(os.path.join(make_site.DOCS, "..", "README.md"), encoding="utf-8") as f:
+            readme = f.read()
+        self.assertEqual(re.findall(r'\]\((?!https://|#)[^)]*\)|src="(?!https://)[^"]*"', readme), [])
+        for path in re.findall(r"ambujone/promptjit/(?:(?:blob|tree)/)?main/([^)#\"\s]+)", readme):
+            self.assertTrue(os.path.exists(os.path.join(make_site.DOCS, "..", path)), path)
+
+
 class Page(unittest.TestCase):
     def test_it_loads_nothing_from_elsewhere(self):
         page = read("index.html")
