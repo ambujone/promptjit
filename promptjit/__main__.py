@@ -447,12 +447,16 @@ def groups_of(store, config, wanted):
 def check_logs(args):
     """check [--price IN OUT] FILE...: IN and OUT are the dollars for one million tokens."""
     price = None
-    if args[:1] == ["--price"]:
+    if "--price" in args:
+        at = args.index("--price")
         try:
-            price = dict(input=float(args[1]), output=float(args[2]))
+            price = dict(input=float(args[at + 1]), output=float(args[at + 2]))
         except (IndexError, ValueError):
             raise ValueError("--price needs two numbers, the dollars for one million tokens in and out, such as --price 2.50 10") from None
-        price, args = {k: money(v, "--price") for k, v in price.items()}, args[3:]
+        price, args = {k: money(v, "--price") for k, v in price.items()}, args[:at] + args[at + 3:]
+    unknown = [arg for arg in args if arg.startswith("--")]
+    if unknown:
+        raise ValueError(f"check does not know {unknown[0]}")
     if not args:
         raise ValueError(f"give a file with old calls, such as: {COMMAND} check calls.jsonl")
     broken = []

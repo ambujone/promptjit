@@ -248,6 +248,15 @@ class Command(Files):
 
     def test_a_price_needs_two_numbers(self):
         self.assertIn("such as --price 2.50 10", self.fails("--price", "2.50", "calls.jsonl"))
+        self.assertIn("such as --price 2.50 10", self.fails("calls.jsonl", "--price", "2.50"))
+
+    def test_the_price_may_come_after_the_file(self):
+        path = self.write("calls.jsonl", [EXAMPLE + "\n"] * 2)
+        before, after = (subprocess.run([sys.executable, "-m", "promptjit", "check", *args], cwd=HERE, capture_output=True, text=True).stdout
+                         for args in (["--price", "2.50", "10", path], [path, "--price", "2.50", "10"]))
+        self.assertIn("$2.50 for one million tokens in", before)
+        self.assertEqual(before, after)
+        self.assertEqual(self.fails(path, "--prise", "1"), "promptjit: check does not know --prise\n")
 
     def test_help_is_no_error(self):
         for args in (["--help"], ["-h"], ["help"], ["check", "--help"], ["my-config.json", "import", "--help"]):
