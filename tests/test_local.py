@@ -1,5 +1,6 @@
 """Calls to the small model, with tests/fake_frugl.py as the local server."""
 import os
+import socket
 import tempfile
 import threading
 import time
@@ -107,6 +108,10 @@ class Errors(LocalTest):
                                                       "template, and the model reads at most 255")
         self.assertEqual(self.error("word rambles"), "the local server answered 400: " + ("why " * 50))
         self.assertEqual(self.error("word crashes"), "the local server answered 500")
+
+    def test_an_error_on_the_way_says_what_it_was(self):
+        self.local.timeout = 0.05
+        self.assertEqual(self.error("word tenth"), f"the local server failed: {socket.timeout.__name__}: timed out")  # TimeoutError from 3.10
 
 
 if __name__ == "__main__":
