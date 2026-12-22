@@ -322,6 +322,13 @@ class Shared(ProxyTest):
         self.assertEqual(sorted(statuses), [200, 200, 429, 429, 429, 429])  # as many as one after the other
         self.assertEqual(len(self.big.seen), 2)
 
+    def test_calls_that_only_the_big_model_answers_count_toward_the_daily_spend(self):
+        self.start(spend_per_day=0.01, big_model=dict(self.write_config_big(), price=dict(input=1000, output=1000)))
+        self.key = SEARCH
+        body = json.dumps(dict(json.loads(self.chat_body("word")), n=2))  # several answers are not grouped
+        self.assertEqual([self.http("POST", "/v1/chat/completions", body)[0] for _ in range(3)], [200, 200, 429])
+        self.assertEqual(self.status()["ungrouped_calls"], 3)
+
     def write_config_big(self):
         return dict(base_url=f"http://127.0.0.1:{self.big.server_port}/inference/v1", model="auto", key_env="BIG_KEY", timeout=1)
 
