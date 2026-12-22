@@ -108,7 +108,7 @@ def check(calls, broken, paths, price=None, out=print):
         says = (f"no call could be read ({broken[0] if broken else 'nothing is in ' + ' '.join(paths)}). check wants one call as JSON on each line, "
                 f"such as {EXAMPLE}")
         if any(path.lower().endswith(SHEETS) or plain(path) for path in paths):
-            says += (f"\nFor a file of your own records there is: {COMMAND} my-config.json import records.csv "
+            says += (f"\nFor a file of your own records there is: {COMMAND} import records.csv "
                      "--question COLUMN --answer COLUMN")
         raise ValueError(says)
     out(f"Read {count(total['calls'], 'call')} from {count(len(paths), 'file')}.")
