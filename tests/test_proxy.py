@@ -299,6 +299,19 @@ class Passing(ProxyTest):
         noted.assert_called_once_with(200, "ab", "m", None)
         self.assertEqual(sent, [b"%x\r\n%s\r\n" % (len(events), events)])
 
+    def test_an_app_that_leaves_in_the_middle_of_a_stream_made_a_call(self):
+        events = b'data: {"model": "m", "choices": [{"delta": {"content": "ab"}}]}\n\n'
+        reply = mock.Mock(status=200, headers={"Content-Type": "text/event-stream"}, read1=mock.Mock(return_value=events), usage=None)
+        for gone in ("write", "_head"):
+            app = mock.Mock(headers={}, request_version="HTTP/1.1")
+            app.proxy.big.open.return_value = reply
+            setattr(app.wfile if gone == "write" else app, gone, mock.Mock(side_effect=ConnectionResetError))
+            noted = mock.Mock()
+            Handler.forward(app, "POST", "/chat/completions", b"{}", noted=noted)
+            noted.assert_called_once_with(200, None, "m" if gone == "write" else None, None)
+            reply.connection.close.assert_called()  # the big model stops too
+            reply.reset_mock()
+
     def test_a_reply_counts_before_the_app_gets_it(self):
         data = b'{"model": "m", "choices": [{"message": {"content": "ab"}, "finish_reason": "stop"}]}'
         reply = mock.Mock(status=200, headers={"Content-Type": "application/json"}, read=lambda: data, usage=None)
