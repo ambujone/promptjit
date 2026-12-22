@@ -320,7 +320,7 @@ Add the price of your big model to see what promptjit saves. See [What it saves]
 
 If you have a small model already start from [`examples/bank.json`](examples/bank.json). Its `model` is the folder of your model and nothing is trained.
 
-frugl uses the GPU of the Mac or the NVIDIA GPU. To choose yourself put `"--backend"` and `"metal"`, `"cuda"` or `"c"` (the processor alone) in `frugl_args` and in the `args` of `train`.
+frugl uses the GPU of the Mac or the NVIDIA GPU. To choose yourself put `"--backend"` and `"metal"`, `"cuda"` or `"c"` (the processor alone) in `frugl_args` and in the `args` of `train`. On the GPU of a Mac training fits in half of the memory. Put `"--budget"` and a size such as `"12GiB"` in the `args` of `train` to change that.
 
 ### Use it with Claude
 
