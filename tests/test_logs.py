@@ -236,6 +236,16 @@ class Command(Files):
         self.assertEqual(self.fails("/no/calls.jsonl"), "promptjit: there is no file /no/calls.jsonl\n")
         self.assertEqual(self.fails(self.folder.name), f"promptjit: {self.folder.name} is a folder. Give a file in it\n")
 
+    def test_the_sample_can_train_and_is_called_made_up(self):
+        done = subprocess.run([sys.executable, "-m", "promptjit", "check", "--sample"], cwd=HERE, capture_output=True, text=True)
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+        self.assertTrue(done.stdout.startswith("This is the sample of promptjit. Its calls are made up"), done.stdout)
+        self.assertEqual(done.stdout.count("by hand  "), 2)
+        self.assertRegex(done.stdout, r"could take +wrong +tried on +prompt\n +\d+% ")
+        self.assertIn("All of this was made-up data", done.stdout)
+        self.assertNotIn(" import ", done.stdout)  # nobody should train on it
+        self.assertIn("--sample takes no file", self.fails("--sample", "calls.jsonl"))
+
     def test_a_first_config(self):
         def run(*args):
             return subprocess.run([sys.executable, "-m", "promptjit", *args], cwd=self.folder.name, capture_output=True, text=True,

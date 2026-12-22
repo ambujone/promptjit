@@ -9,6 +9,7 @@ import collections
 import concurrent.futures
 import hashlib
 import json
+import os
 
 from . import COMMAND, prompts, savings
 from .forecast import LIMIT, MOST, forecast
@@ -16,6 +17,7 @@ from .logs import plain
 from .train import AFTER, LATEST
 
 SHEETS = (".csv", ".tsv", ".xls", ".xlsx")
+SAMPLE = os.path.join(os.path.dirname(__file__), "sample.jsonl")  # made-up calls of a made-up shop
 SHOWN = 15  # prompts in the table
 TRIED = 3   # the busiest prompts that get a forecast
 EXAMPLE = ('{"messages": [{"role": "system", "content": "Sort the message."}, {"role": "user", "content": "I lost my card"}, '
@@ -111,6 +113,8 @@ def check(calls, broken, paths, price=None, out=print):
             says += (f"\nFor a file of your own records there is: {COMMAND} import records.csv "
                      "--question COLUMN --answer COLUMN")
         raise ValueError(says)
+    if paths == [SAMPLE]:
+        out("This is the sample of promptjit. Its calls are made up, so the numbers say nothing about your work.")
     out(f"Read {count(total['calls'], 'call')} from {count(len(paths), 'file')}.")
     if broken:
         out(f"{count(len(broken), 'line')} could not be read:")
@@ -171,7 +175,10 @@ def check(calls, broken, paths, price=None, out=print):
         out(f"{count(guessed, 'call')} had no token counts in the log. {'Its' if guessed == 1 else 'Their'} tokens were counted from the text.")
     if ready:
         show_forecast(ready[:TRIED], models, with_cost, out)
-        out(f"To train on these answers: {COMMAND} my-config.json import " + " ".join(paths))
+        if paths == [SAMPLE]:
+            out(f"All of this was made-up data. To see your own calls: {COMMAND} check calls.jsonl")
+        else:
+            out(f"To train on these answers: {COMMAND} my-config.json import " + " ".join(paths))
 
 
 def show_forecast(groups, models, with_cost, out):
