@@ -317,7 +317,7 @@ Any API in OpenAI's chat format can be the big model, in the cloud or on your ow
 | `model` | the model for calls that name none |
 | `key_env` | the environment variable with your key. With null the key that your app sends is passed on |
 
-Check the terms of your big model before you train on its answers. Some do not allow it.
+Check the terms of your AI provider before you train on its answers.
 
 Add the price of your big model to see what promptjit saves. See [What it saves](#what-it-saves).
 
