@@ -1215,6 +1215,7 @@ class LocalServer(ThreadingHTTPServer):
     HTTPServer looks up the host name of the address. On some Macs, such as GitHub's runners, that goes to multicast
     DNS and takes 35 seconds.
     """
+    request_queue_size = 1024  # many apps may connect at the same moment. A full queue makes them wait for seconds
 
     def server_bind(self):
         socketserver.TCPServer.server_bind(self)
@@ -1226,5 +1227,4 @@ def serve(proxy, port, host="127.0.0.1", access=None):
     class Server(LocalServer):
         address_family = socket.AF_INET6 if ":" in host else socket.AF_INET
         daemon_threads = True
-        request_queue_size = 128
     return Server((host, port), type("BoundHandler", (Handler,), {"proxy": proxy, "ops": ops.Ops(proxy), "access": access or Access()}))
