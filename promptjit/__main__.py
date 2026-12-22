@@ -5,6 +5,7 @@
        python3 -m promptjit config.json delete --all | delete [--group GROUP] [--before YYYY-MM-DD]
        python3 -m promptjit check [--price IN OUT] FILE...
        python3 -m promptjit new ADDRESS MODEL
+       python3 -m promptjit server-check ADDRESS MODEL
        python3 -m promptjit demo [PORT]
 """
 import errno
@@ -18,7 +19,7 @@ import sys
 import time
 from urllib.parse import urlsplit
 
-from . import COMMAND, check, demo, prompts, records
+from . import COMMAND, check, demo, prompts, records, spoof
 from .access import Access, loopback, read_keys
 from .audit import Audit, verify
 from .big import Big, read_key
@@ -472,6 +473,21 @@ def new(args):
           "Then point your app at http://127.0.0.1:8400/v1")
 
 
+def server_check(args):
+    """server-check ADDRESS MODEL: can a stranger's text pose as a system message on this server?"""
+    if len(args) != 2 or not args[0].startswith(("http://", "https://")):
+        raise ValueError(f"give the address of the server and the name of a model, such as: {COMMAND} server-check http://127.0.0.1:11434/v1 qwen3:0.6b")
+    found = spoof.run(args[0].rstrip("/").removesuffix("/chat/completions"), args[1], os.environ.get("BIG_MODEL_API_KEY"))
+    real = [mark for mark, verdict in found.items() if verdict == "real"]
+    if not real:
+        print(f"None of the {len(found)} marks that this check knows became a real one. A text can still ask the AI for something else in plain words.")
+        return
+    print(f"A stranger's text can pose as a system message here. The server reads these as real marks:\n\n  {'  '.join(real)}\n\n"
+          "To get them to your server as plain text put promptjit in front of it with \"plain_marks\": true in big_model.\n"
+          "A text can still ask the AI for something else in plain words.")
+    sys.exit(1)
+
+
 def ask(host, port, method, path, value=None):
     """Asks the running promptjit and returns its reply. A promptjit with team keys needs one in PROMPTJIT_KEY."""
     host = "127.0.0.1" if host in ("0.0.0.0", "::") else host
@@ -566,11 +582,11 @@ def main():
     args, host, no_auth, keep_days, mode = sys.argv[1:], "127.0.0.1", False, None, None
     if args[:1] == ["demo"]:
         return demo.main(args[1:])
-    if args[:1] != ["check"]:
+    if args[:1] not in (["check"], ["server-check"]):
         args, host, no_auth, keep_days, mode = options(args)
-    command = args[0] if args[:1] in (["check"], ["new"]) else (args[1:2] or [None])[0]
+    command = args[0] if args[:1] in (["check"], ["new"], ["server-check"]) else (args[1:2] or [None])[0]
     fits = {None: len(args) == 1, "train": len(args) <= 3, "approve": len(args) <= 3, "rollback": len(args) <= 5, "models": len(args) == 2,
-            "import": len(args) >= 3, "audit": len(args) >= 3, "delete": len(args) >= 3, "check": True, "new": True}
+            "import": len(args) >= 3, "audit": len(args) >= 3, "delete": len(args) >= 3, "check": True, "new": True, "server-check": True}
     if not args or args[0].startswith("-") or not fits.get(command) or mode is not None and command:
         sys.exit(USAGE)
     try:
@@ -578,6 +594,8 @@ def main():
             return check_logs(args[1:])
         if args[0] == "new":
             return new(args[1:])
+        if args[0] == "server-check":
+            return server_check(args[1:])
         with open(args[0]) as f:
             try:
                 config = json.load(f)
