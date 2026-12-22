@@ -157,6 +157,9 @@ def check(calls, broken, paths, price=None, out=print):
     if repeat and not ready:
         out(f"The most separate messages of one prompt are {max(len(g['keys']) for g in ranked):,} and a training needs {LATEST}. "
             "Near copies, such as the same text with other numbers, count once.")
+    if ranked and not ready:
+        most = max(ranked, key=lambda g: len(g["keys"]))
+        out(f'To train a tiny AI on "{name(most, models)}" promptjit needs {LATEST - len(most["keys"]):,} more calls with new messages.')
     if price is not None:
         out(f"Where the log has no cost the spend is an estimate at {price_text(price['input'])} for one million tokens in "
             f"and {price_text(price['output'])} out.")

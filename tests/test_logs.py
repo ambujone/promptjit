@@ -162,7 +162,12 @@ class Checking(Files):
         text = "\n".join(self.report([chat(f"Order {i} is late") for i in range(30)] + [chat(word(i), model="n") for i in range(10)]))
         self.assertIn("The most separate messages of one prompt are 10 and a training needs 300. Near copies, such as the same text with other "
                       "numbers, count once.", text)
-        self.assertNotIn("a training needs", "\n".join(self.report([chat(word(i)) for i in range(300)])))
+        self.assertIn('To train a tiny AI on "n: Sort the message." promptjit needs 290 more calls with new messages.', text)
+        self.assertIn('To train a tiny AI on "Sort the message." promptjit needs 299 more calls with new messages.',
+                      "\n".join(self.report([chat(word(1))])))
+        enough = "\n".join(self.report([chat(word(i)) for i in range(300)]))
+        self.assertNotIn("a training needs", enough)
+        self.assertNotIn("more calls with new messages", enough)
 
 
 class Forecast(unittest.TestCase):
