@@ -1,4 +1,4 @@
-"""Calls that wait for the small model, with tests/fake_frugl.py as the local server."""
+"""Calls to the small model, with tests/fake_frugl.py as the local server."""
 import os
 import tempfile
 import threading
@@ -11,7 +11,7 @@ from promptjit.local import Local, LocalError
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-class Waiting(unittest.TestCase):
+class LocalTest(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
         model = os.path.join(self.folder.name, "model")
@@ -36,6 +36,8 @@ class Waiting(unittest.TestCase):
         except LocalError:
             return False, time.monotonic() - started
 
+
+class Waiting(LocalTest):
     def at_once(self, within, calls=8):
         """Calls that take the small model 0.1 s each and start together. Returns the result of each as ask()."""
         start = threading.Barrier(calls)
@@ -92,6 +94,19 @@ class Waiting(unittest.TestCase):
             self.local.stop()
             self.assertFalse(waiting.result(5)[0])
         slow.join()
+
+
+class Errors(LocalTest):
+    def error(self, text):
+        with self.assertRaises(LocalError) as raised:
+            self.local.ask(dict(messages=[dict(role="user", content=text)]))
+        return str(raised.exception)
+
+    def test_an_error_keeps_what_frugl_said(self):
+        self.assertEqual(self.error("word too long"), "the local server answered 400: the messages take 300 tokens with the chat "
+                                                      "template, and the model reads at most 255")
+        self.assertEqual(self.error("word rambles"), "the local server answered 400: " + ("why " * 50))
+        self.assertEqual(self.error("word crashes"), "the local server answered 500")
 
 
 if __name__ == "__main__":

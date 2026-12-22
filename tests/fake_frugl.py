@@ -88,6 +88,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
             time.sleep(3)
         if "tenth" in text:
             time.sleep(0.1)
+        if "too long" in text:  # as frugl serve refuses a prompt longer than the model's context
+            message = "the messages take 300 tokens with the chat template, and the model reads at most 255"
+            return self.send(400, dict(error=dict(message=message, type="invalid_request_error", param="messages", code="context_length_exceeded")))
+        if "rambles" in text:
+            return self.send(400, dict(error=dict(message="why " * 100, type="invalid_request_error", param=None, code=None)))
+        if "crashes" in text:
+            return self.send(500, "not json")
         answer = "other" if "differs" in text else "bad shape" if "misfit" in text else text.split()[0]
         logprob = -3.0 if "unsure" in text else -0.001
         token = dict(token=answer, logprob=logprob, top_logprobs=[dict(token=answer, logprob=logprob), dict(token="x", logprob=-9.0)])
@@ -95,8 +102,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
                                    finish_reason="stop")], usage=dict(prompt_tokens=1, completion_tokens=1, total_tokens=2))
         if "old frugl" in text:
             del reply["choices"][0]["logprobs"]
-        data = json.dumps(reply).encode()
-        self.send_response(200)
+        self.send(200, reply)
+
+    def send(self, status, reply):
+        data = json.dumps(reply).encode() if isinstance(reply, dict) else reply.encode()
+        self.send_response(status)
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)

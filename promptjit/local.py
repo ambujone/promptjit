@@ -13,6 +13,7 @@ import threading
 import time
 
 TIMES = 20  # the last answers whose median is the usual time of a model
+SAID = 200  # the most characters of an error that a call keeps as its note
 
 
 class LocalError(Exception):
@@ -31,6 +32,20 @@ def doubt_of(tokens):
         # The runner-up still says something when the logprob of the pick rounds to 0.
         total += max(-token["logprob"], math.exp(min(others)) if len(others) > 1 else 0.0)
     return total
+
+
+def said(data):
+    """The message of an error that frugl serve sent in OpenAI's shape, or None."""
+    try:
+        message = json.loads(data)["error"]["message"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    return message if isinstance(message, str) and message.strip() else None
+
+
+def cause(why, detail):
+    """The text of a LocalError: why it failed and, cut to SAID characters, what the server or the error said."""
+    return f"{why}: {detail[:SAID]}" if detail else why
 
 
 def write_pid(path, pid, command):
@@ -161,9 +176,10 @@ class Local:
         try:
             connection.request("POST", "/v1/chat/completions", json.dumps(body), {"Content-Type": "application/json"})
             response = connection.getresponse()
-            reply = json.loads(response.read())
+            data = response.read()
             if response.status != 200:
-                raise LocalError(f"the local server answered {response.status}")
+                raise LocalError(cause(f"the local server answered {response.status}", said(data)))
+            reply = json.loads(data)
             choice = reply["choices"][0]
             tokens = (choice.get("logprobs") or {}).get("content")
             if tokens is None:

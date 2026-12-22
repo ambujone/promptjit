@@ -400,6 +400,20 @@ class Compiling(ProxyTest):
         self.wait(self.small_runs)
         self.assertEqual(self.answer("again"), ("again", True))
 
+    def test_the_log_says_why_the_local_server_refused_a_call(self):
+        self.start()
+        self.take_over()
+        self.assertEqual(self.answer("word too long"), ("word", False))
+
+        def note():
+            db = sqlite3.connect(os.path.join(self.folder.name, "state", "calls.db"))
+            try:
+                return db.execute("SELECT note FROM calls WHERE served = 'big' ORDER BY id DESC LIMIT 1").fetchone()[0]
+            finally:
+                db.close()
+        self.wait(note)  # the call is logged after its answer
+        self.assertEqual(note(), "the local server answered 400: the messages take 300 tokens with the chat template, and the model reads at most 255")
+
     def test_a_slow_local_server(self):
         self.start()
         self.take_over()
