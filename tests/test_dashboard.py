@@ -1,13 +1,16 @@
+import contextlib
 import http.client
+import io
 import json
 import os
 import re
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 from promptjit import demo
-from promptjit.proxy import PAGE
+from promptjit.proxy import PAGE, LocalServer
 from promptjit.store import Store
 
 
@@ -54,6 +57,23 @@ class Replay(unittest.TestCase):
         self.assertEqual([status for status, _ in replies], [200, 200, 404])
         self.assertIn(b"Replay, not live", replies[0][1])
         self.assertIn("recorded test", json.loads(replies[1][1])["replay"])
+
+
+    def test_a_taken_port_gives_a_free_one(self):
+        taken, started = demo.serve(0), []
+        out, err = io.StringIO(), io.StringIO()
+        try:
+            with mock.patch.object(LocalServer, "serve_forever", autospec=True, side_effect=started.append), \
+                    contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                demo.main([str(taken.server_port)])
+        finally:
+            taken.server_close()
+            for server in started:
+                server.server_close()
+        port = started[0].server_port
+        self.assertNotEqual(port, taken.server_port)
+        self.assertIn(f"port {taken.server_port} cannot be used", err.getvalue())
+        self.assertEqual(out.getvalue(), f"a replay of a recorded run is at http://127.0.0.1:{port}, Ctrl-C stops it\n")
 
 
 class Page(unittest.TestCase):
