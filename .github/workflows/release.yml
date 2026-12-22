@@ -1,0 +1,80 @@
+name: release
+
+# A tag like v0.3.2 publishes that version on PyPI and as a Docker image.
+# PyPI trusts this file by its name and the environment pypi, so there is no token.
+# If the file is renamed the publisher on PyPI needs the new name.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python3 -m pip install -q build
+      - run: python3 -m build
+      # A version on PyPI can never be replaced. So a wrong one stops here, before anything is published.
+      - name: The tag is the version of the package
+        id: version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          python3 -m pip install -q "dist/promptjit-$version-py3-none-any.whl"
+          cd "$RUNNER_TEMP"
+          test "$(promptjit --version)" = "promptjit $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  pypi:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: pypi
+      url: https://pypi.org/project/promptjit/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  image:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ghcr.io/ambujone/promptjit:${{ needs.build.outputs.version }}
+            ghcr.io/ambujone/promptjit:latest
