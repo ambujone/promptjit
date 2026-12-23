@@ -728,6 +728,10 @@ def main():
               "Every team may train, approve and roll back. To limit that put the word admin after a key", flush=True)
     if why:
         print(f"Note: {why}, so frugl trains nothing. A word model learns instead. It fits short answers such as labels", flush=True)
+    if "train" not in config:  # taking it out stops the trainings alone
+        for group, name in proxy.serving().items():
+            print(f"Note: a small model that was trained before still answers calls of \"{' '.join(name.split())[:60]}\". To stop it run: "
+                  f"{COMMAND} {args[0]} rollback {group} --to big", flush=True)
     for warning in warnings_of(config):
         print(f"Note: {warning}", flush=True)
     try:
