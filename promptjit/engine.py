@@ -105,7 +105,6 @@ class Group:
         self.new, self.new_score = None, 0.0  # the watch on new answers, off until a model goes live
         self.check_fails = self.check_wait = 0  # failed checks in a row and local answers to wait before the next check
         self.proved = False                 # the checks since the takeover prove that the error is under the limit
-        self.normal = None                  # the share of unsure calls in the trial of the model that serves
         self.approval = False               # a model that passes its trial waits for approve()
         self.pending = None                 # [threshold, unsure share, answers] of the model that waits
         self._start_shadow()
@@ -211,8 +210,6 @@ class Group:
 
     def _pause(self):
         """The big model answers all calls while the small one shows on new messages if anything changed."""
-        if self.normal is None:  # it went live in an older promptjit
-            self.normal = self.unsure
         self.paused, self.samples, self.old = True, [], []
         self._move("shadow", "paused: too many unsure calls, so it is compared on new messages first")
 
@@ -221,16 +218,16 @@ class Group:
         self.paused = False
         sure = self._sure(self.threshold)
         unsure = 1 - sure.calls / len(self.samples)
-        most = PAUSE_ODDS * self.normal / (1 - self.normal)
+        most = PAUSE_ODDS * self.unsure / (1 - self.unsure)
         if unsure > most / (1 + most):
             self._move("waiting", "moved back: too many unsure calls")
         elif sure.rate > self.limit:
             self._move("waiting", "moved back: wrong too often after too many unsure calls")
         else:
-            normal, checks, checked = self.normal, self.checks, self.checked
-            self.go_live(self.threshold, max(self.unsure, unsure), self.answers, "nothing changed: it is as sure and as right as before")
-            # What it got wrong before the pause still counts. The share of the trial stays the measure, so a slow change cannot raise it.
-            self.normal, self.checks, self.checked = normal, checks, checked
+            checks, checked = self.checks, self.checked
+            # The share of the trial stays the measure of the alarm and of the next pause, so a slow change cannot raise it
+            self.go_live(self.threshold, self.unsure, self.answers, "nothing changed: it is as sure and as right as before")
+            self.checks, self.checked = checks, checked  # what it got wrong before the pause still counts
 
     # Live phase
 
@@ -259,7 +256,7 @@ class Group:
         """
         self.threshold, self.pending, self.paused = threshold, None, False
         self.samples, self.old = [], []
-        self.unsure = self.normal = min(0.98, max(0.02, unsure))
+        self.unsure = min(0.98, max(0.02, unsure))
         self.score = 0.0   # CUSUM over the unsure calls
         self.answers = dict(answers or {})
         calls = sum(self.answers.values())
