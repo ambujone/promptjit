@@ -611,6 +611,8 @@ curl http://127.0.0.1:8400/v1/chat/completions -H "Authorization: Bearer $APP_KE
 - The volume `promptjit-state` keeps the log and the word models when the container is replaced. Docker starts promptjit again after a crash or a restart of the computer.
 - `docker logs promptjit` shows what it says. Docker also asks `/healthz` every 30 seconds.
 - A big AI on this computer has the address `http://host.docker.internal:PORT/v1`. On Linux add `--add-host host.docker.internal:host-gateway` to `docker run`.
+- The files in `config` belong to the user of the container after step 2. Change them with `sudo` and then run `docker restart promptjit`.
+- Commands run inside it, for example `docker exec -e PROMPTJIT_KEY="$APP_KEY" promptjit python3 -m promptjit /config/config.json models`.
 - Keep the port 8400. Leave out the `base` of `train` and the `model` of each group, because those need frugl.
 - Take the `train` line out and the big AI answers every call. The dashboard then shows which prompts repeat.
 
