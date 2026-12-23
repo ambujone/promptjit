@@ -60,7 +60,7 @@ Or check your old logs with [Docker](#run-it-in-docker) and install nothing:
 docker run --rm --network none -v "$PWD:/logs:ro" ghcr.io/ambujone/promptjit check /logs/calls.jsonl
 ```
 
-Or use [Homebrew](https://brew.sh). It also works where pip says `externally-managed-environment`:
+Or use [Homebrew](https://brew.sh). It also works where `pip` is not found or says `externally-managed-environment`:
 
 ```
 brew install ambujone/tap/promptjit
@@ -108,13 +108,21 @@ export BIG_MODEL_API_KEY=...
 promptjit my-config.json
 ```
 
-Then change one line in your app:
+You see it work with one call. Send it from a second terminal:
+
+```
+curl http://127.0.0.1:8400/v1/chat/completions -H "Content-Type: application/json" -d '{"messages": [
+  {"role": "system", "content": "Sort the message into card, refund or delivery."},
+  {"role": "user", "content": "I lost my card"}]}'
+```
+
+Then change one line in your app. With OpenAI's Python client it is the address:
 
 ```python
 client = OpenAI(base_url="http://127.0.0.1:8400/v1", api_key="any")
 ```
 
-The big AI still answers every call. Open http://127.0.0.1:8400 to see the prompts that repeat.
+The big AI still answers every call. Open http://127.0.0.1:8400 to see the prompts that repeat. promptjit groups the calls by their system prompt, so send one with each call.
 
 ### Move half of the work with no GPU
 
