@@ -82,6 +82,7 @@ def check(calls, broken, paths, price=None, out=print, days=None):
     groups, reasons, total = {}, collections.Counter(), dict(calls=0, tokens=0, cost=0.0)
     with_tokens = with_cost = False
     guessed, uncosted, times = 0, 0, []
+    tokens_in = cached = 0  # of the calls that count at the price
     for call, request, group, fixed, key in grouped(calls):
         tokens = sum(call.usage.values()) if call.usage else 0
         cost, guess = priced(call, price)
@@ -92,6 +93,9 @@ def check(calls, broken, paths, price=None, out=print, days=None):
         with_cost |= cost is not None
         guessed += guess
         uncosted += cost is None
+        if price and call.cost is None and call.usage:
+            tokens_in += call.usage["prompt_tokens"]
+            cached += call.cached
         if call.time is not None:
             times.append(call.time)
         if group is None:
@@ -196,6 +200,9 @@ def check(calls, broken, paths, price=None, out=print, days=None):
         (f"--days {asked:g} " if asked else "" if days else "--days 30 ") + files(paths)
     if total["cost"] >= 0.005:
         show_money(total["cost"], saved, days, uncosted, out)
+        if tokens_in and cached / tokens_in >= 0.01:
+            out(f"  The big model read {share(cached, tokens_in)} of the tokens in from its cache, which costs less. "
+                "They count at the full price here, so you pay less than this.")
         if not days:
             out(f"{unknown}, so there is no sum for a year. Run it again with your number of days in place of 30:")
             out(f"  {again}")

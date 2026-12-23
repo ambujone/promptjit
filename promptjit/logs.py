@@ -25,11 +25,12 @@ import time
 from .big import answer_of, cut_think
 from .claude import ENDS
 from .prompts import text_of
-from .savings import cost_of
+from .savings import cached, cost_of
 
 # request: the call as the app sent it. answer: the whole text answer or None.
 # usage: {"prompt_tokens", "completion_tokens"} and cost: dollars. time: seconds since 1970. Each is None if the log has none.
-Call = collections.namedtuple("Call", "request answer usage cost time", defaults=[None])
+# cached: how many of the prompt tokens the big model read from its cache.
+Call = collections.namedtuple("Call", "request answer usage cost time cached", defaults=[None, 0])
 OLDEST = 1577836800  # 2020-01-01: no log of these APIs is older, so an older time is a broken one
 TIMES = ("startTime", "start_time", "request_created_at", "created_at", "created", "timestamp", "time")  # their names in the logs
 
@@ -165,9 +166,9 @@ def _call(record):
         return _pair(request, record["response"])
     last = messages[-1]
     if not isinstance(last, dict) or last.get("role") != "assistant":
-        return Call(request, None, _usage(record), _cost(record))
+        return Call(request, None, _usage(record), _cost(record), cached=_cached(record))
     answer = last.get("content") if isinstance(last.get("content"), str) and not last.get("tool_calls") else None
-    return Call(dict(request, messages=messages[:-1]), answer, _usage(record), _cost(record))
+    return Call(dict(request, messages=messages[:-1]), answer, _usage(record), _cost(record), cached=_cached(record))
 
 
 def _generation(record):
@@ -213,7 +214,8 @@ def _text(output):
 
 
 def _pair(request, response):
-    return Call(_chat(request, response) if isinstance(request, dict) else {}, _answer(response), _usage(response), _cost(response))
+    return Call(_chat(request, response) if isinstance(request, dict) else {}, _answer(response), _usage(response), _cost(response),
+                cached=_cached(response))
 
 
 def _chat(request, response=None):
@@ -283,13 +285,23 @@ def _cost(response):
     return cost_of(response.get("usage")) if isinstance(response, dict) else None
 
 
+def _counts(response):
+    """The usage of a reply with the names of OpenAI's chat format, or None."""
+    usage = response.get("usage") if isinstance(response, dict) else None
+    if not isinstance(usage, dict) or "input_tokens" not in usage:
+        return usage if isinstance(usage, dict) else None
+    # Anthropic leaves the tokens of its cache out of input_tokens. The Responses API does not and has no such fields
+    parts = [usage["input_tokens"]] + [usage.get(k) or 0 for k in ("cache_read_input_tokens", "cache_creation_input_tokens")]
+    return dict(usage, prompt_tokens=sum(parts) if all(type(n) is int for n in parts) else None, completion_tokens=usage.get("output_tokens"),
+                prompt_tokens_details=usage.get("input_tokens_details"))
+
+
 def _usage(response):
     """The prompt and completion tokens in the usage of a reply, or None."""
-    usage = response.get("usage") if isinstance(response, dict) else None
-    if not isinstance(usage, dict):
-        return None
-    if "input_tokens" in usage:  # Anthropic leaves the tokens of its cache out of them. The Responses API does not and has no such fields
-        parts = [usage["input_tokens"]] + [usage.get(k) or 0 for k in ("cache_read_input_tokens", "cache_creation_input_tokens")]
-        usage = dict(prompt_tokens=sum(parts) if all(type(n) is int for n in parts) else None, completion_tokens=usage.get("output_tokens"))
+    usage = _counts(response) or {}
     tokens = {k: usage.get(k) for k in ("prompt_tokens", "completion_tokens")}
     return tokens if all(type(n) is int and n >= 0 for n in tokens.values()) else None
+
+
+def _cached(response):
+    return cached(_counts(response))[0]
