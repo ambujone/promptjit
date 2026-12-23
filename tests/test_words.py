@@ -34,6 +34,12 @@ class Labels(unittest.TestCase):
             with self.subTest(name), self.assertRaisesRegex(TrainError, "no labels"):
                 pairs_of([chat(f"text {i}", answer(i)) for i in range(300)])
 
+    def test_too_few_answers_for_many_labels_say_how_many_are_needed(self):
+        some = [chat(f"text {i}", f"label {chr(97 + i % 26)}{chr(97 + i % 3)}") for i in range(780)]  # 78 labels, ten times each
+        self.assertEqual(len(pairs_of(some)), 780)
+        with self.assertRaisesRegex(TrainError, "gave 78 different labels .* It had 500 to learn from and needs about 780$"):
+            pairs_of(some[:500])
+
     def test_the_spellings_of_a_label_are_one(self):
         found = pairs_of([chat(f"text {i}", ("Refund", "refund.", "Refund", "card")[i % 4]) for i in range(300)] + [chat("odd", "a\nb")])
         self.assertEqual((len(found), {answer for _, answer in found}, found[1]), (300, {"Refund", "card"}, ("text 1", "Refund")))

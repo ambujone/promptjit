@@ -11,7 +11,7 @@ import unittest
 from promptjit import prompts
 from promptjit.check import EXAMPLE, SAMPLE, check, files, grouped, load
 from promptjit.forecast import LIMIT, forecast
-from promptjit.logs import plain, read
+from promptjit.logs import Call, plain, read
 from promptjit.store import Store
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -372,6 +372,18 @@ class Forecast(unittest.TestCase):
     def test_when_it_cannot_tell(self):
         self.assertIsNone(forecast(self.answers(299)))
         self.assertIsNone(forecast({str(i): (word(i), "about " + word(i)) for i in range(600)}))
+
+
+    def test_it_says_how_many_messages_many_labels_need(self):
+        def says(answer, n=400):
+            out = []
+            check(iter([Call(dict(model="m", messages=[dict(role="system", content="Sort."), dict(role="user", content=word(i))]), answer(i), None, None)
+                        for i in range(n)]), [], ["calls.jsonl"], out=out.append)
+            return "\n".join(out)
+        self.assertIn('"Sort." has 60 different labels in 400 messages. About 600 messages would do, 10 for each label.', says(lambda i: "kind " + word(i % 60)))
+        free = says(lambda i: "about " + word(i))
+        self.assertIn("cannot tell: ", free)
+        self.assertNotIn("different labels", free)
 
 
 class Command(Files):

@@ -17,8 +17,20 @@ LIMIT = 0.05              # share of wrong answers to stay under
 LEAST, MOST = 300, 5000   # separate messages: fewer say too little and more take too long
 HELD = 1000               # answers kept aside at most, one in five
 REPEATS = 10              # a label comes this often on average, or the answers are no labels
+LABELS = 0.95             # share of the answers that must be labels
 WORDS = 600               # words read of a message
 EPOCHS, RATE = 12, 4.0
+
+
+def answers_needed(answers):
+    """(labels, answers) when these answers are labels: how many different ones and the answers that they need. None for other answers.
+
+    Labels come again and again. When more than a few answers came only once they are free text or numbers. So many labels that MOST
+    answers are too few count as none.
+    """
+    found = collections.Counter(answers)
+    again = sum(n for n in found.values() if n > 1)
+    return (len(found), REPEATS * len(found)) if 1 < len(found) <= MOST / REPEATS and again >= LABELS * len(answers) else None
 
 
 def features(text):
