@@ -236,8 +236,11 @@ class WithoutFrugl(Sorting):
         group = self.group()["id"]
         self.assertIn('the small model for "sorting" is paused and stays so', note)
         self.assertTrue(note.endswith(f"config.json rollback {group} --to 1\n"), note)
+        checks = lambda: test_proxy.Privacy.logged(self, "SELECT count(*) FROM checks")
+        compared = checks()
         self.assertEqual([self.answer(self.message(n))[1] for n in range(i, i + 200)], [False] * 200)  # none is compared, so send() would wait
         self.assertEqual(self.group()["phase"], "shadow")
+        self.assertEqual(checks(), compared)  # the small model is not even asked
         self.assertEqual(self.cli("rollback", group, "--to", "1").returncode, 0)
         self.assertGreater(self.send(500, 530), 25)
 

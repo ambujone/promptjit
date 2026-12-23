@@ -643,7 +643,7 @@ class Proxy:
                         self.store.check(call, hidden.text(small), hidden.text(answer), doubt, wrong)
                     self._answered(name, entry, key)
                 self._save(name, entry)
-                shadow = phase == "shadow" and answer is not None and self.shadow_jobs < MAX_SHADOW_JOBS
+                shadow = phase == "shadow" and not group.kept and answer is not None and self.shadow_jobs < MAX_SHADOW_JOBS
                 self.shadow_jobs += shadow
             if shadow:
                 _run(self.shadows, self._shadow, name, entry, epoch, key, call, request, answer, ask_small, hidden)
