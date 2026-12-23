@@ -222,7 +222,8 @@ function row(cells, parent) {
 function words(move, before) {
   if (move.note) return move.note;
   if (move.phase === "live") return "Moved to the small model";
-  if (move.phase === "shadow") return before && before.phase === "live" && move.reason.startsWith("paused") ? "Paused to compare the small model on new messages" : "Trial of a small model starts";
+  if (move.phase === "shadow") return before && before.phase === "live" && move.reason.startsWith("paused") ? "Paused to compare the small model on new messages"
+    : move.reason.startsWith("kept paused") ? "The small model stays paused" : move.reason.startsWith("compared again") ? "The small model is compared again" : "Trial of a small model starts";
   if (move.phase === "pending") return "The small model passed its trial and waits for approval";
   return before && before.phase === "live" ? "Moved back to the big model" : "The big model answers all calls";
 }
@@ -405,7 +406,8 @@ function show() {
   $("phase").className = now.phase === "live" ? "value small" : "value big";
   const wordModel = !data.replay && group.model_kind === "words" && ["shadow", "pending", "live"].includes(now.phase);
   const last = group.moves[group.moves.length - 1];
-  if (last && last.reason.startsWith("paused")) more.shadow = "The small model was unsure more often, so it is compared on new messages. It goes on if nothing changed.";
+  if (last && last.reason.startsWith("kept paused")) more.shadow = "The small model is paused until you start it again with the command rollback.";
+  if (last && /^(paused|compared again)/.test(last.reason)) more.shadow = "The small model was unsure more often, so it is compared on new messages. It goes on if nothing changed.";
   $("phase-more").textContent = more[now.phase] + (wordModel ? " It is a word model that needs no GPU." : "");
   const job = data.replay ? null : group.training;
   if (job && ["queued", "preparing", "training", "testing"].includes(job.state))

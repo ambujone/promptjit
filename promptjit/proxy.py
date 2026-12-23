@@ -315,6 +315,9 @@ class Proxy:
         for name, _, answer in store.imported():  # answers of the big model in old logs
             self.entries[name].add_shape(self.redactor.start().text(answer))
         for name, entry in self.entries.items():
+            if entry.trained:  # who took train out of the config wants no small model back without a word
+                entry.group.keep_paused(word_trainer is None)
+                self._note(name, entry)
             store.save(name, entry.state())
         for s in settings:
             if s.model and self._unused(s):
@@ -851,6 +854,11 @@ class Proxy:
         """{id: name} of the groups whose calls a small model that promptjit trained answers now."""
         with self.lock:
             return {name: self._name(entry) for name, entry in self.entries.items() if entry.group.phase == "live" and entry.trained}
+
+    def kept_paused(self):
+        """{id: (name, version)} of the groups whose small model waits for a person after a pause."""
+        with self.lock:
+            return {name: (self._name(entry), entry.current()["version"]) for name, entry in self.entries.items() if entry.group.kept and entry.current()}
 
     def models(self):
         """The versions of each group's model, the latest first."""

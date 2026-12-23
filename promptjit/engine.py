@@ -125,6 +125,7 @@ class Group:
         self.tests = 0         # tests done so far
         self.proof = None      # the numbers that let it take over
         self.paused = False    # it served and is compared again after too many unsure calls
+        self.kept = False      # the pause does not end by itself, see keep_paused()
 
     def _move(self, phase, reason):
         self.phase, self.epoch = phase, self.epoch + 1
@@ -156,7 +157,7 @@ class Group:
 
     def shadow(self, epoch, key, doubt, wrong, label=None):
         """The result of one shadow call. label: the small model's answer as a label (guard.label) or None."""
-        if self.phase != "shadow" or epoch != self.epoch:
+        if self.phase != "shadow" or epoch != self.epoch or self.kept:
             return
         self.samples = (self.samples + [[key, doubt, wrong]])[-KEEP:]
         if self.paused:
@@ -215,6 +216,12 @@ class Group:
         self.paused, self.samples, self.old = True, [], []
         self._move("shadow", "paused: too many unsure calls, so it is compared on new messages first")
 
+    def keep_paused(self, keep):
+        """Whether a pause of now waits for a person. Without it the small model serves again when nothing changed."""
+        if self.paused and keep != self.kept:
+            self.kept, self.samples = keep, []
+            self._move("shadow", "kept paused: a person has to start it again" if keep else "compared again: the pause may end by itself")
+
     def _after_pause(self):
         """Serve again when the share of unsure calls is near the normal one and the error of the sure ones is under the limit."""
         self.paused = False
@@ -246,7 +253,7 @@ class Group:
 
     def stop(self, reason):
         """All calls go to the big model until a new model passes its trial."""
-        self.paused = False
+        self.paused = self.kept = False
         self._move("waiting", reason)
 
     def go_live(self, threshold, unsure, answers=None, reason="the upper bound of its error is under the limit"):
@@ -256,7 +263,7 @@ class Group:
         A new kind of message often gets such answers. Its normal share is the answers seen once over all
         (Good-Turing), taken high. When it is not well under NEW_SHARE, as for free text, the watch is off.
         """
-        self.threshold, self.pending, self.paused = threshold, None, False
+        self.threshold, self.pending, self.paused, self.kept = threshold, None, False, False
         self.samples, self.old = [], []
         self.unsure = min(0.98, max(0.02, unsure))
         self.score = 0.0   # CUSUM over the unsure calls
