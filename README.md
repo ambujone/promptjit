@@ -154,7 +154,7 @@ promptjit my-config.json --approve manual
 
 **Does the pilot cost extra calls to the big AI?** No. promptjit asks the big AI once for each call of your app, in the trial too. When it checks an answer of the tiny AI that is also one call for one call. Only a call that fails in [Claude's cached format](#use-it-with-claude) is sent again.
 
-**How long until the first work moves?** It depends on your number of calls. In [our test on bank mail](https://github.com/ambujone/promptjit/blob/main/docs/results.md#word-models-in-many-orders) with 77 labels a word model took over after 3,268 to 6,020 calls in 11 of 14 orders. The other three needed almost 10,000 or more. Import [your old logs](#check-your-old-logs) and it can learn before the first new call comes. Then it takes its test on new calls.
+**How long until the first work moves?** It depends on your number of calls. In [our test on bank mail](https://github.com/ambujone/promptjit/blob/main/docs/results.md#word-models-in-many-orders) with 77 labels a word model took over after 3,268 to 6,020 calls in 11 of 14 orders. Import [your old logs](#check-your-old-logs) and it can learn before the first new call comes. Then it takes its test on new calls.
 
 **How much could it take?** [`check`](#check-your-old-logs) gives a forecast for each of your own prompts in about a minute. The dashboard then counts what you save.
 
