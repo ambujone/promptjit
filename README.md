@@ -191,7 +191,7 @@ rm -r ~/.promptjit
 
 **What if a new kind of message comes?** The tiny AI is unsure more often then. The big AI then answers all calls while promptjit compares the tiny AI on 150 new messages. If nothing changed it goes on. Else the big AI keeps the work until a new tiny AI has learned the new kind and passed the trial.
 
-**What if the right answers change?** promptjit compares some answers of the tiny AI with the big AI and moves all calls back when too many differ. We changed every right answer of a prompt at once in [five orders of bank mail](https://github.com/ambujone/promptjit/blob/main/docs/results.md#the-pause-after-too-many-unsure-calls) and all calls were back at the big AI after 12 to 40 calls. Check answers yourself where a single wrong one does harm.
+**What if the right answers change?** promptjit compares some answers of the tiny AI with the big AI and moves all calls back when too many differ. We changed every right answer of a prompt at once in [five orders of bank mail](https://github.com/ambujone/promptjit/blob/main/docs/results.md#the-pause-after-too-many-unsure-calls) and all calls were back at the big AI after 12 to 40 calls. The tiny AI had answered 300 calls before the change. It can take longer once it has answered many more because then fewer answers are compared. Check answers yourself where a single wrong one does harm.
 
 **Can several services use one promptjit?** Yes. Give them all the same address. Calls with the same system prompt and model count together and each other prompt is on its own. The big AI gets the key in `key_env` for all of them. With `"key_env": null` each service sends its own key. To tell them apart use [team keys](#share-it-with-a-team).
 
