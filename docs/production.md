@@ -147,7 +147,7 @@ groups:
         for: 10m
       - alert: MovedBack  # all calls of a prompt went back to the big model
         expr: increase(promptjit_moved_back_total[15m]) > 0
-      - alert: Paused  # the big model answers all calls while 150 new messages show if anything changed
+      - alert: Paused  # the big model answers all calls until 150 new messages or 600 calls show if anything changed
         expr: increase(promptjit_paused_total[15m]) > 0
       - alert: SmallModelWrong
         expr: promptjit_checked_error_rate > promptjit_error_limit and promptjit_checked_calls >= 100
@@ -160,7 +160,7 @@ groups:
         expr: sum(delta(promptjit_big_model_spend_dollars[1d])) > 50
 ```
 
-`Paused` needs nothing from you. The big model answers all calls while promptjit looks if the work changed and the small one goes on if it did not. `MovedBack` is no fault. It means that the work changed and that your bill goes up until a new small model is ready.
+`Paused` ends by itself while `train` is in the config. The big model answers all calls while promptjit looks if the work changed and the small one goes on if it did not. Without `train` a pause at the start of promptjit stays until you run the `rollback` command that the start shows. `MovedBack` is no fault. It means that the work changed and that your bill goes up until a new small model is ready.
 
 The metrics do not hold the time that the big model takes. They also leave out errors of private calls and of calls without a fixed prompt or with tools. Watch those in your app or in LiteLLM.
 
