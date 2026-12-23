@@ -24,6 +24,12 @@ You get the most from promptjit when you know where its edges are. This page has
 - An image of your own with frugl and the CUDA toolkit.
 - Nexus Auto with a real key.
 
+## The alarm for unsure calls
+
+This is the first running score of [How it decides](../README.md#how-it-decides).
+
+Too many unsure calls pause the small model. The big model answers all calls from the same call on as without the pause. On mail that did not change the small model then goes on instead of waiting for a new one, so it answered 13,637 of 50,000 calls instead of 6,241 in [five orders of bank mail](results.md#the-pause-after-too-many-unsure-calls).
+
 ## The alarm for new topics
 
 This is the second running score of [How it decides](../README.md#how-it-decides).
@@ -32,9 +38,7 @@ The second running score came later. Its settings are the best of about 25 tried
 
 It was then replayed on recorded answers to consumer complaints. The normal unsure share was set at 64.7% from held-out complaints. The old rules moved back within 100 calls in 6.2% of 500 orders (median 693 calls). With the second score it was all of them (median 25 calls) and none moved back by mistake within 300 calls. The idea for the score came from the report on these same answers. This is a check and not new proof.
 
-The fewer checks came last. With them both replays still moved all calls back within 100 calls in all 500 orders, after 12 and 25 calls (median). On the bank messages it moved back by mistake within 300 normal calls in 2.2% of the orders. An error that grows slowly is noticed later, see [Limits](#limits-of-the-rules).
-
-The pause after too many unsure calls is the newest rule. The big model takes over at the same call as before. On mail that did not change the small model then goes on instead of waiting for a new one, so it answered 13,637 of 50,000 calls instead of 6,241 in [five orders of bank mail](results.md#the-pause-after-too-many-unsure-calls).
+The fewer checks came last. With them both replays still moved all calls back within 100 calls in all 500 orders, after 12 and 25 calls (median). [Replays of the rules](#replays-of-the-rules) has how often that happens by mistake. An error that grows slowly is noticed later, see [Limits](#limits-of-the-rules).
 
 ## Replays of the rules
 
@@ -43,8 +47,8 @@ The pause after too many unsure calls is the newest rule. The big model takes ov
 - It took over in 132, after 750 shadow calls (median). In the other 68 its error could not be shown to be under 5%. With 150 held-out messages to pick the threshold it was the same 132 orders and 600 calls.
 - It then kept 82.5% of calls and 2.2% of those differed from the big model (medians). None of the 132 was over 5%.
 - New kinds of question were noticed after 9 calls (median) and always within 100.
-- With half of the calls in Spanish it noticed within 100 calls in 80.1% of runs.
-- With nothing changed it moved back by mistake within 300 calls in none of 528 runs and within 2,000 calls in 11.4%. Without the [pause](../README.md#how-it-decides) it was 3.0% and 25.6%.
+- With half of the calls in Spanish it noticed within 100 calls in 79.7% of runs.
+- With nothing changed the big model answered all calls by mistake after 300 calls in 1.5% of 528 runs and after 2,000 calls in 13.8%. A pause that still runs counts. Without the [pause](#the-alarm-for-unsure-calls) it was 3.0% and 25.6%.
 
 The alarm levels were picked on these same messages with another model. Expect other numbers on your data.
 

@@ -96,11 +96,14 @@ def turns_bad(bad, seed, good_calls=200, limit=2000):
 
 
 def unchanged(model, seed, calls=300):
-    """The reason of a move back by mistake within `calls` unchanged calls, or None. A pause that ends well is none."""
+    """Why the big model answers all calls by mistake after `calls` unchanged ones, or None.
+
+    A pause that still runs then counts. One that ended with the small model back at work does not.
+    """
     rng = random.Random(seed)
     group = live_group(model, rng)
     play(group, (row for row, _ in zip(traffic(model, rng), range(calls))), rng)
-    return group.moves[-1][2] if group.phase == "waiting" else None
+    return None if group.phase == "live" else group.moves[-1][2]
 
 
 # The recorded answers of a real 0.6B model, see make_recorded.py
@@ -142,7 +145,7 @@ def recorded_change(group, rest, changed, mix, seed, before=300, limit=2000):
 
 
 def recorded_unchanged(group, rest, seed, calls=300):
-    """The same for recorded calls."""
+    """As unchanged(), for recorded calls."""
     rng, group = random.Random(seed), Group.load(json.loads(json.dumps(vars(group))))
     play(group, (rng.choice(rest) for _ in range(calls)), rng)
-    return group.moves[-1][2] if group.phase == "waiting" else None
+    return None if group.phase == "live" else group.moves[-1][2]
