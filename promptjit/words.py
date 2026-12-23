@@ -15,14 +15,13 @@ import sys
 import threading
 import time
 
-from .forecast import MOST, REPEATS, Words
+from .forecast import LABELS, MOST, REPEATS, Words, answers_needed
 from .guard import label, shape
 from .local import LocalError
 from .savings import guess
 from .train import TrainError
 
 FILE = "words.jsonl"  # in the folder of the model: the answers and then one line for each word
-LABELS = 0.95         # share of the answers that must be short lines
 LONGEST = 600         # seconds that a training may take
 
 
@@ -40,6 +39,10 @@ def pairs_of(chats):
         if name is not None:
             found.append((text_of(messages), name))
             spelled[name][text] += 1
+    needed = answers_needed([name for _, name in found]) if len(found) >= LABELS * len(chats) else None
+    if needed and needed[1] > len(found):
+        raise TrainError(f"the big model gave {needed[0]:,} different labels and a word model needs about {REPEATS} answers for each. "
+                         f"It had {len(found):,} to learn from and needs about {needed[1]:,}")
     if len(found) < LABELS * len(chats) or not 2 <= len(spelled) <= len(found) / REPEATS:
         raise TrainError("the answers of this prompt are no labels that come again and again, so no word model fits")
     return [(text, spelled[name].most_common(1)[0][0]) for text, name in found]

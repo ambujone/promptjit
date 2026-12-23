@@ -12,7 +12,7 @@ import json
 import os
 
 from . import COMMAND, prompts, savings
-from .forecast import LIMIT, MOST, forecast
+from .forecast import LIMIT, MOST, REPEATS, answers_needed, forecast
 from .logs import plain
 from .train import AFTER, LATEST
 
@@ -255,6 +255,11 @@ def show_forecast(groups, models, with_cost, out):
         out("wrong: how often its answer was not the one in your log.")
     if not all(found):
         out("cannot tell: too few of its answers come again. This forecast works for short answers that repeat, such as labels.")
+    for g, f in zip(groups, found):
+        needed = None if f else answers_needed([answer.strip().lower() for _, answer in g["answers"].values()])
+        if needed:
+            out(f'"{name(g, models)}" has {needed[0]:,} different labels in {len(g["answers"]):,} messages. '
+                f"About {needed[1]:,} messages would do, {REPEATS} for each label.")
     out("A simple word model learned this on your computer. It is a forecast and no proof. "
         "promptjit tests a tiny AI on new calls and the big model answers every call until it passes.")
     return saved
