@@ -2,7 +2,7 @@
 
 > promptjit is an open source LLM proxy and an add-on for frugl. It moves repeated API calls from a big AI to a small model that you own. frugl trains the small model on your own calls or your own data. You set how many mistakes are okay.
 
-In one live run on 187 real receipts the bill for the big AI fell by 55%. The small model and Claude Opus together got 167 right and Claude Opus alone got 169. In another test on messages from bank customers the small model took 859 of 1,000 from an AI 60 times its size. Other work will give other numbers.
+In one live run on 187 real receipts the bill for the big AI fell by 55%. The small model and Claude Opus together got 167 right and Claude Opus alone got 169. In another test on messages from bank customers the small model took 859 of 1,000 from an AI 60 times its size. These are one run each on public data and other work will give other numbers.
 
 It learns from the big AI's answers and frugl trains a small model on them. The small model answers new messages next to the big one until a test shows that its error is under your limit. Calls that it is not sure about go to the big model and some of its other answers are checked. If too many are unsure or wrong all calls go back.
 
@@ -10,11 +10,12 @@ It needs Python 3.9 or newer. For short answers such as labels it trains a word 
 
 ## Docs
 
-- [promptjit on GitHub](https://github.com/ambujone/promptjit): the README has the setup, the rules and the limits
-- [Test on receipts with a real bill](https://github.com/ambujone/promptjit/blob/main/docs/results.md#test-on-receipts-with-a-real-bill): the 55%, how it was counted and what it does not show
-- [Result of a real run](https://github.com/ambujone/promptjit/blob/main/docs/results.md#result-of-a-real-run): one run on bank messages and what it does not show
-- [Two more tests](https://github.com/ambujone/promptjit/blob/main/docs/more-tests.md): receipts failed and complaints passed three of four marks
+- [promptjit on GitHub](https://github.com/ambujone/promptjit): the README has the setup and the rules
+- [Test on receipts with a real bill](https://github.com/ambujone/promptjit/blob/main/docs/results.md#test-on-receipts-with-a-real-bill): the 55% and how it was counted
+- [Result of a real run](https://github.com/ambujone/promptjit/blob/main/docs/results.md#result-of-a-real-run): one run on bank messages, step by step
+- [Two more tests](https://github.com/ambujone/promptjit/blob/main/docs/more-tests.md): a tiny AI sorted 304 of 600 complaints and none of its answers differed from the big model. An early receipts run is there too
 - [Use it with your app](https://github.com/ambujone/promptjit#use-it-with-your-app): install frugl, download the base model and set up the config
+- [Limits](https://github.com/ambujone/promptjit/blob/main/docs/limits.md): what to plan for
 - [Skill for coding agents](https://github.com/ambujone/promptjit/blob/main/skills/find-repeated-llm-calls/SKILL.md): how an agent checks old logs of LLM calls and says which prompts repeat. It needs no GPU and no API key
 
 ## Demos

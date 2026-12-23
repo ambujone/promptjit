@@ -1,6 +1,6 @@
 # Run promptjit with no internet
 
-promptjit makes no outside calls except to the big model that you set. On a machine with no way out the big model has to run in your own network too. Everything else can be copied in once.
+You can keep every call inside your own network. promptjit makes no outside calls except to the big model that you set. Run that one on your own server and copy everything else in once.
 
 ## What to copy in
 

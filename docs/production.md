@@ -1,8 +1,8 @@
 # Run promptjit for your team
 
-What to put in front, what to back up, what your app sees when something is down and which numbers to watch. The end of the page lists what is missing.
+Your whole team can use one promptjit. This page helps you to keep it safe and running: what to put in front, what to back up, what your app sees when something is down and which numbers to watch.
 
-[In front](#what-to-put-in-front) · [Backup](#backup-and-restore) · [Upgrade](#upgrade) · [When something is down](#when-something-is-down) · [Alerts](#what-to-watch) · [Load](#how-much-load-it-takes) · [What is missing](#what-is-missing)
+[In front](#what-to-put-in-front) · [Backup](#backup-and-restore) · [Upgrade](#upgrade) · [When something is down](#when-something-is-down) · [Alerts](#what-to-watch) · [Load](#how-much-load-it-takes) · [Plan for](#what-to-plan-for)
 
 ## Before you start
 
@@ -197,7 +197,7 @@ Now a call waits as long as the small model would still answer before the big mo
 
 The log grew by about 1.7 KB for each call with a prompt of 1,200 characters. `keep_days` removes old text.
 
-## What is missing
+## What to plan for
 
 - **One promptjit for each state folder.** Two cannot share a log and no second one takes over by itself. The direct route stands in for it.
 - **No waiting for running calls at a stop.** They break off as described above.
