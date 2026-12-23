@@ -52,7 +52,8 @@ def moved(version, phase, before, reason, group, now):
     elif phase in STARTED:
         version.update(status=STARTED[phase], reason=None)
     elif phase == "waiting" and before in ("shadow", "pending"):
-        version.update(status="refused" if reason.startswith("refused") else "stopped", reason=reason)
+        status = next((s for s in ("refused", "moved back") if reason.startswith(s)), "stopped")
+        version.update(status=status, reason=reason)
 
 
 def stop(version, status, reason, group, now):

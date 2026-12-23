@@ -45,6 +45,10 @@ def play(path=FILE, watch=lambda phase, call, group: None):
             rng.checked = key is not None
             if group.live(epoch, doubt, rng) == "check":
                 group.check(epoch, key, wrong)
+            if group.paused:  # the run is older than the pause, so it has no small answers to compare. It moved back at this call
+                group.moves.pop()
+                group.epoch -= 1
+                group.stop("moved back: too many unsure calls")
         watch(phase, call, group)
         if number in models:  # its held-out calls gave this threshold
             group.new_model("recorded", [["held out", models[number], False]])

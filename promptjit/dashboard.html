@@ -166,7 +166,7 @@ footer a { color: inherit; }
       <div class="chart" id="error-chart" tabindex="0" role="img" aria-label="Checked error and how high it could be against your limit, by call number. The table below has the numbers."></div>
       <p class="soft">The small model takes over when the whole band is under your limit. That last test is stricter (98.75%). Then the count starts again, so the band is wide until enough answers are checked.
         <span id="over"></span>
-        The calls move back when too many are unsure, when it gives too many answers that it never gave in its trial, when too many of the last 20 checks are wrong or when the checked error is over the limit.</p>
+        When too many calls are unsure the big model answers all of them until 150 new messages show whether anything changed. The calls move back when something did, when it gives too many answers that it never gave in its trial, when too many of the last 20 checks are wrong or when the checked error is over the limit.</p>
     </section>
     <section class="card">
       <h2>When the calls moved</h2>
@@ -210,7 +210,7 @@ function row(cells, parent) {
 function words(move, before) {
   if (move.note) return move.note;
   if (move.phase === "live") return "Moved to the small model";
-  if (move.phase === "shadow") return "Trial of a small model starts";
+  if (move.phase === "shadow") return before && before.phase === "live" && move.reason.startsWith("paused") ? "Paused to compare the small model on new messages" : "Trial of a small model starts";
   if (move.phase === "pending") return "The small model passed its trial and waits for approval";
   return before && before.phase === "live" ? "Moved back to the big model" : "The big model answers all calls";
 }
@@ -392,6 +392,8 @@ function show() {
   $("phase").textContent = now.phase === "live" ? "The small model" : "The big model";
   $("phase").className = now.phase === "live" ? "value small" : "value big";
   const wordModel = !data.replay && group.model_kind === "words" && ["shadow", "pending", "live"].includes(now.phase);
+  const last = group.moves[group.moves.length - 1];
+  if (last && last.reason.startsWith("paused")) more.shadow = "The small model was unsure more often, so it is compared on new messages. It goes on if nothing changed.";
   $("phase-more").textContent = more[now.phase] + (wordModel ? " It is a word model that needs no GPU." : "");
   const job = data.replay ? null : group.training;
   if (job && ["queued", "preparing", "training", "testing"].includes(job.state))

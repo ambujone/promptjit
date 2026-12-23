@@ -719,7 +719,7 @@ class Proxy:
             return
         if not self.own:
             entry.answered.add(key)
-        if entry.group.phase != "waiting":
+        if entry.group.phase != "waiting" and not entry.group.paused:  # the messages of a pause count for the next training
             entry.before_wait = len(entry.answered)
         if entry.busy():
             return
@@ -804,7 +804,7 @@ class Proxy:
                 with self._by_hand(name, entry, event="rollback", team=team):
                     entry.held = group.approval = True
                     if group.phase in ("shadow", "pending", "live"):
-                        group.stop("moved back to the big model by hand" if group.phase == "live" else "stopped by hand before it served")
+                        group.stop("moved back to the big model by hand" if group.phase == "live" or group.paused else "stopped by hand before it served")
                     else:
                         self._line(entry, "rollback", group=name, version=None, before=group.phase, phase=group.phase,
                                    reason="the next model waits for approval", team=team)
