@@ -255,6 +255,9 @@ class Checking(Files):
         self.assertEqual(text[-3:], ["You pay about $73.00 a year now. About $73.00 of that could move to a tiny AI of your own.",  # $4 in 20 days
                                      "  It assumes that every day of the year is like the 20 days in this log.",
                                      "  Not taken off: your machine and the checks, which send about one in ten of the moved calls to the big model too."])
+        broken = dict(chat("x", model="m"), usage=dict(prompt_tokens=10, completion_tokens=2, cost=0.01), created="1970-01-01T00:00:00")
+        text = self.report(calls(20) + [broken])  # one broken time does not spread the log over 56 years
+        self.assertIn("like the 20 days in this log.", text[-2])
         text = self.report(calls(0.5) + [chat("x")])  # half a day says little about a year
         self.assertIn("You paid about $4.00 for the calls in this log. About $4.00 of that", text[-4])
         self.assertIn("Add --days 30", text[-3])
