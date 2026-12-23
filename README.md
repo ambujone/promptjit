@@ -44,7 +44,7 @@ These are examples on real public data and not customers. The bills are one live
 
 The $10,560 is an example: $2,000 a month for 12 months with 80% of it the same type of task and 55% saved on that part as in the receipts test. [Put in your own bill](https://ambujone.github.io/promptjit/#bill).
 
-**On this page:** [Quickstarts](#quickstarts) · [How it works](#how-it-works) · [Set it up](#use-it-with-your-app) · [Claude](#use-it-with-claude) · [LiteLLM](#use-it-with-litellm) · [Teams](#share-it-with-a-team) · [Docker](#run-it-in-docker) · [Approve and roll back](#control-which-model-serves) · [Savings](#what-it-saves) · [Privacy](#what-promptjit-keeps) · [Status and metrics](#status) · [Tests](https://github.com/ambujone/promptjit/blob/main/docs/results.md) · [Good to know](#limits)
+**On this page:** [Quickstarts](#quickstarts) · [How it works](#how-it-works) · [Set it up](#use-it-with-your-app) · [Claude](#use-it-with-claude) · [LiteLLM](#use-it-with-litellm) · [Teams](#share-it-with-a-team) · [Docker](#run-it-in-docker) · [Approve and roll back](#control-which-model-serves) · [Savings](#what-it-saves) · [Privacy](#what-promptjit-keeps) · [Status and metrics](#status) · [Tests](https://github.com/ambujone/promptjit/blob/main/docs/results.md) · [Good to know](#good-to-know)
 
 ## Quickstarts
 
@@ -871,11 +871,11 @@ python3 -m tests.make_site                          # the recorded results of th
 
 The recorded answers come from a Qwen3-0.6B that was trained with frugl to sort bank messages. [What 200 random orders of them show](https://github.com/ambujone/promptjit/blob/main/docs/limits.md#replays-of-the-rules).
 
-## Limits
+## Good to know
 
 - The log in `~/.promptjit/calls.db` holds your prompts and answers after redaction. See [What promptjit keeps](#what-promptjit-keeps). Your API key is never sent to the small model.
 - Without team keys every program on your computer can use promptjit. See [Share it with a team](#share-it-with-a-team).
-- An error that grows slowly is often noticed only after more than 300 calls. For work where a mistake is costly set a low `limit` and look at the dashboard.
+- For work where a mistake is costly set a low `limit` and look at the dashboard.
 
 [All limits](https://github.com/ambujone/promptjit/blob/main/docs/limits.md) has the details for planning.
 
