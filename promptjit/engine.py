@@ -10,7 +10,8 @@ A group goes through these phases:
   live     the small model answers the calls it is sure about
 
 Too many unsure calls are often chance and not a change. So they only pause the small model: the group is in the shadow phase again and
-the big model answers. After PICK new messages the model serves again if it is as sure and as right as before. Else the calls stay back.
+the big model answers. After PICK new messages, or PAUSE_CALLS calls when they repeat, the model serves again if it is as sure and as
+right as before. Else the calls stay back.
 
 "doubt" is about the chance that the small model would have written another answer. A call is sure
 when its doubt is at most the threshold. An answer that fails the guard has infinite doubt.
@@ -32,6 +33,7 @@ ODDS, ALARM = 3, 7.0       # unsure calls: normal odds against three times the o
 NEW_SHARE, NEW_ALARM = 0.3, 11.0  # answers not given in the trial: the share that the second CUSUM looks for, its alarm level
 NEW_RISK = 0.01            # the normal share of such answers is their upper bound at this risk
 PAUSE_ODDS = 3 ** 0.5      # after a pause: more unsure calls than these odds against the normal ones are a change, halfway to ODDS
+PAUSE_CALLS = 600          # a pause ends after this many compared calls when most of them are copies of the same few messages
 RECENT, LOOK_EVERY = 500, 100  # compare the error of the last 500 checks with the limit every 100 checks
 POINT_EVERY = 10     # calls between two points of the dashboard's charts
 
@@ -158,7 +160,7 @@ class Group:
             return
         self.samples = (self.samples + [[key, doubt, wrong]])[-KEEP:]
         if self.paused:
-            return self._after_pause() if self._sure(math.inf).separate >= PICK else None
+            return self._after_pause() if len(self.samples) >= PAUSE_CALLS or self._sure(math.inf).separate >= PICK else None
         if label is not None:
             self.answers[label] = self.answers.get(label, 0) + 1
         need = PICK if self.threshold is None else CONFIRM[self.tests]
