@@ -228,22 +228,52 @@ class WithoutFrugl(Sorting):
         self.assertEqual(self.send(530, 560), 0)
 
     def test_a_new_topic_goes_back_and_a_new_model_learns_it(self):
-        self.serve(train=dict(again_after=100))
+        self.serve(train=dict(again_after=250))
         first = self.group()["model"]
         i = 1000
         while self.group()["phase"] == "live":
             self.assertLess(i, 1100)
             self.send(i, i + 1, lambda i: f"visa {self.word(i)}")
             i += 1
-        self.assertIn("too many unsure calls", self.group()["moves"][-1]["reason"])
+        self.assertIn("paused: too many unsure calls", self.group()["moves"][-1]["reason"])
+        self.assertEqual(self.send(i, i + 150, lambda i: f"visa {self.word(i)}"), 0)  # compared with the big model
+        i += 150
+        self.assertEqual(self.group()["moves"][-1]["reason"], "moved back: too many unsure calls")
         training = self.group()["training"]
-        self.assertIn(training["need"] - training["answers"], range(98, 101))
+        self.assertIn(training["need"] - training["answers"], range(98, 101))  # the messages of the pause count
         self.send(i, i + 110, lambda i: f"visa {self.word(i)}")
         self.wait(lambda: self.group()["model"] != first, 30)
         self.wait(self.small_runs)
         self.send(2000, 2400, lambda i: f"{(*KINDS, 'visa')[i % 4]} {self.word(i)}")
         self.assertEqual(self.group()["phase"], "live")
         self.assertTrue(self.answer(f"visa {self.word(3000)}")[1])
+
+    def test_a_few_unsure_calls_pause_and_the_same_model_goes_on(self):
+        self.serve()
+        before, versions = self.group(), self.cli("models").stdout
+        i = 1000
+        while self.group()["phase"] == "live":
+            self.assertLess(i, 1100)
+            self.send(i, i + 1, lambda i: f"visa {self.word(i)}")
+            i += 1
+        self.assertEqual((self.group()["phase"], self.group()["moves"][-1]["reason"][:7]), ("shadow", "paused:"))
+        self.assertEqual(self.send(2000, 2100), 0)  # the big model answers while they are compared
+        self.send(2100, 2180)
+        after = self.group()
+        self.assertEqual((after["phase"], after["model"], after["training"]["state"]), ("live", before["model"], before["training"]["state"]))
+        self.assertEqual(self.cli("models").stdout.count("version"), versions.count("version"))
+        self.assertGreater(self.send(2200, 2230), 25)
+
+    def test_a_pause_that_a_person_ends_is_a_move_back_by_hand(self):
+        self.serve()
+        i = 1000
+        while self.group()["phase"] == "live":
+            self.assertLess(i, 1100)
+            self.send(i, i + 1, lambda i: f"visa {self.word(i)}")
+            i += 1
+        self.assertEqual(self.cli("rollback", self.group()["id"], "--to", "big").returncode, 0)
+        self.assertEqual((self.group()["phase"], self.group()["moves"][-1]["reason"]), ("waiting", "moved back to the big model by hand"))
+        self.assertEqual(self.send(2000, 2020), 0)
 
     def test_free_text_is_refused_and_the_big_model_goes_on(self):
         self.start()

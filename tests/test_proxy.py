@@ -886,6 +886,15 @@ class Training(ProxyTest):
             self.send(i, i + 1)
             self.wait(lambda: (g := self.group())["phase"] == "live" or g["shadow_progress"]["calls"] > before)
 
+    def stays_unsure(self, i):
+        """Sends unsure calls after a pause until all calls moved back. Returns the number of the next message."""
+        end = i + 2000  # a call that comes while the small model is busy is not compared
+        while self.group()["phase"] == "shadow":
+            self.assertLess(i, end)
+            self.send(i, i + 1, " unsure")
+            i += 1
+        return i
+
     def ends(self, state):
         self.wait(lambda: self.group()["training"]["state"] in ("swapped in", "refused", "failed", "stopped"), 30)
         training = self.group()["training"]
@@ -1007,6 +1016,8 @@ class Training(ProxyTest):
         while self.group()["phase"] == "live":
             self.answer(self.word(i) + " unsure")
             i += 1
+        i = self.stays_unsure(i)
+        self.assertEqual(self.group()["phase"], "waiting")
         self.send(i, i + 60)  # the answers of the big model start no training after the move back
         training = self.group()["training"]
         self.assertEqual((training["state"], training["answers"], training["need"]), ("swapped in", 310, 360))
@@ -1101,8 +1112,9 @@ class Training(ProxyTest):
             i += 1
         training = self.group()["training"]
         self.assertEqual(training["state"], "swapped in")
-        self.assertIn(training["need"] - training["answers"], range(40, 50))  # 50 new messages since the move back
-        self.send(i, i + 60)
+        self.assertIn(training["need"] - training["answers"], range(40, 50))  # 50 new messages since the pause
+        self.stays_unsure(i)  # so all calls move back and it trains
+        self.assertIn("moved back: too many unsure calls", [m["reason"] for m in self.group()["moves"]])
         self.wait(lambda: self.group()["model"] != first, 30)
         self.assertTrue(os.path.isdir(first))
 
@@ -1649,13 +1661,13 @@ class FullDisk(unittest.TestCase):
             proxy.chat(body, {}, App)
             group = next(iter(proxy.entries.values())).group
             group.go_live(-1, 0.1)
-            group.score = 100  # one more unsure call moves it back
+            group.score = 100  # one more unsure call pauses it
             with mock.patch("os.fsync", side_effect=OSError("disk is full")):
                 proxy.chat(body, {}, App)
-            self.assertEqual((App.answered, group.phase), (4, "waiting"))
+            self.assertEqual((App.answered, group.phase), (4, "shadow"))
             proxy.chat(body, {}, App)  # the disk has room again
             with open(os.path.join(folder, "audit.jsonl")) as f:
-                self.assertEqual([json.loads(line)["phase"] for line in f], ["shadow", "live", "waiting"])
+                self.assertEqual([json.loads(line)["phase"] for line in f], ["shadow", "live", "shadow"])
             self.assertEqual(verify(os.path.join(folder, "audit.jsonl"))[2], [])
 
 

@@ -114,13 +114,61 @@ class Live(unittest.TestCase):
         self.assertEqual(group.live(group.epoch, 0.4, SKIP), "local")
         self.assertEqual(group.live(group.epoch, 0.4, CHECK), "check")
 
-    def test_too_many_unsure_calls_move_back(self):
-        group, calls = serving(), 0
+    def paused(self, **more):
+        group, calls = serving(**more), 0
         while group.phase == "live":
             calls += 1
             self.assertEqual(group.live(group.epoch, 9, SKIP), "big")
+        self.assertEqual((group.phase, group.moves[-1][2].split(":")[0]), ("shadow", "paused"))
+        return group, calls
+
+    def compare(self, group, unsure, wrong=0, name="n"):
+        """150 new messages after a pause. The first ones are unsure and the last ones are wrong."""
+        for i in range(150):
+            self.assertEqual((group.phase, group.live(group.epoch, 0.1, SKIP)), ("shadow", "big"))
+            group.shadow(group.epoch, f"{name}{i}", 9 if i < unsure else 0.1, i >= 150 - wrong)
+
+    def test_too_many_unsure_calls_pause_at_once_and_unchanged_messages_go_on(self):
+        group, calls = self.paused()
         self.assertEqual(calls, 8)
-        self.assertIn("unsure", group.moves[-1][2])
+        group.shadow(group.epoch, "a", 0.1, False)
+        self.assertEqual(group.report()["shadow_progress"], dict(step="confirm", separate=1, need=150, calls=1))
+        group.samples = []
+        self.compare(group, unsure=15)
+        self.assertEqual((group.phase, group.threshold, group.paused), ("live", 0.5, False))
+
+    def test_after_a_pause_more_unsure_calls_or_wrong_answers_move_back(self):
+        for unsure, wrong, reason in ((40, 0, "too many unsure calls"), (15, 7, "wrong too often")):
+            group, _ = self.paused()
+            self.compare(group, unsure, wrong)
+            self.assertEqual(group.phase, "waiting")
+            self.assertRegex(group.moves[-1][2], f"^moved back: .*{reason}|^moved back: {reason}")
+
+    def test_a_slow_change_cannot_raise_the_normal_share(self):
+        group, _ = self.paused(unsure=0.3)
+        for name, unsure, phase in (("a", 60, "live"), ("b", 63, "live"), ("c", 70, "waiting")):
+            self.compare(group, unsure, name=name)
+            self.assertEqual((group.phase, group.normal), (phase, 0.3))
+            while group.phase == "live":
+                group.live(group.epoch, 9, SKIP)
+
+    def test_the_checks_before_a_pause_still_count_after_it(self):
+        group = serving()
+        for i in range(4):
+            group.check(group.epoch, f"w{i}", True)
+        while group.phase == "live":
+            group.live(group.epoch, 9, SKIP)
+        self.compare(group, unsure=15)
+        self.assertEqual(group.phase, "live")
+        group.check(group.epoch, "w", True)
+        self.assertEqual(group.phase, "waiting")
+
+    def test_a_pause_of_a_group_from_an_older_promptjit(self):
+        state = {k: v for k, v in vars(serving()).items() if k not in ("normal", "paused")}
+        group = Group.load(state)
+        while group.phase == "live":
+            group.live(group.epoch, 9, SKIP)
+        self.compare(Group.load(json.loads(json.dumps(vars(group)))), unsure=15)
 
     def test_a_wrong_check_starts_a_few_more_and_five_move_back(self):
         group = serving()

@@ -9,6 +9,9 @@ A group goes through these phases:
   pending  it passed the trial and waits for a person to approve it. The big model answers
   live     the small model answers the calls it is sure about
 
+Too many unsure calls are often chance and not a change. So they only pause the small model: the group is in the shadow phase again and
+the big model answers. After PICK new messages the model serves again if it is as sure and as right as before. Else the calls stay back.
+
 "doubt" is about the chance that the small model would have written another answer. A call is sure
 when its doubt is at most the threshold. An answer that fails the guard has infinite doubt.
 """
@@ -28,6 +31,7 @@ WINDOW, WINDOW_RISK = 20, 0.003  # move back at more wrong ones in the last 20 c
 ODDS, ALARM = 3, 7.0       # unsure calls: normal odds against three times the odds, alarm level of the CUSUM
 NEW_SHARE, NEW_ALARM = 0.3, 11.0  # answers not given in the trial: the share that the second CUSUM looks for, its alarm level
 NEW_RISK = 0.01            # the normal share of such answers is their upper bound at this risk
+PAUSE_ODDS = 3 ** 0.5      # after a pause: more unsure calls than these odds against the normal ones are a change, halfway to ODDS
 RECENT, LOOK_EVERY = 500, 100  # compare the error of the last 500 checks with the limit every 100 checks
 POINT_EVERY = 10     # calls between two points of the dashboard's charts
 
@@ -101,6 +105,7 @@ class Group:
         self.new, self.new_score = None, 0.0  # the watch on new answers, off until a model goes live
         self.check_fails = self.check_wait = 0  # failed checks in a row and local answers to wait before the next check
         self.proved = False                 # the checks since the takeover prove that the error is under the limit
+        self.normal = None                  # the share of unsure calls in the trial of the model that serves
         self.approval = False               # a model that passes its trial waits for approve()
         self.pending = None                 # [threshold, unsure share, answers] of the model that waits
         self._start_shadow()
@@ -118,6 +123,7 @@ class Group:
         self.threshold = None  # picked first, then tested on new calls
         self.tests = 0         # tests done so far
         self.proof = None      # the numbers that let it take over
+        self.paused = False    # it served and is compared again after too many unsure calls
 
     def _move(self, phase, reason):
         self.phase, self.epoch = phase, self.epoch + 1
@@ -152,6 +158,8 @@ class Group:
         if self.phase != "shadow" or epoch != self.epoch:
             return
         self.samples = (self.samples + [[key, doubt, wrong]])[-KEEP:]
+        if self.paused:
+            return self._after_pause() if self._sure(math.inf).separate >= PICK else None
         if label is not None:
             self.answers[label] = self.answers.get(label, 0) + 1
         need = PICK if self.threshold is None else CONFIRM[self.tests]
@@ -201,6 +209,29 @@ class Group:
         elif self.tests == len(CONFIRM):
             self._move("waiting", "refused: its error is not shown to be under the limit")
 
+    def _pause(self):
+        """The big model answers all calls while the small one shows on new messages if anything changed."""
+        if self.normal is None:  # it went live in an older promptjit
+            self.normal = self.unsure
+        self.paused, self.samples, self.old = True, [], []
+        self._move("shadow", "paused: too many unsure calls, so it is compared on new messages first")
+
+    def _after_pause(self):
+        """Serve again when the share of unsure calls is near the normal one and the error of the sure ones is under the limit."""
+        self.paused = False
+        sure = self._sure(self.threshold)
+        unsure = 1 - sure.calls / len(self.samples)
+        most = PAUSE_ODDS * self.normal / (1 - self.normal)
+        if unsure > most / (1 + most):
+            self._move("waiting", "moved back: too many unsure calls")
+        elif sure.rate > self.limit:
+            self._move("waiting", "moved back: wrong too often after too many unsure calls")
+        else:
+            normal, checks, checked = self.normal, self.checks, self.checked
+            self.go_live(self.threshold, max(self.unsure, unsure), self.answers, "nothing changed: it is as sure and as right as before")
+            # What it got wrong before the pause still counts. The share of the trial stays the measure, so a slow change cannot raise it.
+            self.normal, self.checks, self.checked = normal, checks, checked
+
     # Live phase
 
     def approve(self):
@@ -216,6 +247,7 @@ class Group:
 
     def stop(self, reason):
         """All calls go to the big model until a new model passes its trial."""
+        self.paused = False
         self._move("waiting", reason)
 
     def go_live(self, threshold, unsure, answers=None, reason="the upper bound of its error is under the limit"):
@@ -225,9 +257,9 @@ class Group:
         A new kind of message often gets such answers. Its normal share is the answers seen once over all
         (Good-Turing), taken high. When it is not well under NEW_SHARE, as for free text, the watch is off.
         """
-        self.threshold, self.pending = threshold, None
+        self.threshold, self.pending, self.paused = threshold, None, False
         self.samples, self.old = [], []
-        self.unsure = min(0.98, max(0.02, unsure))
+        self.unsure = self.normal = min(0.98, max(0.02, unsure))
         self.score = 0.0   # CUSUM over the unsure calls
         self.answers = dict(answers or {})
         calls = sum(self.answers.values())
@@ -259,7 +291,7 @@ class Group:
         if label is not None and self.new is not None:
             self.new_score = cusum(self.new_score, label not in self.answers, self.new, NEW_SHARE)
         if self.score >= ALARM:
-            self._move("waiting", "moved back: too many unsure calls")
+            self._pause()
         elif self.new_score >= NEW_ALARM:
             self._move("waiting", "moved back: too many answers that it never gave in its trial")
         if not sure or self.phase != "live":
@@ -306,7 +338,7 @@ class Group:
         if shadow:
             all_calls = self._sure(math.inf)
             picked = self.threshold is not None
-            need = CONFIRM[self.tests] if picked else PICK
+            need = CONFIRM[self.tests] if picked and not self.paused else PICK
             progress = dict(step="confirm" if picked else "pick", separate=all_calls.separate, need=need, calls=all_calls.calls)
             if picked and self.samples:
                 error = self._sure(self.threshold)

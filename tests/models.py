@@ -79,8 +79,11 @@ def live_group(model, rng):
             return group
 
 
+OFF = ("shadow", "waiting")  # the big model answers every call: paused to compare or moved back
+
+
 def turns_bad(bad, seed, good_calls=200, limit=2000):
-    """Calls until the move back after the model turned bad, with the reason. None if that was before the change."""
+    """Calls until the big model answered all of them after the model turned bad, with the reason."""
     rng = random.Random(seed)
     while True:
         group = live_group(good, rng)
@@ -88,16 +91,16 @@ def turns_bad(bad, seed, good_calls=200, limit=2000):
         play(group, (next(calls) for _ in range(good_calls)), rng)
         if group.phase == "live":
             break
-    used, let_through = play(group, (row for row, _ in zip(traffic(bad, rng), range(limit))), rng)
-    return (used if group.phase == "waiting" else limit + 1), group.moves[-1][2], let_through
+    used, let_through = play(group, (row for row, _ in zip(traffic(bad, rng), range(limit))), rng, stop=OFF)
+    return (used if group.phase != "live" else limit + 1), group.moves[-1][2], let_through
 
 
 def unchanged(model, seed, calls=300):
-    """The reason of a move back by mistake within `calls` unchanged calls, or None."""
+    """The reason of a move back by mistake within `calls` unchanged calls, or None. A pause that ends well is none."""
     rng = random.Random(seed)
     group = live_group(model, rng)
     play(group, (row for row, _ in zip(traffic(model, rng), range(calls))), rng)
-    return None if group.phase == "live" else group.moves[-1][2]
+    return group.moves[-1][2] if group.phase == "waiting" else None
 
 
 # The recorded answers of a real 0.6B model, see make_recorded.py
@@ -123,7 +126,7 @@ def recorded_start(home, seed, held_out=False, limit=0.05):
 
 
 def recorded_change(group, rest, changed, mix, seed, before=300, limit=2000):
-    """Replays unchanged calls, then changed ones. Returns calls until the move back and the reason.
+    """Replays unchanged calls, then changed ones. Returns calls until the big model answered all of them and the reason.
 
     Replays that move back before the change are drawn again, as in the first test.
     """
@@ -134,12 +137,12 @@ def recorded_change(group, rest, changed, mix, seed, before=300, limit=2000):
         if group.phase == "live":
             break
     calls = (rng.choice(changed) if rng.random() < mix else rng.choice(rest) for _ in range(limit))
-    used, _ = play(group, calls, rng)
-    return (used if group.phase == "waiting" else limit + 1), group.moves[-1][2]
+    used, _ = play(group, calls, rng, stop=OFF)
+    return (used if group.phase != "live" else limit + 1), group.moves[-1][2]
 
 
 def recorded_unchanged(group, rest, seed, calls=300):
     """The same for recorded calls."""
     rng, group = random.Random(seed), Group.load(json.loads(json.dumps(vars(group))))
     play(group, (rng.choice(rest) for _ in range(calls)), rng)
-    return None if group.phase == "live" else group.moves[-1][2]
+    return group.moves[-1][2] if group.phase == "waiting" else None
