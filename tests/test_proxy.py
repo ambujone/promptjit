@@ -1,7 +1,9 @@
 """The whole proxy over real sockets, with a made-up big model and tests/fake_frugl.py as the local server."""
+import contextlib
 import hashlib
 import http.client
 import http.server
+import io
 import json
 import os
 import shutil
@@ -769,6 +771,17 @@ class BigModel(ProxyTest):
         big = self.group()["big_model"]
         self.assertEqual(big["cut_off"], 40)
         self.assertEqual(big["note"], "40 of the last 50 answers were cut off. Raise max_tokens in your app.")
+
+    def test_a_client_that_hangs_up_leaves_no_traceback_and_a_bug_does(self):
+        server = LocalServer(("127.0.0.1", 0), None)
+        self.addCleanup(server.server_close)
+        for error, shown in ((ConnectionResetError, False), (BrokenPipeError, False), (ValueError, True)):
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                try:
+                    raise error("gone")
+                except error:
+                    server.handle_error(None, ("127.0.0.1", 1))
+            self.assertEqual("Traceback" in err.getvalue(), shown)
 
     def test_a_big_model_that_fails_checks_is_not_hammered(self):
         self.start()
