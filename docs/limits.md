@@ -38,7 +38,7 @@ The second running score came later. Its settings are the best of about 25 tried
 
 It was then replayed on recorded answers to consumer complaints. The normal unsure share was set at 64.7% from held-out complaints. The old rules moved back within 100 calls in 6.2% of 500 orders (median 693 calls). With the second score it was all of them (median 25 calls) and none moved back by mistake within 300 calls. The idea for the score came from the report on these same answers. This is a check and not new proof.
 
-The fewer checks came last. With them both replays still moved all calls back within 100 calls in all 500 orders, after 12 and 25 calls (median). [Replays of the rules](#replays-of-the-rules) has how often that happens by mistake. An error that grows slowly is noticed later, see [Limits](#limits-of-the-rules).
+The fewer checks came last. With them both replays still moved all calls back within 100 calls in all 500 orders, after 12 and 25 calls (median). How often the big model takes over by mistake is under [Replays of the rules](#replays-of-the-rules). An error that grows slowly is noticed later, see [Limits](#limits-of-the-rules).
 
 ## Replays of the rules
 
