@@ -96,7 +96,7 @@ To try it without a log of your own use the made-up calls of a shop that come wi
 promptjit check --sample
 ```
 
-You see which prompts repeat, what they cost and how many of those calls a tiny AI could take. The last line says what you pay in a year and how much of it could move. If your log has no costs add `--price IN OUT` with the dollars for one million tokens. Nothing is sent anywhere.
+You see which prompts repeat, what they cost and how many of those calls a tiny AI could take. The last line says what you pay in a year and how much of it could move. If your log has no costs or no dates it prints the command to run again with your price and your number of days. Nothing is sent anywhere.
 
 ### Find out what you lose every month
 
@@ -219,7 +219,7 @@ If the log has token counts but no costs give the price of your big model in dol
 promptjit check --price 2.50 10 calls.jsonl
 ```
 
-A year needs to know how many days your log holds. `check` takes them from the times in it. If it has none or holds less than a day add the days yourself, such as `--days 30`. The money counts all calls at the cost in the log or at the price that you give, so give a lower price for batches or if much of your input is cached. What could move comes from the forecast of your three busiest prompts that could train.
+A year needs to know how many days your log holds. `check` takes them from the times in it. If it has none or holds less than a day `check` never guesses. It prints the command to run again with your number of days, such as `--days 30`. The money counts all calls at the cost in the log or at the price that you give, so give a lower price for batches or if much of your input is cached. What could move comes from the forecast of your three busiest prompts that could train.
 
 This is a forecast. The proof comes from the trial on new calls, which every tiny AI has to pass before it gets work.
 

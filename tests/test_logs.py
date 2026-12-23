@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 from promptjit import prompts
-from promptjit.check import EXAMPLE, check, grouped, load
+from promptjit.check import EXAMPLE, SAMPLE, check, files, grouped, load
 from promptjit.forecast import LIMIT, forecast
 from promptjit.logs import plain, read
 from promptjit.store import Store
@@ -259,13 +259,32 @@ class Checking(Files):
         text = self.report(calls(20) + [broken])  # one broken time does not spread the log over 56 years
         self.assertIn("like the 20 days in this log.", text[-2])
         text = self.report(calls(0.5) + [chat("x")])  # half a day says little about a year
-        self.assertIn("You paid about $4.00 for the calls in this log. About $4.00 of that", text[-4])
-        self.assertIn("Add --days 30", text[-3])
-        self.assertEqual(text[-1], "  1 call had no cost and is not counted.")
+        self.assertIn("You paid about $4.00 for the calls in this log. About $4.00 of that", text[-5])
+        self.assertEqual(text[-3], "  1 call had no cost and is not counted.")
+        self.assertEqual(text[-2], "This log holds less than a day, so there is no sum for a year. Run it again with your number of days in place of 30:")
+        self.assertRegex(text[-1], r"^  python3 -m promptjit check --days 30 \S+calls.jsonl$")
         text = self.report(calls(0.5, tools=[{}]), days=2)
         self.assertEqual(text[-2:], ["You pay about $730 a year now. This check found nothing that could move yet.",
                                      "  It assumes that every day of the year is like the 2 days in this log."])
-        self.assertNotIn("You pa", "\n".join(self.report([chat(word(i)) for i in range(400)])))  # no price is known
+
+    def test_the_command_that_gives_the_year(self):
+        def last(price=None, **more):
+            text = self.report([dict(chat(word(i)), **{k: v(i) for k, v in more.items()}) for i in range(400)], price)
+            self.assertNotIn("a year now", "\n".join(text))
+            return text[-2], text[-1].replace(self.folder.name + os.sep, "").strip()
+        days = dict(time=lambda i: 1766000000 + i * 3600)
+        says, again = last()
+        self.assertIn("in place of 2.50 and 10 and your number of days in place of 30:", says)
+        self.assertEqual(again, "python3 -m promptjit check --price 2.50 10 --days 30 calls.jsonl")
+        says, again = last(**days)
+        self.assertNotIn("days", says)
+        self.assertEqual(again, "python3 -m promptjit check --price 2.50 10 calls.jsonl")
+        says, again = last(dict(input=250.0, output=0.4))
+        self.assertIn("This log does not say how many days it holds, so there is no sum for a year.", says)
+        self.assertEqual(again, "python3 -m promptjit check --price 250 0.4 --days 30 calls.jsonl")
+        self.assertIn(" --price 2.50 10 --days 7 ", self.report([chat("x")], days=7)[-1])
+        self.assertEqual(files(["a b.jsonl", "c.jsonl"]), '"a b.jsonl" c.jsonl')
+        self.assertEqual(files([SAMPLE]), "--sample")
 
     def test_groups_as_the_proxy_does(self):
         calls, _ = self.read(self.write("calls.jsonl", [chat("Hi, I am Anna. Card 1"), chat("Hi, I am Bob. Card 2", model="m"), chat("Hi", tools=[{}])]))
