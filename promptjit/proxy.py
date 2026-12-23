@@ -933,6 +933,8 @@ class Proxy:
             held_out = dict(calls=len(results), wrong=sum(w for _, _, w in results))
             files, model = local.version(), settings.model_id(local)
             with self.lock:
+                if entry.group.pick(results, aim) is None:
+                    aim = AIM  # no threshold is that strict. The trial still has to prove this one
                 good = entry.group.pick(results, aim) is not None
                 made.update(held_out=held_out, imported=sum(key in imported for key, _, _ in rows),
                             own=sum(key in own for key, _, _ in rows), learn_from="own" if self.own else "all")

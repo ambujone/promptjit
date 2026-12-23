@@ -16,6 +16,7 @@ from promptjit.proxy import Entry, Proxy, Settings
 from promptjit.train import TrainError
 from promptjit.words import FILE, WordModel, WordTrainer, lines, pairs_of
 from . import test_proxy
+from .measure_orders import Run
 from .test_proxy import EMAIL, HERE, KEY, SYSTEM, ProxyTest
 
 KINDS = ("refund", "card", "transfer")
@@ -138,6 +139,18 @@ class WhenToTrain(unittest.TestCase):
         self.assertEqual(queued("live", 1998, state="swapped in", messages=300), [])
         self.assertEqual([queued(phase, 1999, state="swapped in", messages=300) for phase in ("shadow", "pending", "live")], [[{}]] * 3)
         proxy.close()
+
+
+class ManyOldAnswers(unittest.TestCase):
+    def test_when_no_threshold_is_strict_enough_the_usual_one_goes_on_trial(self):
+        rows = [(f"{KINDS[i % 3]} {ProxyTest.word(self, i)}", KINDS[i % 3]) for i in range(2060)]
+        with tempfile.TemporaryDirectory() as folder, mock.patch("promptjit.proxy.SURE_AIM", -1), mock.patch("sys.argv", ["", "config.json"]):
+            run = Run(folder, SYSTEM, 1, rows[:2000])
+            for row in rows[2000:]:
+                run.send(*row)
+            self.assertEqual(run.entry.group.phase, "shadow")
+            self.assertEqual(run.entry.versions[0]["training"]["held_out"], dict(calls=200, wrong=0))
+            run.proxy.close()
 
 
 class Sorting(ProxyTest):

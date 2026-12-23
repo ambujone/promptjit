@@ -602,9 +602,9 @@ promptjit my-config.json train "bank messages"
 The command talks to the promptjit that is running. These are the steps:
 
 1. It takes the logged calls with the big model's answers and the imported ones. With `"learn_from": "own"` it takes your own records and nothing else. Answers that fail your check are left out.
-2. It holds out every other one of the latest 300 new messages. A word model with more than 1,500 imported messages holds out a tenth as many as were imported, up to 400. Imported calls count as older than the live ones. Near-identical copies of a message stay on one side.
+2. It holds out every other one of the latest 300 new messages. A word model with 1,510 imported messages or more holds out a tenth as many as were imported, up to 400. Imported calls count as older than the live ones. Near-identical copies of a message stay on one side.
 3. frugl trains on the rest for three rounds (LoRA with rank 16). The longest 1% of the calls are left out because they make every step slower.
-4. The new model goes to a new folder in `~/.promptjit/models`. It answers the held-out messages and these pick the threshold. With more than 150 of them the threshold is stricter, so the trial is shorter. If no threshold fits the model is refused and nothing changes.
+4. The new model goes to a new folder in `~/.promptjit/models`. It answers the held-out messages and these pick the threshold. With more than 150 of them a stricter threshold comes first, so the trial is shorter. If none is strict enough the usual one is tried. If no threshold fits the model is refused and nothing changes.
 5. The new model starts next to the old one and takes its place. The old server stops after the calls that it is answering. Then the shadow phase tests the new model on new messages.
 
 One training runs at a time and the app is served meanwhile. After a move back the next training starts with 500 new messages (`again_after`). After a refused model it waits for twice as many messages as before. After an error it shows the reason on the dashboard and waits for your command. If you stop promptjit in the middle the training starts from zero next time.
