@@ -121,8 +121,9 @@ class Config(unittest.TestCase):
 
     def test_team_keys_need_the_big_models_own_key_and_a_spend_cap_needs_a_price(self):
         big = dict(base_url="http://127.0.0.1:1/v1", model="m", key_env=None)
-        with self.assertRaisesRegex(ValueError, "team_keys needs the big model's key"):
-            build(dict(state_dir="state", big_model=big, team_keys="teams.txt"), self.folder.name)
+        for key_env, message in ((None, "goes on to the big model$"), ("NO_KEY_HERE", "NO_KEY_HERE is not set here. Run export NO_KEY_HERE=")):
+            with self.subTest(key_env), self.assertRaisesRegex(ValueError, "team_keys needs the big model's key .*" + message):
+                build(dict(state_dir="state", big_model=dict(big, key_env=key_env), team_keys="teams.txt"), self.folder.name)
         priced = dict(big, price=dict(input=1, output=1))
         for wrong, message in ((dict(spend_per_day=5), "spend_per_day needs big_model.price"),
                                (dict(spend_per_day=0, big_model=priced), "spend_per_day must be a number of dollars"),

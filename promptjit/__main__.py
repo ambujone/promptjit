@@ -200,7 +200,8 @@ def build(config, folder, admins=()):
     hourly = hourly if hourly is None else money(hourly, "local_cost_per_hour")
     key = read_key(key_env, path(big["key_file"]) if big.get("key_file") else None)
     if config.get("team_keys") and not key:
-        raise ValueError("team_keys needs the big model's key in key_env or key_file, so that no team key goes on to the big model")
+        raise ValueError("team_keys needs the big model's key in key_env or key_file, so that no team key goes on to the big model" +
+                         (f". {key_env} is not set here. Run export {key_env}=... and start again" if key_env else ""))
     spend = config.get("spend_per_day")
     if spend is not None and (type(spend) not in (int, float) or spend <= 0):
         raise ValueError("spend_per_day must be a number of dollars, more than 0")
