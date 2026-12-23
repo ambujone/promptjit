@@ -5,7 +5,7 @@ import random
 import tempfile
 import unittest
 
-from promptjit.engine import BURST, CHECK_RATE, FEW, PROVED_RATE, Group, Tally, too_many, upper_bound
+from promptjit.engine import BURST, CHECK_RATE, FEW, PAUSE_CALLS, PROVED_RATE, Group, Tally, too_many, upper_bound
 from promptjit.replay import play, read
 
 
@@ -143,6 +143,16 @@ class Live(unittest.TestCase):
             self.compare(group, unsure, wrong)
             self.assertEqual(group.phase, "waiting")
             self.assertRegex(group.moves[-1][2], f"^moved back: .*{reason}|^moved back: {reason}")
+
+    def test_a_flood_of_the_same_messages_cannot_keep_it_paused(self):
+        for doubt, wrong, phase, reason in ((0.1, 0, "live", "nothing changed"), (9, 0, "waiting", "moved back: too many unsure calls"),
+                                            (0.1, 31, "waiting", "moved back: wrong too often")):
+            group, _ = self.paused()
+            for i in range(PAUSE_CALLS):
+                self.assertEqual(group.phase, "shadow")
+                group.shadow(group.epoch, f"copy {i % 3}", doubt, i < wrong)
+            self.assertEqual(group.phase, phase)
+            self.assertIn(reason, group.moves[-1][2])
 
     def test_a_slow_change_cannot_raise_the_normal_share(self):
         group, first = self.paused(unsure=0.3)
