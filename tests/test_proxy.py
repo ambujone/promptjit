@@ -1113,7 +1113,8 @@ class Training(ProxyTest):
         training = self.group()["training"]
         self.assertEqual(training["state"], "swapped in")
         self.assertIn(training["need"] - training["answers"], range(40, 50))  # 50 new messages since the pause
-        self.stays_unsure(i)  # so all calls move back and it trains
+        i = self.stays_unsure(i)  # so all calls move back
+        self.send(i, i + 1)  # the next answer of the big model starts the training
         self.assertIn("moved back: too many unsure calls", [m["reason"] for m in self.group()["moves"]])
         self.wait(lambda: self.group()["model"] != first, 30)
         self.assertTrue(os.path.isdir(first))
