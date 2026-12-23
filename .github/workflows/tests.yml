@@ -93,6 +93,27 @@ jobs:
           test "$(docker exec promptjit id -u)" != 0
           docker stop promptjit
           test "$(docker inspect -f '{{.State.ExitCode}}' promptjit)" = 0
+      - name: The Docker steps of the README lead to a first answer
+        run: |
+          docker rm -f promptjit && docker volume rm promptjit-state
+          python3 -m tests.readme_docker > "$RUNNER_TEMP/steps.sh"
+          cat > "$RUNNER_TEMP/big.py" <<'END'
+          import http.server, json
+          class Big(http.server.BaseHTTPRequestHandler):
+              def do_POST(self):
+                  self.rfile.read(int(self.headers["Content-Length"]))
+                  body = json.dumps(dict(model="big", choices=[dict(index=0, finish_reason="stop", message=dict(role="assistant", content="card"))])).encode()
+                  self.send_response(200)
+                  self.send_header("Content-Type", "application/json")
+                  self.send_header("Content-Length", str(len(body)))
+                  self.end_headers()
+                  self.wfile.write(body)
+          http.server.ThreadingHTTPServer(("0.0.0.0", 8399), Big).serve_forever()
+          END
+          python3 "$RUNNER_TEMP/big.py" &
+          cd "$(mktemp -d)"
+          bash "$RUNNER_TEMP/steps.sh" | tee answer.txt || { docker logs promptjit; exit 1; }
+          grep '"content": *"card"' answer.txt
       - name: Old logs are checked with no network
         run: |
           echo '{"messages": [{"role": "system", "content": "Sort the message."}, {"role": "user", "content": "hello"}, {"role": "assistant", "content": "greeting"}]}' > calls.jsonl
