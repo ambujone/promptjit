@@ -267,6 +267,16 @@ class Checking(Files):
         self.assertEqual(text[-2:], ["You pay about $730 a year now. This check found nothing that could move yet.",
                                      "  It assumes that every day of the year is like the 2 days in this log."])
 
+    def test_tokens_from_the_cache_are_named(self):
+        openai = dict(prompt_tokens=1000, completion_tokens=2, prompt_tokens_details=dict(cached_tokens=750))
+        anthropic = dict(input_tokens=100, cache_creation_input_tokens=150, cache_read_input_tokens=750, output_tokens=2)
+        responses = dict(input_tokens=1000, input_tokens_details=dict(cached_tokens=750), output_tokens=2)
+        for usage in (openai, anthropic, responses):
+            text = "\n".join(self.report([dict(chat(word(i)), usage=usage) for i in range(20)], dict(input=2, output=10), 30))
+            self.assertIn("The big model read 75% of the tokens in from its cache", text)
+        for usage in (dict(openai, cost=0.01), dict(openai, prompt_tokens_details=None)):  # such a cost has the discount
+            self.assertNotIn("cache", "\n".join(self.report([dict(chat(word(i)), usage=usage) for i in range(20)], dict(input=2, output=10), 30)))
+
     def test_the_command_that_gives_the_year(self):
         def last(price=None, **more):
             text = self.report([dict(chat(word(i)), **{k: v(i) for k, v in more.items()}) for i in range(400)], price)
