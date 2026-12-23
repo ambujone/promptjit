@@ -34,6 +34,8 @@ It was then replayed on recorded answers to consumer complaints. The normal unsu
 
 The fewer checks came last. With them both replays still moved all calls back within 100 calls in all 500 orders, after 12 and 25 calls (median). On the bank messages it moved back by mistake within 300 normal calls in 2.2% of the orders. An error that grows slowly is noticed later, see [Limits](#limits-of-the-rules).
 
+The pause after too many unsure calls is the newest rule. The big model takes over at the same call as before. On mail that did not change the small model then goes on instead of waiting for a new one, so it answered 13,637 of 50,000 calls instead of 6,241 in [five orders of bank mail](results.md#the-pause-after-too-many-unsure-calls).
+
 ## Replays of the rules
 
 `tests/data/bank_recorded.jsonl` holds the results of a Qwen3-0.6B that was trained with frugl to sort bank messages. In 200 random orders of them:
@@ -42,7 +44,7 @@ The fewer checks came last. With them both replays still moved all calls back wi
 - It then kept 82.5% of calls and 2.2% of those differed from the big model (medians). None of the 132 was over 5%.
 - New kinds of question were noticed after 9 calls (median) and always within 100.
 - With half of the calls in Spanish it noticed within 100 calls in 80.1% of runs.
-- With nothing changed it moved back by mistake within 300 calls in 3.0% of runs and within 2,000 calls in 25.6%.
+- With nothing changed it moved back by mistake within 300 calls in none of 528 runs and within 2,000 calls in 11.4%. Without the [pause](../README.md#how-it-decides) it was 3.0% and 25.6%.
 
 The alarm levels were picked on these same messages with another model. Expect other numbers on your data.
 

@@ -154,11 +154,11 @@ promptjit my-config.json --approve manual
 
 **Does the pilot cost extra calls to the big AI?** No. promptjit asks the big AI once for each call of your app, in the trial too. When it checks an answer of the tiny AI that is also one call for one call. Only a call that fails in [Claude's cached format](#use-it-with-claude) is sent again.
 
-**How long until the first work moves?** It depends on your number of calls. In [our test on bank mail](https://github.com/ambujone/promptjit/blob/main/docs/results.md#word-models-in-many-orders) with 77 labels a word model took over after 3,268 to 6,012 calls. Import [your old logs](#check-your-old-logs) and it can learn before the first new call comes. Then it takes its test on new calls.
+**How long until the first work moves?** It depends on your number of calls. In [our test on bank mail](https://github.com/ambujone/promptjit/blob/main/docs/results.md#word-models-in-many-orders) with 77 labels a word model took over after 3,268 to 6,020 calls in 11 of 14 orders. The other three needed almost 10,000 or more. Import [your old logs](#check-your-old-logs) and it can learn before the first new call comes. Then it takes its test on new calls.
 
 **How much could it take?** [`check`](#check-your-old-logs) gives a forecast for each of your own prompts in about a minute. The dashboard then counts what you save.
 
-**Which prompts fit?** Prompts that answer with one label out of a list, such as the kind of a mail. A word model learns them with no GPU from about ten answers for each label. With frugl and a GPU a tiny AI also learns [other answers](#let-the-tiny-ai-take-over), such as the fields of an invoice as JSON.
+**Which prompts fit?** Prompts that answer with one label out of a list, such as the kind of a mail. A word model learns them with no GPU from about ten answers for each label. With frugl and a GPU a tiny AI also learns [other answers](#let-the-tiny-ai-take-over), such as the fields of an invoice as JSON. When no tiny AI gets under your limit the big AI keeps the prompt.
 
 **Who sees my data?** Only your computer and the big AI that you use now. promptjit sends nothing to us. It keeps the calls in `~/.promptjit` on your disk. It takes out the email addresses, phone numbers, card numbers and IBANs that it finds. Names and street addresses stay in. See [What promptjit keeps](#what-promptjit-keeps) and [SECURITY.md](https://github.com/ambujone/promptjit/blob/main/SECURITY.md).
 
@@ -180,6 +180,8 @@ rm -r ~/.promptjit
 ```
 
 **What happens when promptjit dies?** Its log and the tiny AI are still there when it starts again. Until then your app gets connection errors, so let systemd, launchd or Docker start it. OpenAI's client tries again twice by itself. In our test we killed promptjit under load and started it a second later: 1,198 of 1,200 calls got their answer. With [LiteLLM](#use-it-with-litellm) in front the calls go straight to the big AI in the meantime. [When something is down](https://github.com/ambujone/promptjit/blob/main/docs/production.md#when-something-is-down) lists the other cases.
+
+**What if a new kind of message comes?** The tiny AI is unsure more often then. The big AI answers all calls at once while promptjit compares the tiny AI on 150 new messages. If nothing changed it goes on. Else the big AI keeps the work until a new tiny AI has learned the new kind and passed the trial.
 
 **What if the right answers change?** promptjit compares some answers of the tiny AI with the big AI and moves all calls back when too many differ. We changed every right answer of a prompt at once and all calls were back at the big AI after 66 calls. Check answers yourself where a single wrong one does harm.
 
@@ -691,7 +693,7 @@ The Python file may define `check(messages, answer)` and `same(messages, small, 
 
 **Live phase.** The small model answers the calls it is sure about. A random 10% of them also go to the big model to compare. It is 3% once these checks prove that the error is under your limit, so a good tiny AI costs you less over time. All calls move back when one of these happens:
 
-- Too many calls are unsure. This is a running score and needs no checks.
+- Too many calls are unsure. This is a running score and needs no checks. It can also happen by chance, so this one is a pause first: the big model answers all calls and the small one answers 150 new messages next to it. It goes on if it is about as sure as in its trial and its error is under the limit. Else the calls stay with the big model.
 - Too many answers are ones that the small model never gave in its trial. A new kind of message often gets them. This is a second running score. It counts only short answers such as labels and is off for free text.
 - Too many of the last 20 checks are wrong: 5 for a limit of 5% and 7 for 10%. After one wrong check the next 5 local answers are checked too and after two close together the next 20.
 - The checked error is over the limit. This is looked at every 100 checks.
@@ -894,7 +896,7 @@ The total has the first six fields of `money` only. The cost of 1,000 calls and 
 | `promptjit_error_limit` | the `limit` |
 | `promptjit_checked_calls`, `promptjit_checked_error_rate`, `promptjit_checked_error_bound` | `calls`, `rate` and `bound` of `checked_error` |
 | `promptjit_unsure_share` | `unsure_share` |
-| `promptjit_moved_back_total` | how often all calls of the group went back to the big model |
+| `promptjit_moved_back_total` | how often all calls of the group went back to the big model. A [pause](#how-it-decides) that ends well does not count |
 | `promptjit_training_state` | 1 for the `state` of the last training |
 | `promptjit_big_model_tokens_total` | the big model's tokens by `kind`: `input` or `output` |
 | `promptjit_big_model_cached_tokens_total` | the input tokens that the big model read from its cache or wrote to it by `kind`: `read` or `write` |
