@@ -210,6 +210,11 @@ class Reading(Files):
         calls, broken = self.read(self.write("calls.jsonl", ["[1, 2]\n", chat("x")]))  # lines whose first one is a list
         self.assertEqual((len(calls), len(broken)), (1, 1))
 
+    def test_a_file_from_windows_starts_with_a_mark(self):
+        for lines in ([chat("x"), chat("y")], [[chat("x"), chat("y")]]):
+            calls, broken = self.read(self.write("calls.jsonl", ["\ufeff" + json.dumps(lines[0]) + "\n"] + lines[1:]))
+            self.assertEqual(([c.answer for c in calls], broken), (["a", "a"], []))
+
     def test_gzip(self):
         calls, _ = self.read(self.write("calls.jsonl.gz", [chat("x")], gzip.open))
         self.assertEqual(calls[0].answer, "a")

@@ -43,7 +43,7 @@ def read(paths, broken):
     batch, answers, seen, steps = {}, {}, set(), 0
     for path in paths:
         opener = gzip.open if path.endswith(".gz") else open
-        with opener(path, "rt", encoding="utf-8", errors="replace") as f:
+        with opener(path, "rt", encoding="utf-8-sig", errors="replace") as f:  # Windows tools put a mark at the start
             for where, record in _records(f, path, broken):
                 if not isinstance(record, dict):
                     broken.append(f"{where}: not a JSON object")
