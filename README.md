@@ -564,28 +564,55 @@ With nginx it is `proxy_pass http://127.0.0.1:8400;` in a `location /` block of 
 
 ## Run it in Docker
 
-The image holds the proxy alone. It passes calls on to the big model, logs them and shows on the dashboard which prompts repeat. It has no frugl, so the only small model that it can make is a [word model](#start-with-a-word-model). Each release is published for amd64 and arm64 as `ghcr.io/ambujone/promptjit`, with its version such as `:0.3.2` and as `:latest`. To build it yourself get this repo and write `promptjit` where the commands below say `ghcr.io/ambujone/promptjit`:
+You get the proxy, the dashboard and [word models](#start-with-a-word-model) that sort messages on your processor. Each release is published for amd64 and arm64 as `ghcr.io/ambujone/promptjit`, with its version such as `:0.3.4` and as `:latest`.
+
+1. Make a folder with the config and a key for your app. `base_url` and `model` are the address and the name of the big AI that you use now:
 
 ```
-git clone https://github.com/ambujone/promptjit
-cd promptjit
-docker build -t promptjit .
+mkdir -p config
+cat > config/config.json <<'END'
+{
+  "train": {},
+  "port": 8400,
+  "team_keys": "teams.txt",
+  "big_model": {"base_url": "https://openrouter.ai/api/v1", "model": "openai/gpt-4o-mini", "key_env": "BIG_MODEL_API_KEY"}
+}
+END
+APP_KEY=pj-$(openssl rand -hex 24)
+echo "my-app $APP_KEY" > config/teams.txt
+echo "The key of your app: $APP_KEY"
 ```
 
-Put your config and the [team keys](#share-it-with-a-team) in a folder `config`, as `config.json` and `teams.txt`. The config needs `"team_keys": "teams.txt"` because the container listens on all its addresses. Without team keys promptjit does not start. Leave out the `base` of `train` and the `model` of each group and keep the port 8400. The container runs as user 10001 and not as root. Let only that user read the files, set your key and start it:
+2. Let only the user of the container read the files, set the key of your big AI and start it:
 
 ```
-export BIG_MODEL_API_KEY=...
 chmod 700 config && chmod 600 config/*
 sudo chown -R 10001 config
-docker run -d --name promptjit -p 127.0.0.1:8400:8400 \
+export BIG_MODEL_API_KEY=...
+docker run -d --name promptjit --restart unless-stopped -p 127.0.0.1:8400:8400 \
   -v "$PWD/config:/config:ro" \
   -v promptjit-state:/home/promptjit/.promptjit \
   -e BIG_MODEL_API_KEY \
   ghcr.io/ambujone/promptjit
 ```
 
-Your app uses `http://127.0.0.1:8400/v1` with its team key. Only this computer reaches it. For other computers put a server with TLS in front as in [Share it with a team](#share-it-with-a-team). The volume `promptjit-state` keeps the log when the container is replaced. Docker asks `/healthz` every 30 seconds. If nothing answers `docker logs promptjit` says why.
+3. Send a first call:
+
+```
+curl http://127.0.0.1:8400/v1/chat/completions -H "Authorization: Bearer $APP_KEY" -H "Content-Type: application/json" -d '{"messages": [
+  {"role": "system", "content": "Sort the message into card, refund or delivery."},
+  {"role": "user", "content": "I lost my card"}]}'
+```
+
+4. Open http://127.0.0.1:8400 and put in the key of your app. In your app the address is `http://127.0.0.1:8400/v1` and the API key is the key of your app.
+
+- The container listens on all its addresses, so it starts only with [team keys](#share-it-with-a-team). It runs as user 10001 and not as root.
+- Only this computer reaches it. For other computers put a server with TLS in front as in [Share it with a team](#share-it-with-a-team).
+- The volume `promptjit-state` keeps the log and the word models when the container is replaced. Docker starts promptjit again after a crash or a restart of the computer.
+- `docker logs promptjit` shows what it says. Docker also asks `/healthz` every 30 seconds.
+- A big AI on this computer has the address `http://host.docker.internal:PORT/v1`. On Linux add `--add-host host.docker.internal:host-gateway` to `docker run`.
+- Keep the port 8400. Leave out the `base` of `train` and the `model` of each group, because those need frugl.
+- Take the `train` line out and the big AI answers every call. The dashboard then shows which prompts repeat.
 
 The same image checks old logs with no network:
 
@@ -593,7 +620,15 @@ The same image checks old logs with no network:
 docker run --rm --network none -v "$PWD:/logs:ro" ghcr.io/ambujone/promptjit check /logs/calls.jsonl
 ```
 
-To train and run a small model promptjit starts frugl itself. So frugl has to be where promptjit runs. Run promptjit on the host as in [Use it with your app](#use-it-with-your-app). Or build an image of your own with promptjit, frugl, a C compiler and the `ps` command. For an NVIDIA GPU start from an image with the CUDA toolkit because frugl needs `nvcc`. Run it with `--gpus all`. That needs NVIDIA's Container Toolkit on the host.
+To build the image yourself get this repo and write `promptjit` where the commands above say `ghcr.io/ambujone/promptjit`:
+
+```
+git clone https://github.com/ambujone/promptjit
+cd promptjit
+docker build -t promptjit .
+```
+
+A tiny AI that frugl trains [understands more](#let-the-tiny-ai-take-over). promptjit starts frugl itself, so frugl has to be where promptjit runs. Run promptjit on the host as in [Use it with your app](#use-it-with-your-app). Or build an image of your own with promptjit, frugl, a C compiler and the `ps` command. For an NVIDIA GPU start from an image with the CUDA toolkit because frugl needs `nvcc`. Run it with `--gpus all`. That needs NVIDIA's Container Toolkit on the host.
 
 To run promptjit with no internet see [the offline guide](https://github.com/ambujone/promptjit/blob/main/docs/offline.md).
 

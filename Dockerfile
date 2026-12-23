@@ -1,5 +1,5 @@
-# The proxy alone. It passes calls on to the big model, logs them and shows which prompts repeat.
-# It has no frugl. It trains and serves no small model. See "Run it in Docker" in README.md.
+# The proxy, the dashboard and word models. It passes calls on to the big model, logs them and shows which prompts repeat.
+# It has no frugl. See "Run it in Docker" in README.md.
 FROM python:3.13-slim
 
 RUN useradd --create-home --uid 10001 promptjit \

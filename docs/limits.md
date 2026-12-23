@@ -20,7 +20,6 @@ You get the most from promptjit when you know where its edges are. This page has
 
 ## Not tried yet
 
-- A word model inside the Docker image.
 - An image of your own with frugl and the CUDA toolkit.
 - Nexus Auto with a real key.
 
