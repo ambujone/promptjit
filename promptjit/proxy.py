@@ -24,6 +24,7 @@ from . import COMMAND, marks, ops, prompts, savings, versions
 from .access import Access, Spend
 from .audit import Audit
 from .big import NOT_PASSED, PRIVATE, answer_of
+from .check import count
 from .engine import Group
 from .guard import label, shape, unnumbered
 from .local import TIMES, LocalError, OldFrugl
@@ -752,7 +753,9 @@ class Proxy:
             names = ", ".join(f"{n} ({e.settings.name})" if e.settings.name else n for n, e in self.entries.items())
             raise ValueError(f'there is no group "{wanted}", give one id or name of: {names}. A group has a name only if the config gives it one')
         if len(found) != 1:
-            raise ValueError(f"{len(found)} groups fit, give one id of: {', '.join(found)}")
+            found.sort(key=lambda n: -self.entries[n].group.calls)
+            each = [f"{n} ({count(self.entries[n].group.calls, 'call')}, {' '.join(self._name(self.entries[n]).split())[:40]})" for n in found]
+            raise ValueError(f"{len(found)} groups fit, give one id of: {', '.join(each)}")
         if self.entries[found[0]].settings.private:
             raise ValueError("this group is private, so promptjit does not train on it and no small model serves it")
         return found[0], self.entries[found[0]]

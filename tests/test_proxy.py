@@ -1133,7 +1133,7 @@ class Training(ProxyTest):
         self.start(after=10000)
         self.assertIn("there is no group yet", self.command().stderr)
         self.send(0, 20)
-        self.assertIn("2 groups", self.command_error_with_two_groups())
+        self.assertRegex(self.command_error_with_two_groups(), r"2 groups fit, give one id of: \w+ \(20 calls, sorting\), \w+ \(1 call, ")
         self.assertRegex(self.command("bank messages").stderr, r'there is no group "bank messages", give one id or name of: \w+ \(sorting\), \w+\. ')
         self.assertIn("is queued", self.command("sorting").stdout)
         self.assertIn("too few", self.ends("failed")["error"])
