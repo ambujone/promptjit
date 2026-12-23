@@ -88,7 +88,7 @@ def main(args=None):
     except OSError as e:
         print(f"promptjit: port {port} cannot be used ({e.strerror or e}). The demo takes a free one instead", file=sys.stderr)
         server = serve(0)
-    print(f"a replay of a recorded run is at http://127.0.0.1:{server.server_port}, Ctrl-C stops it", flush=True)
+    print(f"Watch a tiny AI take over the work: http://127.0.0.1:{server.server_port}\nThis is a replay of a recorded run. Ctrl-C stops it", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
