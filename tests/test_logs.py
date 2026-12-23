@@ -7,8 +7,10 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 from promptjit import prompts
+from promptjit.__main__ import new
 from promptjit.check import EXAMPLE, SAMPLE, check, files, grouped, load
 from promptjit.forecast import LIMIT, forecast
 from promptjit.logs import Call, plain, read
@@ -448,6 +450,10 @@ class Command(Files):
         with open(os.path.join(self.folder.name, "my-config.json")) as f:
             self.assertEqual(json.load(f)["big_model"], dict(base_url="https://api.openai.com/v1", model="gpt-x", key_env="BIG_MODEL_API_KEY"))
         self.assertIn("is here already", run("new", "https://api.openai.com/v1", "other").stderr)
+
+    def test_a_first_config_in_a_folder_that_cannot_be_written(self):
+        with mock.patch("builtins.open", side_effect=PermissionError), self.assertRaisesRegex(ValueError, "cannot be written in this folder"):
+            new(["https://api.openai.com/v1", "gpt-x"])
 
     def test_an_import_says_how_to_train_on_the_answers(self):
         config = self.write("my-config.json", [json.dumps(dict(state_dir="state", big_model=dict(base_url="http://127.0.0.1:1/v1", model="m", key_env=None)))])

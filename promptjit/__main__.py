@@ -530,6 +530,8 @@ def new(args):
             f.write(json.dumps(config, indent=2) + "\n")
     except FileExistsError:
         raise ValueError("my-config.json is here already. Change it by hand or move it away first") from None
+    except PermissionError:
+        raise ValueError(f"{CONFIG} cannot be written in this folder. Run it in a folder of your own") from None
     print(f"Wrote my-config.json. Now set your key and start promptjit:\n\n  export BIG_MODEL_API_KEY=...\n  {COMMAND} my-config.json\n\n"
           "Then point your app at http://127.0.0.1:8400/v1")
 
@@ -723,7 +725,7 @@ def main():
     here = "127.0.0.1" if host in ("0.0.0.0", "::") else where  # a browser cannot open every address at once
     print(f"promptjit at http://{where}:{server.server_port}/v1, dashboard at http://{here}:{server.server_port}, Ctrl-C stops it", flush=True)
     if access.keys:
-        print(f"Each call needs the key of one of the {len(access.keys)} teams in {config['team_keys']}", flush=True)
+        print(f"Each call needs the key of a team in {config['team_keys']}", flush=True)
         print(f"Only these may train, approve and roll back: {', '.join(access.admins)}" if access.admins else
               "Every team may train, approve and roll back. To limit that put the word admin after a key", flush=True)
     if why:
