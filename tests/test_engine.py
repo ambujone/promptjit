@@ -5,7 +5,7 @@ import random
 import tempfile
 import unittest
 
-from promptjit.engine import BURST, CHECK_RATE, FEW, PAUSE_CALLS, PROVED_RATE, Group, Tally, too_many, upper_bound
+from promptjit.engine import AIM, BURST, CHECK_RATE, FEW, PAUSE_CALLS, PROVED_RATE, SURE_AIM, Group, Tally, too_many, upper_bound
 from promptjit.replay import play, read
 
 
@@ -68,6 +68,18 @@ class Shadow(unittest.TestCase):
         for i in range(150):
             group.shadow(group.epoch, f"b{i}", 0.1, False)
         self.assertEqual((group.phase, group.proof["separate"]), ("live", 150))
+
+    def test_a_lower_aim_picks_a_stricter_threshold(self):
+        held_out = [(f"a{i}", i / 400, i in (150, 160, 170, 250, 300, 350, 399)) for i in range(400)]
+        kept = []
+        for aim in (AIM, SURE_AIM):
+            group = shadowing()
+            group.new_model("m", held_out, aim=aim)
+            self.assertEqual((group.phase, group.tests), ("shadow", 0))  # it still has to pass the whole trial
+            wrong = [w for _, d, w in held_out if d <= group.threshold]
+            self.assertLessEqual(sum(wrong) / len(wrong), 0.05 * aim)
+            kept.append(len(wrong))
+        self.assertLess(kept[1], kept[0])
 
     def test_held_out_calls_pick_the_threshold_and_are_no_proof(self):
         held_out = [(f"a{i}", 0.1 if i < 140 else 0.9, i >= 140) for i in range(150)]

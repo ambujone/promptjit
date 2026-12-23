@@ -25,11 +25,11 @@ from .access import Access, Spend
 from .audit import Audit
 from .big import NOT_PASSED, PRIVATE, answer_of
 from .check import count
-from .engine import Group
+from .engine import AIM, SURE_AIM, Group
 from .guard import label, shape, unnumbered
 from .local import TIMES, LocalError, OldFrugl
 from .redact import Redactor
-from .train import LATEST, TrainError, split
+from .train import LATEST, TrainError, held_of, split
 from .words import WordModel
 
 MAX_SHADOW_JOBS = 64  # more shadow calls than this may not wait for the small model. The rest is not compared
@@ -911,7 +911,9 @@ class Proxy:
         report(state="preparing")
         rows = [(key, json.loads(request), answer) for key, request, answer in rows]
         rows = [(key, r, a) for key, r, a in rows if settings.guard.ok(r["messages"], a, shapes)]
-        rows, held_out = split(rows, "separate own records" if self.own else "separate messages")
+        held = held_of(len({key for key, _, _ in rows} & imported)) if words else LATEST // 2  # frugl answers one held-out call at a time
+        rows, held_out = split(rows, "separate own records" if self.own else "separate messages", held)
+        aim = SURE_AIM if held > LATEST // 2 else AIM
         chats = [settings.small(r)["messages"] + [dict(role="assistant", content=a)] for _, r, a in rows]
         with self.lock:
             number = versions.next_number(entry.versions)
@@ -924,7 +926,7 @@ class Proxy:
             held_out = dict(calls=len(results), wrong=sum(w for _, _, w in results))
             files, model = local.version(), settings.model_id(local)
             with self.lock:
-                good = entry.group.pick(results) is not None
+                good = entry.group.pick(results, aim) is not None
                 made.update(held_out=held_out, imported=sum(key in imported for key, _, _ in rows),
                             own=sum(key in own for key, _, _ in rows), learn_from="own" if self.own else "all")
                 version = versions.add(entry.versions, number, folder, files, "trained", os.path.join(folder, "report"), training=made)
@@ -937,7 +939,7 @@ class Proxy:
                     self._leave(entry, f"version {number} is on trial")
                     entry.local, entry.files, entry.trained = local, files, folder
                     # Old logs are never proof in the trial, even the messages that the training left out
-                    entry.group.new_model(model, results, {key for key, _, _ in rows} | imported)
+                    entry.group.new_model(model, results, {key for key, _, _ in rows} | imported, aim)
             return dict(state="swapped in" if good else "refused", messages=messages, own=self.own, held_out=held_out)
 
     @contextlib.contextmanager
