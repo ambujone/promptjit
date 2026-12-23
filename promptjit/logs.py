@@ -20,6 +20,7 @@ import datetime
 import gzip
 import json
 import re
+import time
 
 from .big import answer_of, cut_think
 from .claude import ENDS
@@ -29,6 +30,7 @@ from .savings import cost_of
 # request: the call as the app sent it. answer: the whole text answer or None.
 # usage: {"prompt_tokens", "completion_tokens"} and cost: dollars. time: seconds since 1970. Each is None if the log has none.
 Call = collections.namedtuple("Call", "request answer usage cost time", defaults=[None])
+OLDEST = 1577836800  # 2020-01-01: no log of these APIs is older, so an older time is a broken one
 TIMES = ("startTime", "start_time", "request_created_at", "created_at", "created", "timestamp", "time")  # their names in the logs
 
 
@@ -256,15 +258,19 @@ def _answer(response):
 
 
 def _time(record):
-    """When a call started, in seconds since 1970, from the first field that holds a time. A time zone is not looked at. None if there is none."""
+    """When a call started, in seconds since 1970, from the first field that holds a time. A time zone is not looked at.
+    None if there is none or it is before 2020 or after tomorrow, so that one broken time cannot spread the log over years."""
     for value in (record.get(name) for name in TIMES) if isinstance(record, dict) else ():
         try:
             if isinstance(value, str):  # such as 2026-12-01T10:00:00.123Z
-                return datetime.datetime.fromisoformat(value[:19]).replace(tzinfo=datetime.timezone.utc).timestamp()
-            if type(value) in (int, float) and 1e9 < value < 1e13:
-                return value / 1000 if value > 1e11 else value
+                at = datetime.datetime.fromisoformat(value[:19]).replace(tzinfo=datetime.timezone.utc).timestamp()
+            elif type(value) in (int, float) and 1e9 < value < 1e13:
+                at = value / 1000 if value > 1e11 else value
+            else:
+                continue
         except ValueError:
-            pass
+            continue
+        return at if OLDEST <= at <= time.time() + 86400 else None
     return None
 
 
