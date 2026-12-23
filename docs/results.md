@@ -105,13 +105,40 @@ One run on 2026-12-21 sent recorded public data through promptjit one call at a 
 
 ### Word models in many orders
 
-On 2026-12-23 promptjit 0.3.2 got two public sorting jobs in random orders with `"train": {}` and a limit of 5%. A made-up big model gave the label of the data as its answer. Nothing was tuned on these runs.
+On 2026-12-23 promptjit got two public sorting jobs in random orders with `"train": {}` and a limit of 5%. A made-up big model gave the label of the data as its answer.
 
 | the work | orders | calls | when a word model first took over | what it answered of all calls | those that differ |
 |---|---|---|---|---|---|
-| mail of bank customers (Banking77), 77 labels | 5 | 10,000 each | after 4,959 to 6,012 calls | 397 to 2,357 | 133 of 6,241 (2.1%) |
-| requests to an assistant (CLINC150), 150 labels | 3 | 12,000 each | after 2,705 to 4,964 calls | 2,276 to 5,464 | 313 of 12,296 (2.5%) |
+| mail of bank customers (Banking77), 77 labels | the first 5 | 10,000 each | after 4,959 to 6,012 calls | 2,519 to 2,993 | 348 of 13,637 (2.6%) |
+| the same mail | 8 more | 10,000 each | after 5,111 to 6,020 calls in 5 of them | 0 to 3,018 | 260 of 12,236 (2.1%) |
+| requests to an assistant (CLINC150), 150 labels | 3 | 12,000 each | after 2,705 to 4,964 calls | 2,276 to 5,336 | 283 of 12,168 (2.3%) |
+
+<sub>In the other three of the 8 orders it took over after 9,942 calls or not within 10,000.</sub>
 
 In one more order the bank mail came over HTTP and the first takeover was after 3,268 calls. In that run every right answer changed at once later. All calls were back at the big model after 66 calls.
 
 <sub>The word model had answered 40 of these 66 calls with the old label.</sub>
+
+### The pause after too many unsure calls
+
+The share of unsure calls goes up and down by chance. The running score that watches it reached its alarm on mail that never changed, so a good word model had to go and a new one had to learn. Now the alarm is a pause: the big model answers all calls and the word model answers 150 new messages next to it. It goes on if nothing changed.
+
+| bank mail that did not change, the first 5 orders | without the pause | with it |
+|---|---|---|
+| calls that the word model answered | 6,241 of 50,000 | 13,637 of 50,000 |
+| those that differ | 133 (2.1%) | 348 (2.6%) |
+| saved of $61.58 at $2.50 and $10 for a million tokens, checks paid | $6.88 (11%) | $15.35 (25%) |
+
+The rule was made after a look at these five orders. In the 8 other orders one had such an alarm and its word model answered 1,949 calls instead of 1,552. In the other seven nothing is different.
+
+Then the mail changed after the word model had served 300 calls, in the same five orders:
+
+| the change | all calls at the big model after | wrong answers until then |
+|---|---|---|
+| half of the calls are of 10 new kinds | 4, 35, 52, 88 and 298 calls | 3, 3, 0, 6 and 7 |
+| every right answer is another one | 12, 20, 24, 35 and 40 calls | 7, 16, 16, 19 and 26 |
+
+With the new kinds this is the same call and the same number of wrong answers as without the pause. No word model came back while the mail stayed changed until a new one had passed its trial.
+
+<sub>A small change is noticed late. With 20% new kinds the word model stayed longer than before in replays: 11% to 12% of the calls got its answer instead of 6% to 7%. About as many of these differed as before, 5% to 7%. Where one wrong answer does harm send the call with `X-Promptjit-Private: 1` and the big model answers it.</sub>
+
