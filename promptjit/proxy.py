@@ -297,6 +297,7 @@ class Proxy:
         self.hot_after, self.model, self.rng = hot_after, model, random.Random(seed)
         self.lock = threading.Lock()  # guards the entries, the store and the counters below
         self.ungrouped = self.private = self.shadow_jobs = 0
+        self.refusal = None  # what is wrong with the last call to the big model of any prompt, if it refused it
         self.shadows, self.checks, self.trainings = ThreadPoolExecutor(1), ThreadPoolExecutor(4), ThreadPoolExecutor(1)
         self.word_trainings = ThreadPoolExecutor(1)  # a word model takes seconds and does not wait for the training of another group
         self.new_local, self.locals = new_local, {}  # the running local servers by model folder
@@ -624,6 +625,7 @@ class Proxy:
 
         def noted(status, answer, model, usage):
             took = time.monotonic() - started
+            self._refusal(status)
             unusable = answer is not None and guard.misfit(request["messages"], answer)
             wrong = None not in (small, answer) and not guard.same(request["messages"], small, answer)
             tokens = savings.tokens(usage, request["messages"], answer) if status == 200 else (None, None, None)
@@ -664,9 +666,14 @@ class Proxy:
 
         def noted(status, answer, model, usage):
             paid = (savings.tokens(usage, request.get("messages"), answer), savings.cost_of(usage), savings.cached(usage)) if status == 200 else ()
+            self._refusal(status)
             with self.lock:
                 self._paid(held, *paid)
         self._forward(app, body, None, held, noted)
+
+    def _refusal(self, status):
+        """Notes whether the big model refused the last call, for the top of the dashboard. A call that works ends the note."""
+        self.refusal = f"The big model refused the last call with error {status}. {REFUSED[status]}" if status in REFUSED else None
 
     @staticmethod
     def _ask_small(settings, local, request, shapes, kept=None, hidden=None, within=None):
@@ -698,6 +705,7 @@ class Proxy:
         """Asks the big model for the answer to a call that the small model answered. held: the number that _hold() gave the check."""
         started = time.monotonic()
         answer, model, usage, status = self.big.ask(request, headers)
+        self._refusal(status)
         took = time.monotonic() - started
         unusable = answer is not None and entry.settings.guard.misfit(request["messages"], answer)
         wrong = answer is not None and not entry.settings.guard.same(request["messages"], small, answer)
@@ -1018,6 +1026,7 @@ class Proxy:
             servers = {l.model: dict(running=l.port is not None, last_line=l.last_line) for l in self.locals.values()}
             changing = prompts.changing([g["calls"] for g in groups])
             return dict(time=time.time(), hot_after=self.hot_after, ungrouped_calls=self.ungrouped, private_calls=self.private,
+                        refused=self.refusal,
                         changing_prompts=dict(calls=changing, note=prompts.CHANGING) if changing else None,
                         local_servers=servers, groups=groups,
                         savings=savings.total([g["savings"] for g in groups], self.price, self.hourly))
