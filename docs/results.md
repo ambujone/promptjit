@@ -1,6 +1,15 @@
-# The tests of promptjit
+# You can move most of a job to a tiny AI
 
-Each test shows its marks, its result and what it does not show. [More tests](more-tests.md) has complaints and a second run on receipts.
+You see here what a tiny AI took over on real public data and what happened to the bill. Every test has its marks, its scores and its limits.
+
+| the work | what the tiny AI took | how it went |
+|---|---|---|
+| [receipts](#test-on-receipts-with-a-real-bill) | 124 of 187 | the bill fell by 55%, with 167 right against 169 for Claude Opus alone |
+| [medical papers](research-lab.md) | 478 of 500 | the bill fell by 79%, with 480 right against 473 for Claude Opus alone |
+| [bank messages](#test-on-messages-that-nobody-had-used-before) | 859 of 1,000 | 3.1% of its answers differed from the big model |
+| [complaints](more-tests.md#complaints-to-one-label) | 304 of 600 | none of its answers differed from the big model |
+
+[Plan with the limits](limits.md) has the edges of the rules.
 
 ## Result of a real run
 
@@ -40,7 +49,7 @@ On the new topic alone the first model is unsure about most messages. It answers
 
 The 500 orders draw from the same 1,300 messages. They are bank messages from 2020 and other data will give other numbers.
 
-Two tests on other work did not pass all their marks. On receipts another small model, trained on the answers of a big one, was too weak and got no calls. On consumer complaints it answered 304 of 600 and none of those differed but the move back was too slow. [Two more tests](more-tests.md) has the numbers and what changed since.
+On consumer complaints a small model answered 304 of 600 and none of those differed. The move back was too slow there and the rule was changed after that. On an earlier receipts test another small model, trained on the answers of a big one, was too weak and got no calls. [Two more tests](more-tests.md) has the numbers.
 
 ## Test on receipts with a real bill
 
