@@ -11,11 +11,11 @@ Do you send the same type of task to a big AI all day? With a bill of $2,000 a m
 **See how much of your work a tiny AI could take.** This reads [your old logs](#check-your-old-logs) on your computer and sends nothing anywhere. It takes about a minute and needs no GPU:
 
 ```
-brew install ambujone/tap/promptjit
+pip install promptjit
 promptjit check calls.jsonl
 ```
 
-You have no log at hand? `promptjit check --sample` shows it on made-up calls.
+You have no log at hand? `promptjit check --sample` shows it on made-up calls. There are [other ways to install it](#quickstarts).
 
 **[Quickstarts](#quickstarts)** · **[See what you lose without it](https://ambujone.github.io/promptjit/#bill)** · [Watch the work move](https://ambujone.github.io/promptjit/#demo) · [Check your old logs](#check-your-old-logs) · [Train it on your own records](#train-it-on-your-own-records) · [Use it with your app](#use-it-with-your-app) · [Run it for your team](https://github.com/ambujone/promptjit/blob/main/docs/production.md)
 
@@ -66,7 +66,7 @@ Or use [Homebrew](https://brew.sh). It also works where pip says `externally-man
 brew install ambujone/tap/promptjit
 ```
 
-Without Homebrew use [uv](https://docs.astral.sh/uv/getting-started/installation/): `uv tool install git+https://github.com/ambujone/promptjit`. Or clone this repo and write `python3 -m promptjit` where this page says `promptjit`. pip, uv and a clone need only Python 3.9 or newer.
+Without Homebrew use [uv](https://docs.astral.sh/uv/getting-started/installation/): `uv tool install promptjit`. Or clone this repo and write `python3 -m promptjit` where this page says `promptjit`. pip, uv and a clone need only Python 3.9 or newer.
 
 ### Watch 86% of the work leave the big AI
 
