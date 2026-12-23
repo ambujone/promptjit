@@ -49,7 +49,7 @@ We tried this on 2026-12-21 with LiteLLM 1.113.3 and made-up models:
 
 LiteLLM keeps limits of its own. `spend_per_day` and `calls_per_minute` of promptjit do not stop the calls on the direct route.
 
-**Without LiteLLM** your app needs a switch of its own: the address of the big model and its key, for the time that promptjit is down.
+**Without LiteLLM** your app needs a switch of its own: the address of the big model and its key, for the time that promptjit is down. Let it also ask again when a connection fails. The clients of OpenAI and Anthropic do that. curl needs `--retry 5 --retry-all-errors`.
 
 ## Backup and restore
 
@@ -89,11 +89,11 @@ A backup holds your prompts and answers. Protect it like the folder. `delete` do
 1. Read what changed in the [commits](https://github.com/ambujone/promptjit/commits/main).
 2. Stop promptjit and make a backup.
 3. Get the new version with `pip install --upgrade promptjit`, `brew upgrade promptjit`, `uv tool upgrade promptjit`, `git pull` or `docker pull ghcr.io/ambujone/promptjit`.
-4. Start it. `/healthz` must say `"ok": true`. `models` must show the version that served before.
+4. Start it. Your small models and the answers that you collected go on. `/healthz` must say `"ok": true`. `models` must show the version that served before.
 
 To go back stop it, restore the backup and start the old version. Note the version or the commit that you run so that you can.
 
-A stop cuts the calls that are running. See the next part. promptjit was back in under a second with a small log and in 2 seconds with 300,000 calls in it. A small model needs a few seconds more and the big model answers until then.
+A stop gives the running calls up to 8 seconds to end while new ones wait. See the next part. promptjit was back in under a second with a small log and in 2 seconds with 300,000 calls in it. A small model needs a few seconds more and the big model answers until then.
 
 ## When something is down
 
@@ -108,8 +108,8 @@ promptjit does not repeat a call that failed. Your client or LiteLLM has to. Ope
 | **The small model stops** | Nothing. The big model answers and promptjit starts the small one again. In our test it answered again about 4 seconds after we killed it and no call failed. |
 | **The small model hangs** | The call waits `local_timeout` (20 seconds by default) and then goes to the big model. |
 | **The small model is busy** | The call waits while the small model would still answer before the big model usually does. Else the big model answers at once. |
-| **promptjit gets SIGTERM** | Running calls break off and new ones are refused. promptjit ended in 0.2 seconds in our test without a small model. If the big model is checking an answer at that time it waits for that check. OpenAI's Python client asked again by itself and got its answer from the promptjit that had started again. |
-| **promptjit is killed or crashes** | The same. The log keeps the calls that ended before. The next start stops small models that were left running. |
+| **promptjit gets SIGTERM** | The running calls get up to 8 seconds to end. New ones wait and then lose their connection, so the client has to ask again. A running call that takes longer breaks off. With no running call promptjit ends at once. In our test it was stopped with six calls and a stream open and all seven got their whole answer. With a call and a stream that never end it was gone after 8.5 seconds. Ctrl-C does the same and a second Ctrl-C stops at once. A check of the small model counts as a running call. OpenAI's Python client asked again by itself and got its answer from the promptjit that had started again. |
+| **promptjit is killed or crashes** | Running calls break off and new ones are refused. The log keeps the calls that ended before. The next start stops small models that were left running. |
 | **The disk is full** | The big model answers. The call is not logged and `/healthz` gives 503. |
 | **The spend of the day is reached** | Error 429 until midnight UTC. A small model that serves still answers the calls that it is sure of. |
 
@@ -202,7 +202,7 @@ The log grew by about 1.7 KB for each call with a prompt of 1,200 characters.
 ## What to plan for
 
 - **One promptjit for each state folder.** Two cannot share a log and no second one takes over by itself. The direct route stands in for it.
-- **No waiting for running calls at a stop.** They break off as described above.
+- **A stop waits 8 seconds at most.** Longer calls break off as described above. Docker kills a container 10 seconds after `docker stop`.
 - **The small model runs one call at a time.** Each trained prompt runs its own.
 - **No connection is kept open to the big model.**
 - **No single sign-on and no users.** There are team keys and one mark for admins. Every team can read the numbers of all teams. A new key needs a restart.

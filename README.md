@@ -679,7 +679,7 @@ curl http://127.0.0.1:8400/v1/chat/completions -H "Authorization: Bearer $APP_KE
 - `docker logs promptjit` shows what it says. Docker also asks `/healthz` every 30 seconds.
 - A big AI on this computer has the address `http://host.docker.internal:PORT/v1`. On Linux add `--add-host host.docker.internal:host-gateway` to `docker run`.
 - On Linux the files in `config` belong to the user of the container after step 2. Change them with `sudo`. Then run `docker restart promptjit`.
-- Is the key of your big AI missing or wrong? Run `docker rm -f promptjit` and then the `export` and the `docker run` of step 2 again. A restart does not take a new key. The volume keeps the log.
+- Is the key of your big AI missing or wrong? Run `docker stop promptjit`, `docker rm promptjit` and then the `export` and the `docker run` of step 2 again. A restart does not take a new key. The volume keeps the log.
 - Commands run inside it, for example `docker exec -e PROMPTJIT_KEY="$APP_KEY" promptjit python3 -m promptjit /config/config.json models`.
 - Keep the port 8400. Leave out the `base` of `train` and the `model` of each group, because those need frugl.
 - Take the `train` line out and the big AI answers every call. The dashboard then shows which prompts repeat.
