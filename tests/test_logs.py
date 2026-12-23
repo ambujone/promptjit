@@ -219,6 +219,13 @@ class Reading(Files):
         calls, _ = self.read(self.write("calls.jsonl.gz", [chat("x")], gzip.open))
         self.assertEqual(calls[0].answer, "a")
 
+    def test_a_gzip_file_that_broke_off_gives_the_calls_before_that(self):
+        path = self.write("calls.jsonl.gz", [chat(random.Random(i).random()) for i in range(2000)], gzip.open)
+        os.truncate(path, os.path.getsize(path) // 2)
+        calls, broken = self.read(path)
+        self.assertTrue(500 < len(calls) < 1500, len(calls))
+        self.assertIn(f"{path}: the file is damaged or cut off, so the rest of it is missing", broken)
+
 
 class Checking(Files):
     def report(self, lines, price=None, days=None):

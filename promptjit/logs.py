@@ -21,6 +21,7 @@ import gzip
 import json
 import re
 import time
+import zlib
 
 from .big import answer_of, cut_think
 from .claude import ENDS
@@ -44,7 +45,7 @@ def read(paths, broken):
     for path in paths:
         opener = gzip.open if path.endswith(".gz") else open
         with opener(path, "rt", encoding="utf-8-sig", errors="replace") as f:  # Windows tools put a mark at the start
-            for where, record in _records(f, path, broken):
+            for where, record in _until_cut(_records(f, path, broken), path, broken):
                 if not isinstance(record, dict):
                     broken.append(f"{where}: not a JSON object")
                 elif isinstance(record.get("custom_id"), str) and ("body" in record or "params" in record):
@@ -87,6 +88,14 @@ def plain(path):
         return False
     return isinstance(record, dict) and not {"messages", "custom_id"} & set(record) and _inside(record) is None and \
         _why(record) is None and _call(record.get("standard_logging_object", record)) is None
+
+
+def _until_cut(records, path, broken):
+    """The records of a .gz file up to the place where a download or a copy of it broke off."""
+    try:
+        yield from records
+    except (EOFError, zlib.error):
+        broken.append(f"{path}: the file is damaged or cut off, so the rest of it is missing")
 
 
 def _records(f, path, broken):
