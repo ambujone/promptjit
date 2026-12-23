@@ -693,7 +693,7 @@ The Python file may define `check(messages, answer)` and `same(messages, small, 
 
 **Live phase.** The small model answers the calls it is sure about. A random 10% of them also go to the big model to compare. It is 3% once these checks prove that the error is under your limit, so a good tiny AI costs you less over time. All calls move back when one of these happens:
 
-- Too many calls are unsure. This is a running score and needs no checks. It can also happen by chance, so this one is a pause first: the big model answers all calls and the small one answers 150 new messages next to it. It goes on if it is about as sure as in its trial and its error is under the limit. Else the calls stay with the big model.
+- Too many calls are unsure. This is a running score and needs no checks. It can also happen by chance, so this one is a pause first: the big model answers all calls and the small one answers 150 new messages next to it, or 600 calls when they repeat. It goes on if it is about as sure as in its trial and its error is under the limit. Else the calls stay with the big model.
 - Too many answers are ones that the small model never gave in its trial. A new kind of message often gets them. This is a second running score. It counts only short answers such as labels and is off for free text.
 - Too many of the last 20 checks are wrong: 5 for a limit of 5% and 7 for 10%. After one wrong check the next 5 local answers are checked too and after two close together the next 20.
 - The checked error is over the limit. This is looked at every 100 checks.
@@ -896,7 +896,8 @@ The total has the first six fields of `money` only. The cost of 1,000 calls and 
 | `promptjit_error_limit` | the `limit` |
 | `promptjit_checked_calls`, `promptjit_checked_error_rate`, `promptjit_checked_error_bound` | `calls`, `rate` and `bound` of `checked_error` |
 | `promptjit_unsure_share` | `unsure_share` |
-| `promptjit_moved_back_total` | how often all calls of the group went back to the big model. A [pause](#how-it-decides) that ends well does not count |
+| `promptjit_moved_back_total` | how often all calls of the group went back to the big model. A [pause](#how-it-decides) counts only when it ends with that |
+| `promptjit_paused_total` | how often the big model took over all calls to compare the small one again. See [How it decides](#how-it-decides) |
 | `promptjit_training_state` | 1 for the `state` of the last training |
 | `promptjit_big_model_tokens_total` | the big model's tokens by `kind`: `input` or `output` |
 | `promptjit_big_model_cached_tokens_total` | the input tokens that the big model read from its cache or wrote to it by `kind`: `read` or `write` |
