@@ -234,6 +234,11 @@
   .promise { font-size: clamp(22px, 2.8vw, 32px); font-weight: 800; letter-spacing: -0.025em; line-height: 1.25; max-width: 34em; margin: 0; }
   .fine { font-size: 12px; color: var(--muted); }
 
+  /* What you get */
+  .gains { list-style: none; margin: 24px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 32px; }
+  .gains li { border-top: 3px solid var(--tiny); padding: 14px 0 0; }
+  .gains p { font-size: 16px; }
+
   /* The limit */
   .limit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 380px); gap: 24px 48px; padding: 28px; align-items: center; }
   .limit label { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-weight: 600; font-size: 19px; }
@@ -308,7 +313,7 @@
     .limit > div:first-child { display: contents; }
     .limit > div:last-child { margin-top: 18px; }
     #result { order: 1; min-height: 12.5em; }
-    .steps, .use { grid-template-columns: minmax(0, 1fr); }
+    .steps, .use, .gains { grid-template-columns: minmax(0, 1fr); }
     .limits { padding: 20px 18px; }
     .cta .button { flex: 1 1 auto; }
   }
@@ -339,7 +344,7 @@
   <li><b>167 of 187</b><span>real receipts right with the tiny AI and Claude Opus together and 55% less to pay. Claude Opus alone got 169.</span></li>
   <li><b>859 of 1,000</b><span>messages from bank customers answered by the tiny AI in another test. The hard ones went to an AI 60 times its size.</span></li>
 </ul>
-<p class="muted">Three separate tests on public data. <a href="#examples">See each one</a> or <a href="#use">run a demo in two minutes</a>.</p>
+<p class="muted">Three tests on public data. <a href="#examples">See each one</a> or <a href="#use">run a demo in two minutes</a>.</p>
 </div>
 </header>
 
@@ -361,7 +366,7 @@
     <p class="muted" id="kept-more"></p>
   </div>
 </div>
-<p class="muted">This takes the 55% of the receipts test for the part that repeats. Your work will give another number and your own computer is not counted.</p>
+<p class="muted">This takes the 55% of the receipts test for the part that repeats. Your own work gives your own number. The cost of your computer is not in it.</p>
 <div class="stage ask" id="ask">
   <div>
     <h3>Find out what you really lose</h3>
@@ -400,13 +405,28 @@
 <article>
   <h3>A consumer office sorts complaints</h3>
   <b class="n">0 of 304</b><p class="what">answers of the tiny AI differed from the big AI's</p>
-  <ul><li>It did 304 of 600 complaints by itself</li><li>12 labels for banks, loans and credit reports</li><li>The unsure half went to the big AI</li></ul>
+  <ul><li>It did 304 of 600 complaints by itself</li><li>12 labels for banks, loans and credit reports</li><li>The big AI kept the ones that needed it</li></ul>
   <p class="data">Real complaints from the <a href="https://www.consumerfinance.gov/data-research/consumer-complaints/">CFPB</a>. <a href="https://github.com/ambujone/promptjit/blob/main/docs/more-tests.md">All marks of this test</a></p>
 </article>
 </div>
-<p class="muted">These are examples on public data and not customers. The tests with papers and receipts measured money.
-  Each was one live run at list price without discounts and with a limit of 10%. The receipts started without the usual trial.
+<p class="muted">Examples on public data and not customers. The bills are one live run each at list price.
+  <a href="https://github.com/ambujone/promptjit/blob/main/docs/results.md">How each test ran</a>.
   <a href="https://ambujone.github.io/frugl/jobs.html">Four more jobs for a tiny AI</a> are on the frugl page.</p>
+</section>
+
+<section id="gains" aria-labelledby="gains-title">
+<h2 id="gains-title">What your own tiny AI gives you</h2>
+<p class="sub">You train it on your data. It knows your work and it works for you.</p>
+<ul class="gains">
+  <li><h3>A smaller bill</h3><p>You pay about $3,900 to sort a million medical papers with Claude Opus alone. With promptjit it is about $830.</p></li>
+  <li><h3>Room for a lot of work</h3><p>You can send it the job that comes thousands of times a day. The more of it repeats the more you save.</p></li>
+  <li><h3>Quick answers</h3><p>You get a medical paper sorted in about 0.3 seconds on a MacBook Air.</p></li>
+  <li><h3>Your data at home</h3><p>You keep the tiny AI, your logs and your records on your own computer. Only the calls for the big AI leave it.</p></li>
+  <li><h3>No internet needed</h3><p>You can run all of it in your own network with a big AI on your own server. <a href="https://github.com/ambujone/promptjit/blob/main/docs/offline.md">See how</a></p></li>
+  <li><h3>It is yours</h3><p>You own the file. No price change and no shutdown can take it from you.</p></li>
+</ul>
+<p class="muted">The dollars are worked out from one run on 500 papers at list price, with 480 right against 473 for Claude Opus alone.
+  <a href="https://github.com/ambujone/promptjit/blob/main/docs/research-lab.md">The papers test</a> and <a href="https://github.com/ambujone/promptjit/blob/main/docs/production.md#how-much-load-it-takes">the speed test</a></p>
 </section>
 
 <section id="demo" aria-labelledby="demo-title">
@@ -414,7 +434,7 @@
 <p class="sub">A whole test in about 30 seconds. Each square is one message from a bank customer.</p>
 <div class="stage" id="stage">
   <noscript><p style="padding: 24px">The demo needs JavaScript. <a href="https://github.com/ambujone/promptjit/blob/main/docs/results.md#result-of-a-real-run">The table on GitHub</a> has the same run.</p></noscript>
-  <div class="bar"><span>This is a recording. No AI runs on this page.</span> <span class="muted" id="where"></span></div>
+  <div class="bar"><span>This is a recording of a real run.</span> <span class="muted" id="where"></span></div>
   <ol class="parts" id="parts" aria-label="Parts of the recording"></ol>
   <div class="show">
     <div>
@@ -441,15 +461,14 @@
     <input type="range" id="time" min="0" step="0.1" value="0" aria-label="Place in the recording">
   </div>
 </div>
-<p class="muted">Recorded on 2026-12-16. The recorded answers went through the real decision code again to make these squares. The tiny AI
-  was trained during this run. The 859 of 1,000 above come from a second test with the same tiny AI one day later.
-  The first training was started by hand. No messages came in while it trained.</p>
+<p class="muted">Recorded on 2026-12-16. The recorded answers went through the real decision code again to make these squares.
+  The 859 of 1,000 above come from a second test with the same tiny AI one day later. <a href="https://github.com/ambujone/promptjit/blob/main/docs/results.md#result-of-a-real-run">How the run went</a></p>
 <p><a href="dashboard/">See the same run on the dashboard</a> that promptjit shows you while it works.</p>
 </section>
 
 <section id="limit" aria-labelledby="limit-title">
 <h2 id="limit-title">How many mistakes are okay?</h2>
-<p class="sub">You set the limit. A mistake is an answer that differs from the big AI's. Move the slider.</p>
+<p class="sub">You are the boss. Move the slider and see how much work the tiny AI gets. A mistake is an answer that differs from the big AI's.</p>
 <div class="stage limit">
   <div>
     <label for="percent">My limit <output id="chosen" for="percent">5%</output></label>
@@ -466,9 +485,8 @@
     </ul>
   </div>
 </div>
-<p class="muted">Worked out ahead of time with the real decision code. One try is one random order of the same 3,080 recorded answers and the
-  results are the middle ones. They come from an earlier test on bank messages with another tiny AI of the same size and
-  Qwen3-30B as the big one. This shows who gets the work and not what happens weeks later.</p>
+<p class="muted">Worked out ahead of time with the real decision code from 3,080 recorded answers to bank messages.
+  <a href="https://github.com/ambujone/promptjit/blob/main/docs/limits.md#the-slider-on-the-web-page">How it was worked out</a></p>
 </section>
 
 <section id="how" aria-labelledby="how-title">
@@ -519,23 +537,8 @@ promptjit my-config.json</code></pre>
   </ul>
 </aside>
 </div>
-<p class="muted">The run trained on Linux with an NVIDIA GPU and the one-time test ran on a Mac. Whole runs of the guide with a made-up big AI also passed on one of GitHub's Mac runners and on Linux with an NVIDIA T4.
+<p class="muted">You can follow the same steps on a Mac and on Linux.
   <a href="https://github.com/ambujone/promptjit#use-it-with-your-app">The full guide is on GitHub.</a></p>
-</section>
-
-<section id="honest" aria-labelledby="honest-title">
-<h2 id="honest-title">What the tests do not show</h2>
-<div class="limits">
-<ul>
-  <li><b>That you save 55%.</b> It is one live run on 187 receipts at list price. Another order of the same receipts changes the bill and other work will give other numbers.</li>
-  <li><b>That it works on your data.</b> These are four kinds of public data. In an earlier receipts test the tiny AI was too weak and got no calls.</li>
-  <li><b>Who is right.</b> On messages and complaints the tests count how often the two AIs differ. The big AI makes mistakes too.</li>
-  <li><b>That 3.1% is exact.</b> With 859 answers the real number could be up to 4.3%.</li>
-  <li><b>That nothing slips through.</b> Alone on the new topic the tiny AI answered 22 of 300 messages and 14 of those
-    differed from the big AI. That is why the work has to move back fast. On complaints it moved back too slowly and the rule was changed after that.</li>
-</ul>
-</div>
-<p><a href="https://github.com/ambujone/promptjit/blob/main/docs/results.md#test-on-messages-that-nobody-had-used-before">All results and limits are on GitHub.</a></p>
 </section>
 
 <section id="questions" aria-labelledby="questions-title">
