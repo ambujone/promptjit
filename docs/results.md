@@ -109,7 +109,7 @@ On 2026-12-23 promptjit got two public sorting jobs in random orders with `"trai
 
 | the work | orders | calls | when a word model first took over | what it answered of all calls | those that differ |
 |---|---|---|---|---|---|
-| mail of bank customers (Banking77), 77 labels | the first 5 | 10,000 each | after 4,959 to 6,012 calls | 2,519 to 2,993 | 348 of 13,637 (2.6%) |
+| mail of bank customers (Banking77), 77 labels | the first 5 | 10,000 each | after 4,959 to 6,012 calls | 2,519 to 2,923 | 346 of 13,548 (2.6%) |
 | the same mail | 8 more | 10,000 each | after 5,111 to 6,020 calls in 5 of them | 0 to 3,018 | 260 of 12,236 (2.1%) |
 | requests to an assistant (CLINC150), 150 labels | 3 | 12,000 each | after 2,705 to 4,964 calls | 2,276 to 5,336 | 283 of 12,168 (2.3%) |
 
@@ -125,9 +125,9 @@ The share of unsure calls goes up and down by chance. The running score that wat
 
 | bank mail that did not change, the first 5 orders | without the pause | with it |
 |---|---|---|
-| calls that the word model answered | 6,241 of 50,000 | 13,637 of 50,000 |
-| those that differ | 133 (2.1%) | 348 (2.6%) |
-| saved of $61.58 at $2.50 and $10 for a million tokens, checks paid | $6.88 (11%) | $15.35 (25%) |
+| calls that the word model answered | 6,241 of 50,000 | 13,548 of 50,000 |
+| those that differ | 133 (2.1%) | 346 (2.6%) |
+| saved of $61.58 at $2.50 and $10 for a million tokens, checks paid | $6.88 (11%) | $15.25 (25%) |
 
 The rule was made after a look at these five orders. In the 8 other orders one had such an alarm and its word model answered 1,949 calls instead of 1,552. In the other seven nothing is different.
 
@@ -140,5 +140,5 @@ Then the mail changed after the word model had served 300 calls, in the same fiv
 
 With the new kinds this is the same call and the same number of wrong answers as without the pause. No word model came back while the mail stayed changed until a new one had passed its trial.
 
-<sub>A small change is noticed late. With 20% new kinds the word model stayed longer than before in replays: 11% to 12% of the calls got its answer instead of 6% to 7%. About as many of these differed as before, 5% to 7%. Where one wrong answer does harm send the call with `X-Promptjit-Private: 1` and the big model answers it.</sub>
+<sub>A small change is noticed late. With 20% new kinds the word model stayed longer than before in replays: about 9% of the calls got its answer instead of 6% to 7%. About as many of these differed as before, 5% to 7%. Where one wrong answer does harm send the call with `X-Promptjit-Private: 1` and the big model answers it.</sub>
 
