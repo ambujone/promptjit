@@ -387,7 +387,7 @@ function show() {
     $("big-models").textContent = models.length ? "Answers by model: " + models.map(([name, n]) => `${name}: ${count(n)}`).join(", ") : "";
   }
 
-  const more = {cold: "This prompt has few calls so far.", waiting: "No small model may try now.",
+  const more = {cold: data.hot_after ? `This prompt has ${count(now.call)} of the ${count(data.hot_after)} calls that make it a busy one.` : "This prompt has few calls so far.", waiting: "No small model may try now.",
                 shadow: "A small model is on trial next to it.", pending: "A small model passed its trial. It starts when you run approve.",
                 live: "The calls it is unsure about still go to the big model. Some of the rest go to both and are compared."};
   $("phase").textContent = now.phase === "live" ? "The small model" : "The big model";
@@ -408,7 +408,7 @@ function show() {
   else if (job && job.need && now.phase === "waiting")
     $("phase-more").textContent = `${count(job.answers)} of the ${count(job.words_need > job.answers ? Math.min(job.need, job.words_need) : job.need)} ${job.learn_from === "own" ? "own records" : "messages"} for the next training are there.`;
   else if (!data.replay && !job && !group.model && now.phase === "waiting")
-    $("phase-more").textContent = "This prompt repeats. Add a train part to the config and a small model can learn it.";
+    $("phase-more").textContent = 'This prompt repeats. Does it sort messages? Put "train": {}, after the first { of your config and start promptjit again. Then a small model learns it.';
   $("share").textContent = percent(now.share, 0);
   $("share").className = now.share ? "value small" : "value";
   $("share-bar").firstChild.style.width = percent(now.share);
@@ -483,8 +483,10 @@ async function load() {
     if (!reply.ok) throw new Error();
     data = await reply.json();
     const changing = data.changing_prompts;
-    $("trouble").hidden = data.groups.length > 0 && !changing;
-    $("trouble").textContent = changing ? `${count(changing.calls)} calls came with a system prompt that is hardly ever used again. ${changing.note}`
+    const refused = data.groups.find(g => g.big_model && g.big_model.refused);
+    $("trouble").hidden = data.groups.length > 0 && !changing && !refused;
+    $("trouble").textContent = refused ? refused.big_model.note : changing ? `${count(changing.calls)} calls came with a system prompt that is hardly ever used again. ${changing.note}`
+      : data.ungrouped_calls ? `${data.ungrouped_calls === 1 ? "1 call" : count(data.ungrouped_calls) + " calls"} went to the big model. A prompt shows up here once a call has a system prompt and asks for text.`
       : `No calls yet. Point your app at ${new URL("v1", location.href.split("#")[0])}`;
   } catch (e) {
     $("trouble").hidden = false;

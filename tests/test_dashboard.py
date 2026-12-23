@@ -87,6 +87,11 @@ class Page(unittest.TestCase):
         hidden = {name for line in re.findall(r"^ +.*?\b(?:const|let) (.*)", page, re.M) for name in re.findall(r"(?:^|, )(\w+) =", line)}
         self.assertEqual(functions & hidden, set())
 
+    def test_it_tells_a_working_call_without_a_system_prompt_from_no_call(self):
+        with open(PAGE, encoding="utf-8") as f:
+            page = f.read()
+        self.assertLess(page.index("data.ungrouped_calls ?"), page.index("No calls yet."))
+
     def test_it_loads_nothing_from_elsewhere(self):
         with open(PAGE, encoding="utf-8") as f:
             page = f.read()

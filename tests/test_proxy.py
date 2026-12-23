@@ -63,6 +63,8 @@ class BigHandler(http.server.BaseHTTPRequestHandler):
             return self.send(429, b'{"error": {"message": "slow down"}}', Content_Type="application/json", Retry_After="7", X_Trace="t1")
         if "quota" in text:
             return self.send(402, b'{"error": {"message": "plan used up"}}', Content_Type="application/json", Retry_After="11", X_Trace="t2")
+        if "bad key" in text or "no model" in text:
+            return self.send(401 if "bad key" in text else 404, b'{"error": {"message": "refused"}}', Content_Type="application/json")
         if "hang" in text:
             time.sleep(2)
         if "slow" in text:
@@ -771,6 +773,19 @@ class BigModel(ProxyTest):
         big = self.group()["big_model"]
         self.assertEqual(big["cut_off"], 40)
         self.assertEqual(big["note"], "40 of the last 50 answers were cut off. Raise max_tokens in your app.")
+
+    def test_a_note_says_when_the_key_or_the_model_is_wrong_until_a_call_works(self):
+        self.start()
+        note = lambda: self.group()["big_model"]["note"]
+        self.assertEqual(self.ask("x bad key")[0], 401)
+        self.assertEqual(note(), "The big model refused the last call with error 401. Check your key.")
+        self.ask("x no model")
+        self.assertEqual(note(), "The big model refused the last 2 calls with error 404. Check the address and the name of the model.")
+        self.ask("x limited")
+        self.assertIsNone(note())
+        self.ask("x bad key")
+        self.answer("card")
+        self.assertIsNone(note())
 
     def test_a_client_that_hangs_up_leaves_no_traceback_and_a_bug_does(self):
         server = LocalServer(("127.0.0.1", 0), None)
