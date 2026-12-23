@@ -847,6 +847,11 @@ class Proxy:
                 _run(self.checks, self._drop_unused)  # it waits for calls, and who asked must not wait for them
             return name, target["version"], group.phase
 
+    def serving(self):
+        """{id: name} of the groups whose calls a small model that promptjit trained answers now."""
+        with self.lock:
+            return {name: self._name(entry) for name, entry in self.entries.items() if entry.group.phase == "live" and entry.trained}
+
     def models(self):
         """The versions of each group's model, the latest first."""
         with self.lock:

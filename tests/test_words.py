@@ -215,6 +215,18 @@ class WithoutFrugl(Sorting):
         self.assertIn("1 trained model", deleted)
         self.assertFalse(os.path.exists(group["model"]))
 
+    def test_without_train_a_model_that_serves_goes_on_and_the_start_says_how_to_stop_it(self):
+        self.serve()
+        self.stop()
+        ProxyTest.start(self, groups=[dict(name="sorting", match="Sort the")])
+        note = self.process.stdout.readline()
+        group = self.group()["id"]
+        self.assertIn('still answers calls of "sorting"', note)
+        self.assertTrue(note.endswith(f"config.json rollback {group} --to big\n"), note)
+        self.assertGreater(self.send(500, 530), 25)
+        self.assertIn("the big model answers all calls", self.cli("rollback", group, "--to", "big").stdout)
+        self.assertEqual(self.send(530, 560), 0)
+
     def test_a_new_topic_goes_back_and_a_new_model_learns_it(self):
         self.serve(train=dict(again_after=100))
         first = self.group()["model"]
