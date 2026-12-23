@@ -186,11 +186,30 @@ def check(calls, broken, paths, price=None, out=print, days=None):
         if paths == [SAMPLE]:
             out(f"All of this was made-up data. To see your own calls: {COMMAND} check calls.jsonl")
         else:
-            out(f"To train on these answers: {COMMAND} my-config.json import " + " ".join(paths))
+            out(f"To train on these answers: {COMMAND} my-config.json import " + files(paths))
+    asked, unknown = days, "This log does not say how many days it holds"
+    if days is None and len(times) >= 0.9 * total["calls"]:
+        days = (max(times) - min(times)) / DAY
+        if days < 1:
+            days, unknown = None, "This log holds less than a day"
+    again = f"{COMMAND} check " + (f"--price {price['input']:g} {price['output']:g} " if price else "" if with_cost else "--price 2.50 10 ") + \
+        (f"--days {asked:g} " if asked else "" if days else "--days 30 ") + files(paths)
     if total["cost"] >= 0.005:
-        if days is None and len(times) >= 0.9 * total["calls"] and max(times) - min(times) >= DAY:
-            days = (max(times) - min(times)) / DAY
         show_money(total["cost"], saved, days, uncosted, out)
+        if not days:
+            out(f"{unknown}, so there is no sum for a year. Run it again with your number of days in place of 30:")
+            out(f"  {again}")
+    elif not with_cost and price is None:
+        out("")
+        out("This log does not say what the calls cost. To see what you pay in a year and what could move, run it again with")
+        out("the price of your big model in dollars for one million tokens in and out in place of 2.50 and 10" +
+            ("" if days else " and your number of days in place of 30") + ":")
+        out(f"  {again}")
+
+
+def files(paths):
+    """The files as the user types them again."""
+    return "--sample" if paths == [SAMPLE] else " ".join(f'"{path}"' if " " in path else path for path in paths)
 
 
 def show_money(paid, saved, days, uncosted, out):
@@ -202,8 +221,6 @@ def show_money(paid, saved, days, uncosted, out):
     out((f"You pay about {paid} a year now. " if days else f"You paid about {paid} for the calls in this log. ") + could)
     if days:
         out(f"  It assumes that every day of the year is like the {f'{days:,.0f} days' if days >= 1.5 else 'day'} in this log.")
-    else:
-        out("  The log does not say how many days it holds. Add --days 30 if it holds 30 to see a year.")
     if moves:
         out("  Not taken off: your machine and the checks, which send about one in ten of the moved calls to the big model too.")
     if uncosted:
