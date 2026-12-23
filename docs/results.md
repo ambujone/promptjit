@@ -119,6 +119,24 @@ In one more order the bank mail came over HTTP and the first takeover was after 
 
 <sub>The word model had answered 40 of these 66 calls with the old label.</sub>
 
+### A start with old answers
+
+The same orders on the same day, with the first 4,000 calls of each brought in by [`import`](../README.md#check-your-old-logs) and 6,000 new calls after them. The trial used new calls only.
+
+| the work | orders | when the word model took over | what it answered of the new calls | those that differ |
+|---|---|---|---|---|
+| mail of bank customers, 77 labels | the first 5 | after 351 to 653 new calls | 11,006 of 30,000 | 133 (1.2%) |
+| the same mail | 4 more | after 353 to 653 new calls | 9,629 of 24,000 | 152 (1.6%) |
+| requests to an assistant, 150 labels | 3 | after 351 to 652 new calls | 8,889 of 18,000 | 132 (1.5%) |
+
+On the first five it saved $12.38 of $36.99 at $2.50 and $10 for a million tokens, checks paid.
+
+<sub>The rule for the threshold was made on the 4 other orders and on two of the three orders with 150 labels.</sub>
+
+In the first five orders the mail then changed after the word model had served 300 calls. With half of the calls of 10 new kinds all calls were at the big model after 24 to 80 calls. With every right answer changed it took 8 to 32 calls.
+
+<sub>Until then the word model had answered 0 to 9 calls wrong with new kinds and 5 to 13 with changed answers.</sub>
+
 ### The pause after too many unsure calls
 
 The share of unsure calls goes up and down by chance. The running score that watches it reached its alarm on mail that never changed, so a good word model had to go and a new one had to learn. Now the alarm is a pause: the big model answers all calls and the word model answers 150 new messages next to it. It goes on if nothing changed.
