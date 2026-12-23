@@ -28,7 +28,7 @@ You get the most from promptjit when you know where its edges are. This page has
 
 This is the first running score of [How it decides](../README.md#how-it-decides).
 
-Too many unsure calls pause the small model. The big model answers all calls from the same call on as without the pause. On mail that did not change the small model then goes on instead of waiting for a new one, so it answered 13,637 of 50,000 calls instead of 6,241 in [five orders of bank mail](results.md#the-pause-after-too-many-unsure-calls).
+Too many unsure calls pause the small model. The big model answers all calls from the same call on as without the pause. On mail that did not change the small model then goes on instead of waiting for a new one, so it answered 13,548 of 50,000 calls instead of 6,241 in [five orders of bank mail](results.md#the-pause-after-too-many-unsure-calls).
 
 ## The alarm for new topics
 
