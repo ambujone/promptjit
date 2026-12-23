@@ -10,6 +10,7 @@
        python3 -m promptjit demo [PORT]
        python3 -m promptjit --version
 """
+import contextlib
 import errno
 import glob
 import http.client
@@ -54,6 +55,7 @@ The guide: https://github.com/ambujone/promptjit#quickstarts
 """
 GROUP_KEYS = {"name", "match", "model", "limit", "check", "small_system", "private", "no_hurry"}
 TRAIN_KEYS = {"base", "after", "again_after", "args", "learn_from"}
+STOP = 8  # seconds that running calls get at a stop. Docker kills after 10
 CONFIG = "my-config.json"  # the config that `new` writes and that `import` takes when none is named
 LARGE = 20e6  # bytes of old logs that take more than a few seconds to read
 CUDA = "/usr/local/cuda/bin"  # where NVIDIA's installer puts nvcc. It does not add the folder to the PATH
@@ -904,8 +906,13 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
+        with contextlib.suppress(KeyboardInterrupt):
+            proxy.finish(STOP)  # new calls wait in the queue of the socket, and their clients ask again once it closes
         server.server_close()
         proxy.close()
+    with contextlib.suppress(OSError):
+        sys.stdout.flush()
+    os._exit(0)  # Python would wait for the thread of a check that the big model never answers
 
 
 if __name__ == "__main__":

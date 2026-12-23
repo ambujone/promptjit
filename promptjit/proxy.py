@@ -321,6 +321,7 @@ class Proxy:
         self.testing = set()  # those of new models that no group uses yet
         self.word_trainer, self.trainer, self.train_after, self.own = word_trainer, trainer, train_after or (None, 500), own
         self.closing = threading.Event()
+        self.calls, self.fewer = 0, threading.Condition()  # the calls of the app and the checks that run now, see finish()
         self.spend = None if spend_per_day is None else Spend(spend_per_day, store.spent_since(Spend.start_of_today(), price))
         self.entries = {}
         self.keep = keep_days and keep_days * DAY
@@ -599,7 +600,37 @@ class Proxy:
         if version:
             self._changed(entry, version)
 
+    @contextlib.contextmanager
+    def running(self):
+        """Counts a call to the big or the small model while it runs, for finish()."""
+        with self.fewer:
+            self.calls += 1
+        try:
+            yield
+        finally:
+            with self.fewer:
+                self.calls -= 1
+                self.fewer.notify_all()
+
+    def _unless_closing(self, function, *args):
+        with self.running():
+            try:
+                if not self.closing.is_set():
+                    function(*args)
+            except sqlite3.ProgrammingError:  # the log closed while a check ran that nobody waited for
+                if not self.closing.is_set():
+                    raise
+
+    def finish(self, seconds):
+        """Gives the running calls some time to end. No new check starts."""
+        self.closing.set()
+        with self.fewer:
+            if self.calls:
+                say(f"promptjit: {count(self.calls, 'running call')} may end in the next {seconds} seconds. Ctrl-C again stops now")
+                self.fewer.wait_for(lambda: not self.calls, seconds)
+
     def close(self):
+        """Stops the small models and closes the log. What still waits for the big model is not waited for, see finish()."""
         self.closing.set()
         for trainer, pool in ((self.word_trainer, self.word_trainings), (self.trainer, self.trainings)):
             if trainer:
@@ -607,8 +638,8 @@ class Proxy:
             pool.shutdown(wait=True, cancel_futures=True)
         for local in self.locals.values():
             local.stop()
-        for pool in (self.shadows, self.checks):
-            pool.shutdown(wait=True, cancel_futures=True)
+        self.shadows.shutdown(wait=True, cancel_futures=True)
+        self.checks.shutdown(wait=False, cancel_futures=True)
         with self.lock:
             self.store.close()
 
@@ -733,7 +764,7 @@ class Proxy:
                     self._save(name, entry)
                     held = self._hold(request) if where == "check" else None  # not over today's spend, as seen above
                 if where == "check":
-                    _run(self.checks, self._check, name, entry, epoch, key, call, request, ask_big, small, doubt, hidden, held)
+                    _run(self.checks, self._unless_closing, self._check, name, entry, epoch, key, call, request, ask_big, small, doubt, hidden, held)
                 if where == "big":
                     note = "unsure or failed the check"
             except (LocalError, sqlite3.Error) as e:
@@ -989,7 +1020,7 @@ class Proxy:
                     else:  # its proof does not hold for the new settings
                         group.new_model(model)
             finally:
-                _run(self.checks, self._drop_unused)  # it waits for calls, and who asked must not wait for them
+                _run(self.checks, self._unless_closing, self._drop_unused)  # it waits for calls, and who asked must not wait for them
             return name, target["version"], group.phase
 
     def serving(self):
@@ -1189,7 +1220,9 @@ class Handler(BaseHTTPRequestHandler):
         self._handle("GET")
 
     def do_POST(self):
-        self._handle("POST")
+        with self.proxy.running():
+            self._handle("POST")
+        self.close_connection = self.close_connection or self.proxy.closing.is_set()
 
     def do_DELETE(self):
         self._handle("DELETE")
@@ -1199,6 +1232,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_PATCH(self):
         self._handle("PATCH")
+
+    def end_headers(self):
+        """Tells the app during a stop that its connection closes, so that its next call takes a new one."""
+        if self.proxy and self.proxy.closing.is_set() and not self.close_connection:
+            self.send_header("Connection", "close")
+        super().end_headers()
 
     def _handle(self, method):
         path, team = urlsplit(self.path).path, None
