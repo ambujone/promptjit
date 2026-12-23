@@ -37,6 +37,16 @@ KEYS = {"port", "state_dir", "big_model", "frugl", "frugl_args", "local_timeout"
         "team_keys", "calls_per_minute", "spend_per_day", "redact", "keep_days", "approve"}
 BIG_KEYS = {"base_url", "model", "key_env", "key_file", "timeout", "price", "headers", "plain_marks"}
 USAGE = "usage: " + __doc__.replace("python3 -m promptjit", COMMAND)
+START = f"""You can move the work that repeats from a big AI to a tiny AI on your own computer. Start with one of these:
+
+  {COMMAND} check --sample       see how much of a job a tiny AI could take, on the made-up calls of a shop
+  {COMMAND} check calls.jsonl    see it for your own old calls. Nothing is sent anywhere
+  {COMMAND} demo                 watch a tiny AI take over 86% of the work in a recorded run
+  {COMMAND} new ADDRESS MODEL    put promptjit in front of your app
+
+The guide: https://github.com/ambujone/promptjit#quickstarts
+
+"""
 GROUP_KEYS = {"name", "match", "model", "limit", "check", "small_system", "private", "no_hurry"}
 TRAIN_KEYS = {"base", "after", "again_after", "args", "learn_from"}
 CONFIG = "my-config.json"  # the config that `new` writes and that `import` takes when none is named
@@ -632,7 +642,9 @@ def main():
         sys.argv.insert(1, CONFIG)
     args, host, no_auth, keep_days, mode = sys.argv[1:], "127.0.0.1", False, None, None
     if args[:1] == ["help"] or {"--help", "-h"} & set(args):
-        return print(USAGE + "The guide: https://github.com/ambujone/promptjit#quickstarts")
+        return print(START + USAGE, end="")
+    if not args:
+        sys.exit(START + f"All commands: {COMMAND} --help")
     if args == ["--version"]:
         return print(f"promptjit {__version__}")
     if args[:1] == ["demo"]:
