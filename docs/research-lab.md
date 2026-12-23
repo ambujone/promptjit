@@ -1,4 +1,4 @@
-# Test: a research lab sorts medical papers
+# You can cut the bill for sorting medical papers by 79%
 
 You sort papers by kind of study: randomized trial, systematic review, case report, observational study or review. A big AI does it well and you pay for every paper. In this test a tiny AI took over 478 of 500 papers and Claude's bill fell by 79%.
 
