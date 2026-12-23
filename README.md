@@ -17,7 +17,7 @@ promptjit check calls.jsonl
 
 You have no log at hand? `promptjit check --sample` shows it on made-up calls. There are [other ways to install it](#quickstarts).
 
-**[Quickstarts](#quickstarts)** · **[See what you lose without it](https://ambujone.github.io/promptjit/#bill)** · [Watch the work move](https://ambujone.github.io/promptjit/#demo) · [Check your old logs](#check-your-old-logs) · [Train it on your own records](#train-it-on-your-own-records) · [Use it with your app](#use-it-with-your-app) · [Run it for your team](https://github.com/ambujone/promptjit/blob/main/docs/production.md)
+**[Quickstarts](#quickstarts)** · **[See what you lose without it](https://ambujone.github.io/promptjit/#bill)** · [Watch the work move](https://ambujone.github.io/promptjit/#demo) · [Try it on Hugging Face](https://huggingface.co/spaces/ambuj1/cut-your-ai-bill) · [Check your old logs](#check-your-old-logs) · [Train it on your own records](#train-it-on-your-own-records) · [Use it with your app](#use-it-with-your-app) · [Run it for your team](https://github.com/ambujone/promptjit/blob/main/docs/production.md)
 
 <img src="https://raw.githubusercontent.com/ambujone/frugl/main/docs/favicon.svg" height="24" align="absmiddle" alt=""> **An add-on for [frugl](https://github.com/ambujone/frugl).** frugl trains the tiny AI and runs it on your computer. promptjit decides which calls it gets.
 
