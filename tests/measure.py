@@ -35,7 +35,7 @@ def noticed(name, results):
 
 def mistakes(calls, reasons):
     back = Counter(r.split(": ")[-1] for r in reasons if r)
-    print(f"    nothing changed, moved back by mistake within {calls} calls: {percent(sum(back.values()), len(reasons))}, {dict(back)}")
+    print(f"    nothing changed, the big model answers all calls by mistake after {calls} calls: {percent(sum(back.values()), len(reasons))}, {dict(back)}")
 
 
 def made_up(seeds):
