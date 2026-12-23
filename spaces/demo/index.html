@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<!-- Made by tests/make_space.py from docs/index.html. Do not edit. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>86% of the work moved to a tiny AI</title>
+<meta name="description" content="Press play and watch a tiny AI take over the easy work. Then see what you could be losing every year.">
+<meta name="theme-color" content="#04060d">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+  /* The look of the frugl pages. Blue is the big AI and orange is the tiny one, here and on the dashboard. */
+  :root {
+    --fg: #f4f4f5; --muted: #a9a9b0; --bg: #0f0f11; --panel: #26262b; --line: #2e2e34; --axis: #5c5c64;
+    --big: #3f8fe8; --tiny: #f47230; --link: #8fc1f7; --tiny-text: #ff9a52;
+    --card: #19191d; --shadow: 0 24px 80px rgb(0 0 0 / 35%);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color-scheme: dark;
+  }
+  *, ::before, ::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+    font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+  .wrap { max-width: 1112px; margin: 0 auto; padding: 0 16px; }
+  a { color: var(--link); text-underline-offset: 2px; }
+  h1, h2 { font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; text-wrap: balance; }
+  h2 { font-size: clamp(30px, 4.6vw, 48px); margin: 0 0 12px; }
+  h3 { font-size: 20px; margin: 0 0 6px; line-height: 1.3; }
+  p { margin: 8px 0; max-width: 70ch; }
+  main > section { padding: 72px 0 0; }
+  #demo { scroll-margin-top: -48px; }
+  .sub { font-size: 19px; color: var(--muted); margin: 0 0 24px; }
+  .muted { color: var(--muted); }
+  .stage + .muted, .cases + .muted { margin-top: 18px; }
+  :focus-visible { outline: 3px solid var(--big); outline-offset: 2px; }
+  .button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 18px;
+    font: inherit; font-size: 16px; font-weight: 600; text-decoration: none; border: 1px solid var(--axis); border-radius: 10px;
+    background: var(--card); color: var(--fg); cursor: pointer; }
+  .button:hover { border-color: var(--fg); }
+  .primary { background: #ffffff; border-color: #ffffff; color: #0f0f11; }
+  .primary:hover { background: #ffe9c7; border-color: #ffe9c7; }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; margin: 24px 0 0; max-width: none; }
+
+  /* The hero */
+  .hero { position: relative; overflow: hidden; isolation: isolate; background: linear-gradient(#04060d, #0b1c44 78%, #0f0f11); }
+  .hero canvas { position: absolute; inset: 0; z-index: -2; }
+  .hero::after { content: ""; position: absolute; inset: auto 0 0; height: 46%; z-index: -1; background: linear-gradient(rgb(4 8 20 / 0%), rgb(4 8 20 / 82%)); }
+  .hero .wrap { padding-bottom: 48px; }
+  nav { display: flex; align-items: center; gap: 4px 24px; font-size: 16px; padding: 12px 0; }
+  nav a { color: var(--fg); text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; }
+  nav a:hover { text-decoration: underline; }
+  nav .brand { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; gap: 8px; }
+  .brand svg { width: 32px; height: 32px; }
+  nav .family { gap: 7px; margin: 0 auto 0 -6px; font-size: 15px; color: #d4d4da; padding: 0 12px; min-height: 36px; border: 1px solid #ffffff40; border-radius: 18px; }
+  .family b { color: #ffffff; font-weight: 800; }
+  .family svg { width: 30px; height: 22px; }
+  h1 { font-size: clamp(34px, 5vw, 60px); letter-spacing: -0.04em; line-height: 1; margin: 0; text-shadow: 0 2px 24px #000a; }
+  h1 b { display: block; width: fit-content; font-size: clamp(132px, 25vw, 290px); line-height: 0.86; letter-spacing: -0.055em; margin: 4px 0 6px -0.045em; padding: 0 0.07em 0.02em 0;
+    background: linear-gradient(170deg, #fff0c9 12%, #ffb457 45%, #f46a1f 88%); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 0 28px #ff7a2a59); }
+  .top { padding: 44px 0 56px; }
+  .turn { font-size: clamp(23px, 3vw, 36px); line-height: 1.2; font-weight: 800; letter-spacing: -0.025em; margin: 22px 0 0; text-shadow: 0 2px 16px #000c; }
+  .turn span { color: #ffd0a3; }
+  .lede { font-size: 18px; line-height: 1.45; margin: 14px 0 0; color: #eeeef2; max-width: 52ch; text-shadow: 0 1px 12px #000c; }
+  .free { font-size: 16px; line-height: 1.45; margin: 12px 0 0; color: #d4d4da; max-width: 52ch; text-shadow: 0 1px 12px #000c; }
+  .free b { color: #ffd0a3; }
+  .hero .button:not(.primary) { background: rgb(4 8 20 / 35%); border-color: #ffffff80; }
+
+  .wows { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
+  .wows li { border-top: 1px solid #ffffff4d; padding: 14px 0 0; }
+  .wows b { display: block; font-size: clamp(30px, 3.8vw, 44px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; color: #ff9a52; }
+  .wows span { display: block; font-size: 15px; line-height: 1.45; color: #eeeef2; margin-top: 6px; }
+
+  /* The recording */
+  .stage { border: 1px solid var(--line); border-radius: 18px; background: var(--card); box-shadow: var(--shadow); overflow: hidden; }
+  .bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 20px; padding: 14px 24px; border-bottom: 1px solid var(--line); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .bar .muted { font-weight: 400; }
+  .parts { list-style: none; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 16px 24px 0; }
+  .parts button { width: 100%; min-height: 44px; height: 100%; font: inherit; font-size: 15px; font-weight: 600; line-height: 1.25; text-align: left; padding: 8px 10px; cursor: pointer;
+    color: var(--fg); background: var(--panel); border: 1px solid transparent; border-radius: 10px; }
+  .parts button:hover { border-color: var(--fg); }
+  .parts [aria-current] { background: var(--tiny); color: #0f0f11; }
+  .parts small { display: block; font-size: 13px; font-weight: 400; }
+  .show { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 32px; padding: 24px; align-items: start; }
+  .dots { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; }
+  .dots i { aspect-ratio: 1; border-radius: 6px; background: var(--panel); position: relative; }
+  .dots .b, .dots .u, .dots .a, .dots .x, .key .b, .key .a, .key .x { background: var(--big); }
+  .dots .s, .dots .c, .dots .w, .key .s, .key .w { background: var(--tiny); }
+  .dots .a::after, .key .a::after { content: ""; position: absolute; inset: 30%; border-radius: 50%; background: #ffffff; }
+  .dots .x::after, .dots .w::after, .key .x::after, .key .w::after { content: ""; position: absolute; inset: 18%;
+    background: linear-gradient(45deg, transparent 42%, #0f0f11 42% 58%, transparent 58%), linear-gradient(-45deg, transparent 42%, #0f0f11 42% 58%, transparent 58%); }
+  .key { display: flex; flex-wrap: wrap; gap: 4px 16px; list-style: none; margin: 12px 0 0; padding: 0; font-size: 14px; color: var(--muted); }
+  .key i { display: inline-block; position: relative; width: 15px; height: 15px; border-radius: 4px; margin-right: 6px; vertical-align: -2px; }
+  .told h3 { font-size: clamp(24px, 3vw, 34px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; margin: 0 0 10px; }
+  .told #text { min-height: 6em; margin: 0; }
+  .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 16px 0 0; }
+  .facts div { background: var(--panel); border-radius: 14px; padding: 14px 16px; }
+  .facts b { display: block; font-size: 40px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .facts span { display: block; font-size: 15px; line-height: 1.35; min-height: 4.05em; }
+  .training { height: 8px; border-radius: 4px; background: var(--panel); overflow: hidden; margin: 14px 0 0; visibility: hidden; }
+  .training.on { visibility: visible; }
+  .training i { display: block; height: 100%; width: 0; background: var(--tiny); }
+  .player { display: flex; gap: 16px; align-items: center; padding: 0 24px 22px; }
+  .player .button { min-width: 124px; }
+  input[type=range] { --at: 0%; flex: 1; min-width: 0; width: 100%; height: 44px; margin: 0; cursor: pointer; appearance: none; -webkit-appearance: none;
+    border-radius: 10px; background: linear-gradient(90deg, var(--tiny) var(--at), var(--line) var(--at)) center / 100% 8px no-repeat; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; border-radius: 50%; background: var(--tiny); border: 4px solid var(--card); box-shadow: 0 0 0 1px var(--axis); }
+  input[type=range]::-moz-range-thumb { box-sizing: border-box; width: 28px; height: 28px; border-radius: 50%; background: var(--tiny); border: 4px solid var(--card); box-shadow: 0 0 0 1px var(--axis); }
+  .first { position: relative; }
+  .first .button { position: absolute; inset: 0; margin: auto; width: fit-content; height: fit-content; min-height: 56px; padding: 12px 28px; font-size: 19px;
+    background: #0f0f11; border-color: #ffffff; color: #ffffff; }
+  [hidden] { display: none !important; }
+
+  /* The bill */
+  .bill { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px 56px; padding: 32px; align-items: center; }
+  .bill label { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-weight: 600; font-size: 19px; }
+  .bill label output { font-size: 30px; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .bill .ends { margin: -4px 0 24px; }
+  .keep { container-type: inline-size; }
+  .keep b { display: block; background: linear-gradient(170deg, #fff0c9 12%, #ffb457 45%, #f46a1f 88%); -webkit-background-clip: text; background-clip: text; color: transparent; width: fit-content; padding-right: 0.06em; font-size: min(104px, 100cqw / (var(--n, 7) * 0.58)); font-weight: 800; letter-spacing: -0.05em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .keep > span { display: block; font-size: 21px; font-weight: 700; }
+  .pay { display: flex; height: 44px; border-radius: 10px; overflow: hidden; margin: 20px 0 8px; font-size: 15px; font-weight: 700; color: #0f0f11; }
+  .pay i { font-style: normal; display: flex; align-items: center; padding: 0 12px; white-space: nowrap; overflow: hidden; min-width: 0; }
+  .pay .b { background: var(--big); flex: 1; } .pay .s { background: var(--tiny); justify-content: flex-end; }
+
+  .ask { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px 56px; padding: 32px; margin: 24px 0 0; align-items: center; }
+  .ask h3 { font-size: clamp(24px, 3vw, 34px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
+  .ask .muted { min-height: 1.5em; margin: 8px 0 0; }
+  .ask blockquote { margin: 0; padding: 20px 24px; background: var(--panel); border-radius: 18px 18px 18px 4px; white-space: pre-line; overflow-wrap: anywhere; }
+
+  /* The examples */
+  .cases { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin: 24px 0 0; }
+  .cases article { border: 1px solid var(--line); border-radius: 18px; background: var(--card); box-shadow: var(--shadow); padding: 22px 24px 20px; display: flex; flex-direction: column; }
+  .cases h3 { font-size: 21px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; min-height: 2.4em; }
+  .cases b.n { display: block; background: linear-gradient(170deg, #fff0c9 12%, #ffb457 45%, #f46a1f 88%); -webkit-background-clip: text; background-clip: text; color: transparent; width: fit-content; padding-right: 0.06em; font-size: clamp(46px, 5.4vw, 64px); font-weight: 800; letter-spacing: -0.045em; line-height: 1; }
+  .cases .what { font-weight: 600; margin: 4px 0 14px; min-height: 3em; }
+  .cases ul { list-style: none; margin: 0 0 14px; padding: 0; font-size: 16px; }
+  .cases li { border-top: 1px solid var(--line); padding: 8px 0; }
+  .cases .data { font-size: 14px; color: var(--muted); margin: auto 0 0; }
+  .promise { font-size: clamp(22px, 2.8vw, 32px); font-weight: 800; letter-spacing: -0.025em; line-height: 1.25; max-width: 34em; margin: 0; }
+  .fine { font-size: 12px; color: var(--muted); }
+
+  /* What you get */
+  .gains { list-style: none; margin: 24px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 32px; }
+  .gains li { border-top: 3px solid var(--tiny); padding: 14px 0 0; }
+  .gains p { font-size: 16px; }
+
+  /* The limit */
+  .limit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 380px); gap: 24px 48px; padding: 28px; align-items: center; }
+  .limit label { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-weight: 600; font-size: 19px; }
+  .limit output { font-size: clamp(48px, 7vw, 76px); font-weight: 800; letter-spacing: -0.04em; line-height: 1; color: var(--tiny-text); font-variant-numeric: tabular-nums; }
+  .ends { display: flex; justify-content: space-between; font-size: 15px; color: var(--muted); }
+  #result { min-height: 11.5em; margin-top: 18px; }
+  #result h3 { font-size: clamp(22px, 2.6vw, 30px); font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
+
+  .steps { list-style: none; margin: 24px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
+  .steps li { border-top: 3px solid var(--fg); padding: 14px 0 0; }
+  .steps p { font-size: 16px; }
+  .developers { border-left: 4px solid var(--tiny); padding: 2px 0 2px 18px; margin: 32px 0 0; }
+
+  .use { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 32px 48px; align-items: start; }
+  .do { margin: 0; padding: 0 0 0 24px; }
+  .do li { margin: 0 0 18px; padding-left: 4px; }
+  .do li::marker { font-weight: 800; }
+  pre { font: 14px/1.5 var(--mono); background: var(--panel); border-radius: 10px; padding: 12px 14px; margin: 8px 0 0; overflow-x: auto; }
+  code { font-family: var(--mono); font-size: 0.9em; overflow-wrap: anywhere; }
+  pre code { font-size: inherit; overflow-wrap: normal; }
+  .limits { background: var(--panel); border-radius: 18px; padding: 24px 28px; }
+  .limits ul { margin: 0; padding: 0 0 0 20px; max-width: 76ch; }
+  .limits li { margin: 8px 0; }
+  #questions details { border-top: 1px solid var(--line); max-width: 76ch; }
+  #questions summary { padding: 14px 0; font-weight: 600; cursor: pointer; }
+  #questions p { margin: 0 0 18px; }
+  .limits svg { width: 60px; height: 44px; display: block; margin: 0 0 4px -2px; }
+  .last { text-align: center; }
+  .last .sub { margin-inline: auto; }
+  .last .cta { justify-content: center; }
+
+  footer { margin: 72px 0 0; padding: 20px 0 40px; border-top: 1px solid var(--line); font-size: 15px; color: var(--muted); }
+  footer p { max-width: none; }
+  footer a { color: inherit; }
+
+  @media (min-width: 1100px) { .cases h3, .cases .what { min-height: 0; } }
+  @media (max-width: 760px) {
+    main > section { padding-top: 56px; }
+    #demo { scroll-margin-top: -44px; }
+    nav { padding: 4px 0; gap: 0 14px; }
+    nav .wide { display: none; }
+    nav .family { margin-left: auto; margin-right: 0; padding: 0 10px; font-size: 14px; }
+    .hero .wrap { padding-bottom: 36px; }
+    .top { padding: 26px 0 36px; }
+    .bill, .ask { grid-template-columns: minmax(0, 1fr); padding: 22px 18px; }
+    .cases { grid-template-columns: minmax(0, 1fr); }
+    .cases h3, .cases .what { min-height: 0; }
+    .lede { font-size: 17px; }
+    .wows { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+    .sub { font-size: 17px; }
+    .bar { padding: 10px 16px; font-size: 15px; }
+    .parts { padding: 12px 16px 0; gap: 6px; }
+    .parts button { text-align: center; padding: 4px 0; }
+    .parts span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .parts small { font-size: 16px; font-weight: 600; }
+    .show { display: flex; flex-direction: column; align-items: stretch; gap: 12px; padding: 16px; }
+    .told { display: contents; }
+    .told > div { order: -1; }
+    .told > .facts { order: 1; }
+    .told > .training { margin: 0; }
+    .dots { grid-template-columns: repeat(20, 1fr); gap: 3px; }
+    .dots i { border-radius: 3px; }
+    .key { font-size: 13px; gap: 2px 12px; margin-top: 8px; }
+    .told #text { min-height: 7.5em; font-size: 16px; }
+    .facts { gap: 8px; margin: 0; }
+    .facts div { padding: 10px 12px; }
+    .facts b { font-size: 32px; }
+    .facts span { font-size: 14px; min-height: 5.4em; }
+    .player { padding: 0 16px 16px; gap: 12px; }
+    .player .button { min-width: 112px; }
+    .limit { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 20px 16px; }
+    .limit > div:first-child { display: contents; }
+    .limit > div:last-child { margin-top: 18px; }
+    #result { order: 1; min-height: 12.5em; }
+    .steps, .use, .gains { grid-template-columns: minmax(0, 1fr); }
+    .limits { padding: 20px 18px; }
+    .cta .button { flex: 1 1 auto; }
+  }
+
+  /* Only here: the first screen has the number and the recording. */
+  .hero .wrap { padding-bottom: 150px; }
+  .hero::after { background: linear-gradient(#0f0f1100, var(--bg)); }
+  .brand { display: flex; align-items: center; gap: 8px; margin: 0; padding: 14px 0 4px; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+  .brand svg { width: 26px; height: 26px; }
+  h1 { display: flex; align-items: center; gap: 20px; font-size: clamp(26px, 4vw, 44px); line-height: 1.02; }
+  h1 b { flex: none; font-size: clamp(88px, 11vw, 136px); margin: 0 0 0 -0.045em; }
+  h1 span { max-width: 9em; }
+  .hero .lede { margin: 6px 0 0; max-width: none; }
+  main > #demo { position: relative; margin-top: -132px; padding: 0; }
+  @media (max-width: 760px) {
+    h1 { gap: 10px; }
+    .hero .lede { font-size: 16px; }
+    .bar { padding: 8px 16px; font-size: 14px; }
+    .told > div { order: 0; }
+  }
+</style>
+</head>
+<body>
+<header class="hero">
+<canvas id="sky" aria-hidden="true"></canvas>
+<div class="wrap">
+<p class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="3" width="13" height="26" rx="3" fill="#3f8fe8"/><rect x="16.2" y="19" width="10" height="10" rx="2" fill="#f47230"/><rect x="28.5" y="3" width="2" height="26" rx="1" fill="#ffffff"/></svg> promptjit</p>
+<h1><b>86%</b> <span>of the work moved to a tiny AI</span></h1>
+<p class="lede">Each square is one message from a bank customer. The tiny AI answered 259 of 300 after it took over.</p>
+</div>
+</header>
+
+<main class="wrap">
+<section id="demo" aria-label="The recording">
+<div class="stage" id="stage">
+  <noscript><p style="padding: 24px">The demo needs JavaScript. <a target="_blank" rel="noopener" href="https://github.com/ambujone/promptjit/blob/main/docs/results.md#result-of-a-real-run">The table on GitHub</a> has the same run.</p></noscript>
+  <div class="bar"><span>This is a recording of a real run.</span> <span class="muted" id="where"></span></div>
+  <ol class="parts" id="parts" aria-label="Parts of the recording"></ol>
+  <div class="show">
+    <div>
+      <div class="first"><div class="dots" id="dots" role="img" aria-label="The last 100 messages, colored by who answered"></div>
+        <button class="button" id="start" type="button">Play the recording</button></div>
+      <ul class="key">
+        <li><i class="b"></i>big AI answered</li>
+        <li><i class="s"></i>tiny AI answered</li>
+        <li><i class="a"></i>trial: tiny AI agrees</li>
+        <li><i class="x"></i>trial: it differs</li>
+      </ul>
+    </div>
+    <div class="told">
+      <div aria-live="polite"><h3 id="title"></h3><p id="text"></p></div>
+      <div class="training" id="training"><i></i></div>
+      <div class="facts">
+        <div><b id="share"></b><span>of the last 100 messages answered by the tiny AI</span></div>
+        <div><b id="error"></b><span id="error-more"></span></div>
+      </div>
+    </div>
+  </div>
+  <div class="player">
+    <button class="button primary" id="play" type="button">Play</button>
+    <input type="range" id="time" min="0" step="0.1" value="0" aria-label="Place in the recording">
+  </div>
+</div>
+</section>
+
+<section id="bill" aria-labelledby="bill-title">
+<h2 id="bill-title">What do you lose without it?</h2>
+<p class="sub">You pay the big AI for work that a tiny one could do. Move the two sliders to your numbers.</p>
+<div class="stage bill">
+  <div>
+    <label for="spend">Your AI bill each month <output id="spend-now" for="spend">$2,000</output></label>
+    <input type="range" id="spend" min="0" max="25" step="1" value="8">
+    <div class="ends"><span>$100</span><span>$1 million</span></div>
+    <label for="same">How much of it is the same type of task <output id="same-now" for="same">80%</output></label>
+    <input type="range" id="same" min="10" max="100" step="5" value="80">
+  </div>
+  <div class="keep" aria-live="polite">
+    <span>You could be losing</span><b id="kept">$10,560</b><span>every year without promptjit</span>
+    <div class="pay" aria-hidden="true"><i class="b" id="rent">$1,120</i><i class="s" id="own" style="width: 44%">$880</i></div>
+    <p class="muted" id="kept-more"></p>
+  </div>
+</div>
+<p class="muted">This takes the 55% of the receipts test for the part that repeats. Your own work gives your own number. The cost of your computer is not in it.</p>
+</section>
+
+<section class="last" aria-labelledby="last-title">
+<h2 id="last-title">Own the tiny AI.</h2>
+<p class="sub">Rent the big one only for the hard work. promptjit is free and open source. You still pay your AI company for the calls that the tiny AI does not take.</p>
+<p class="cta"><a class="button primary" target="_blank" rel="noopener" href="https://github.com/ambujone/promptjit">Get promptjit free</a></p>
+</section>
+
+<footer>
+<p>Recorded on 2026-12-16. <a target="_blank" rel="noopener" href="https://github.com/ambujone/promptjit/blob/main/docs/results.md">How each test ran</a>.
+  The messages are from <a target="_blank" rel="noopener" href="https://github.com/PolyAI-LDN/task-specific-datasets">Banking77</a> (CC BY 4.0). These are examples on public data and not customers.</p>
+</footer>
+</main>
+<script src="planet.js"></script>
+<script src="run.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const count = n => n.toLocaleString("en-US");
+
+// The parts of the story. Each way is [seconds, last message, training?] and starts where the one before it ends.
+const PARTS = [
+  { name: "Big AI works", title: "The big AI answers everything",
+    text: "Your app works as it always did. promptjit writes down each message and its answer. These are the lessons for the tiny AI.",
+    ways: [[4, RUN.before]] },
+  { name: "Tiny AI learns", title: "The tiny AI learns from those answers",
+    text: "frugl trains it on the lessons. In the test this took 18 minutes. Here it takes 3 seconds.",
+    ways: [[3, RUN.before, true]] },
+  { name: "Trial", title: "A trial next to the big AI",
+    text: "Your app still gets the big AI's answers. The tiny AI is sure about 1,043 of 1,200 messages and 34 of those answers differ. That is 3.3%. The test shows that it is under the limit of 5%.",
+    ways: [[5, RUN.takeover]] },
+  { name: "It takes over", title: "The tiny AI takes over",
+    text: "It answers 259 of the next 300 messages. When it is not sure the big AI answers.",
+    ways: [[5, RUN.change - 1]] },
+  { name: "New topic", title: "Something new comes up",
+    text: "Half the messages are now about adding money to an account. The tiny AI never learned that and it is unsure more often.",
+    ways: [[4.5, RUN.back]] },
+  { name: "Work goes back", title: "It hands the work back",
+    text: "29 messages after the change the big AI answers everything again. This happens by itself. The new messages become new lessons.",
+    ways: [[3, RUN.back + 100], [1.5, RUN.trial]] },
+  { name: "It learns again", title: "It learns the new topic and returns",
+    text: "22 minutes of training and one more trial. Then it answers 177 of 272 messages with the old and the new topic mixed.",
+    ways: [[1.5, RUN.trial, true], [2.5, RUN.again], [3.5, RUN.end]] },
+];
+let end = 0, call = 100;
+for (const part of PARTS) {
+  part.start = end;
+  part.ways = part.ways.map(([seconds, to, training]) => {
+    const way = { start: end, end: end + seconds, from: call, to, training };
+    end = way.end;
+    call = to;
+    return way;
+  });
+  part.end = end;
+}
+
+const LIVE = "scw", calm = matchMedia("(prefers-reduced-motion: reduce)");
+const letter = n => n < 1 ? "" : n <= RUN.before ? "b" : RUN.calls[n - RUN.before - 1];
+const cells = box => Array.from({ length: 100 }, () => box.appendChild(document.createElement("i")));
+const dots = cells($("dots"));
+let time = 0, playing = false, last = 0, shownPart = null;
+
+$("parts").append(...PARTS.map((part, i) => {
+  const item = document.createElement("li"), button = document.createElement("button"), number = document.createElement("small"), name = document.createElement("span");
+  button.type = "button";
+  number.textContent = i + 1;
+  name.textContent = part.name;
+  button.append(number, name);
+  button.onclick = () => { time = part.start; run(true); };
+  item.append(button);
+  return item;
+}));
+$("time").max = end;
+
+function show() {
+  const part = PARTS.find(p => time < p.end) || PARTS[PARTS.length - 1];
+  // With reduced motion each part shows its last picture.
+  const now = calm.matches && playing ? part.end - 0.001 : time;
+  const way = part.ways.find(w => now < w.end) || part.ways[part.ways.length - 1];
+  const done = Math.min(1, (now - way.start) / (way.end - way.start));
+  const message = Math.max(1, Math.round(way.from + done * (way.to - way.from)));
+  if (part !== shownPart) {
+    shownPart = part;
+    $("title").textContent = part.title;
+    $("text").textContent = part.text;
+    [...$("parts").querySelectorAll("button")].forEach((b, i) => PARTS[i] === part ? b.setAttribute("aria-current", "step") : b.removeAttribute("aria-current"));
+  }
+  // Each message keeps its square until 100 newer ones came.
+  let tiny = 0;
+  for (let n = message - 99; n <= message; n++) {
+    const kind = letter(n), dot = dots[((n - 1) % 100 + 100) % 100];
+    if (dot.className !== kind) dot.className = kind;
+    tiny += kind !== "" && LIVE.includes(kind);
+  }
+  $("share").textContent = tiny;
+  $("training").classList.toggle("on", !!way.training);
+  $("training").firstChild.style.width = 100 * done + "%";
+
+  // Compared answers since the trial or the takeover started.
+  const starts = [RUN.before, RUN.takeover, RUN.back, RUN.trial, RUN.again].filter(n => n < message);
+  const phase = way.training ? "" : ["", "trial", "live", "", "trial", "live"][starts.length];
+  let same = 0, differ = 0;
+  if (phase) for (let n = starts[starts.length - 1] + 1; n <= message; n++) {
+    const kind = letter(n);
+    same += kind === "a" || kind === "c";
+    differ += kind === "x" || kind === "w";
+  }
+  const compared = same + differ;
+  $("error").textContent = compared ? (100 * differ / compared).toFixed(1) + "%" : "–";
+  $("error-more").textContent = !phase ? "Nothing to compare now. The limit is 5%." : `differ: ${differ} of ${compared} compared ${phase === "trial" ? "in the trial" : "since it took over"}. The limit is 5%.`;
+
+  $("where").textContent = `message ${count(message)} of ${count(RUN.end)}`;
+  $("time").value = time;
+  $("time").style.setProperty("--at", 100 * time / end + "%");
+  $("time").setAttribute("aria-valuetext", `${part.name}, message ${count(message)}`);
+  $("play").textContent = playing ? "Pause" : time >= end ? "Play again" : "Play";
+}
+
+function run(on) {
+  if (on && time >= end) time = 0;
+  const started = on && !playing;
+  playing = on;
+  $("start").hidden = true;
+  show();
+  if (started) { last = performance.now(); requestAnimationFrame(frame); }
+}
+
+function frame(now) {
+  if (!playing) return;
+  time = Math.min(end, time + Math.min(0.25, Math.max(0, now - last) / 1000));
+  last = now;
+  if (time >= end) return run(false);
+  show();
+  requestAnimationFrame(frame);
+}
+
+$("play").onclick = () => run(!playing);
+$("start").onclick = () => { $("play").focus({ preventScroll: true }); run(true); };
+$("time").oninput = () => { time = Number($("time").value); run(false); };
+show();
+
+const BILLS = [100, 200, 300, 400, 500, 750, 1000, 1500, 2000, 3000, 4000, 5000, 7500, 10000, 15000, 20000, 30000, 50000, 75000, 100000, 150000, 200000, 300000, 500000, 750000, 1000000], SAVED = 0.55;
+function bill() {
+  const spend = BILLS[$("spend").value], same = $("same").value / 100, saved = Math.round(spend * same * SAVED), money = n => "$" + count(n);
+  $("spend-now").textContent = money(spend);
+  $("same-now").textContent = Math.round(100 * same) + "%";
+  $("spend").setAttribute("aria-valuetext", money(spend) + " a month");
+  $("same").setAttribute("aria-valuetext", Math.round(100 * same) + "%");
+  for (const id of ["spend", "same"]) $(id).style.setProperty("--at", 100 * ($(id).value - $(id).min) / ($(id).max - $(id).min) + "%");
+  $("kept").textContent = money(saved * 12);
+  $("kept").style.setProperty("--n", money(saved * 12).length);
+  $("rent").textContent = money(spend - saved);
+  $("own").textContent = money(saved);
+  $("own").style.width = 100 * saved / spend + "%";
+  $("kept-more").textContent = `That is ${money(Math.round(saved * 12 / 365))} every day. At that rate the big AI needs only the blue ${money(spend - saved)} of your ${money(spend)} a month. The orange part is what you could be losing.`;
+}
+$("spend").oninput = $("same").oninput = bill;
+bill();
+
+// The sun is the tiny AI and the planet is the big one. Without WebGL the plain dark blue stays.
+function sky() {
+  const hero = document.querySelector(".hero"), w = hero.clientWidth, h = hero.clientHeight, narrow = w < 760;
+  try {
+    paint($("sky"), { w, h, scale: Math.min(2, devicePixelRatio), spin: 0.4,
+      planet: narrow ? [w * 0.62, h * 0.5 + 620, 600] : [w * 0.56, h * 0.62 + w * 0.78, w * 0.78],
+      sun: narrow ? [w - 46, 30] : [Math.min(w - 120, w / 2 + 430), h * 0.27] });
+  } catch { $("sky").remove(); removeEventListener("resize", sky); }
+}
+addEventListener("resize", sky);
+sky();
+}
+</script>
+</body>
+</html>
