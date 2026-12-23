@@ -42,6 +42,7 @@ START_TIMEOUT = 600  # seconds for a new model's server to start
 BUSY = ("queued", "preparing", "training", "testing")  # the states of a training that has not ended
 DAY = 24 * 3600
 CACHED = 300  # seconds after a call in which the big model still has its prompt in the cache. Anthropic's time and OpenAI's shortest
+REFUSED = {401: "Check your key.", 404: "Check the address and the name of the model."}  # mistakes of the first minutes
 RECENT_ANSWERS = 50  # replies of the big model that the note about cut off answers looks at
 ADMIN = ("/train", "/approve", "/rollback")  # the routes that change which model serves
 TRAINING = dict.fromkeys(("state", "started", "ended", "examples", "context", "step", "steps", "loss", "seconds_left", "held_out", "error"))
@@ -152,7 +153,7 @@ class Entry:
         self.versions = (state or {}).get("versions", [])  # see versions.py
         self.held = (state or {}).get("held", False)  # moved back to the big model by hand, so the next model waits for approval
         self.audited = (state or {}).get("audited", self.group.epoch)  # the epoch whose moves are in the lines and the versions
-        self.big_model = dict(models={}, cut_off=0, errors={}, failed_checks=0, failed_in_a_row=0, unusable=0, recent=[], recent_unusable=[])
+        self.big_model = dict(models={}, cut_off=0, errors={}, failed_checks=0, failed_in_a_row=0, unusable=0, refused=0, recent=[], recent_unusable=[])
         self.big_model.update((state or {}).get("big_model") or {})  # what the big model did for this group
         self.lines = (state or {}).get("lines", [])  # for the audit log, until they are written there
         self.unwritten = (state or {}).get("unwritten", [])  # the numbers of the versions whose report is not written yet
@@ -201,6 +202,8 @@ class Entry:
     def big_reply(self, status, answer, model, unusable=False):
         """Counts one reply of the big model: the model that gave the answer, or why there is none."""
         big = self.big_model
+        big["refused"] = big["refused"] + 1 if status in REFUSED else 0
+        big["refused_with"] = status
         if status != 200:
             big["errors"][str(status)] = big["errors"].get(str(status), 0) + 1
             return
@@ -227,7 +230,10 @@ class Entry:
         big, recent = self.big_model, self.big_model["recent"]
         unusable = self.big_model["recent_unusable"]
         note = None
-        if big["failed_in_a_row"] >= 3:
+        if big["refused"]:
+            last = "last call" if big["refused"] == 1 else f"last {big['refused']} calls"
+            note = f"The big model refused the {last} with error {big['refused_with']}. {REFUSED[big['refused_with']]}"
+        elif big["failed_in_a_row"] >= 3:
             note = f"The last {big['failed_in_a_row']} checks got no answer, so the small model serves without checks."
         elif len(unusable) >= 10 and 2 * sum(unusable) > len(unusable):
             note = (f"{sum(unusable)} of the last {len(unusable)} answers of the big model do not fit the check in your config. "
@@ -235,7 +241,7 @@ class Entry:
         elif len(recent) >= 10 and 2 * sum(recent) >= len(recent):
             note = f"{sum(recent)} of the last {len(recent)} answers were cut off. Raise max_tokens in your app."
         return dict(models=dict(big["models"]), cut_off=big["cut_off"], errors=dict(big["errors"]), failed_checks=big["failed_checks"],
-                    failed_in_a_row=big["failed_in_a_row"], unusable=big["unusable"], note=note)
+                    failed_in_a_row=big["failed_in_a_row"], unusable=big["unusable"], refused=big["refused"], note=note)
 
     def current(self):
         """The version of the model that may try or serve, or None."""
