@@ -485,9 +485,12 @@ A key needs at least 16 characters. This prints a good one: `python3 -c "import 
 "spend_per_day": 50
 ```
 
-Then start it on all addresses:
+`spend_per_day` needs the price of your big model. Add it to `big_model` in dollars for one million tokens, such as `"price": {"input": 2.5, "output": 10}`. Or leave `spend_per_day` out.
+
+Then set the key of the big model and start promptjit on all addresses:
 
 ```
+export BIG_MODEL_API_KEY=...
 promptjit my-config.json --host 0.0.0.0
 ```
 
