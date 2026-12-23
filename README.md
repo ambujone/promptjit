@@ -883,7 +883,7 @@ The recorded answers come from a Qwen3-0.6B that was trained with frugl to sort 
 
 ## Prior work
 
-frugl is a small language and compiler for training and running models, by the same author. promptjit uses it to train and run the small model. The trained model behind the recorded answers and the alarm levels come from a test made on 2026-12-15, before this repository.
+frugl is a programming language and compiler for training and running LLMs, by the same author. promptjit uses it to train and run the small model. The trained model behind the recorded answers and the alarm levels come from a test made on 2026-12-15, before this repository.
 
 promptjit builds on a known idea: the calls that a small model is sure of go to the small model. These projects cover parts of it:
 
