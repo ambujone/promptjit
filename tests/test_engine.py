@@ -145,12 +145,15 @@ class Live(unittest.TestCase):
             self.assertRegex(group.moves[-1][2], f"^moved back: .*{reason}|^moved back: {reason}")
 
     def test_a_slow_change_cannot_raise_the_normal_share(self):
-        group, _ = self.paused(unsure=0.3)
+        group, first = self.paused(unsure=0.3)
         for name, unsure, phase in (("a", 60, "live"), ("b", 63, "live"), ("c", 70, "waiting")):
             self.compare(group, unsure, name=name)
-            self.assertEqual((group.phase, group.normal), (phase, 0.3))
+            self.assertEqual((group.phase, group.unsure), (phase, 0.3))
+            calls = 0
             while group.phase == "live":
+                calls += 1
                 group.live(group.epoch, 9, SKIP)
+            self.assertEqual(calls, first if phase == "live" else 0)  # the alarm comes as fast as after the trial
 
     def test_the_checks_before_a_pause_still_count_after_it(self):
         group = serving()
@@ -164,11 +167,13 @@ class Live(unittest.TestCase):
         self.assertEqual(group.phase, "waiting")
 
     def test_a_pause_of_a_group_from_an_older_promptjit(self):
-        state = {k: v for k, v in vars(serving()).items() if k not in ("normal", "paused")}
+        state = {k: v for k, v in vars(serving()).items() if k != "paused"}
         group = Group.load(state)
         while group.phase == "live":
             group.live(group.epoch, 9, SKIP)
-        self.compare(Group.load(json.loads(json.dumps(vars(group)))), unsure=15)
+        group = Group.load(json.loads(json.dumps(vars(group))))
+        self.compare(group, unsure=15)
+        self.assertEqual((group.phase, group.paused, group.unsure), ("live", False, 0.1))
 
     def test_a_wrong_check_starts_a_few_more_and_five_move_back(self):
         group = serving()
