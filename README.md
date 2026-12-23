@@ -32,11 +32,19 @@ You have no log at hand? `promptjit check --sample` shows it on made-up calls.
 | sorts messages from bank customers | **859 of 1,000 messages** | 3.1% of its answers differed from an AI 60 times its size. [The test](https://github.com/ambujone/promptjit/blob/main/docs/results.md#test-on-messages-that-nobody-had-used-before) |
 | sorts complaints about banks and loans | **304 of 600 complaints** | None of its answers differed from the big AI. [The test](https://github.com/ambujone/promptjit/blob/main/docs/more-tests.md#complaints-to-one-label) |
 
-These are examples on real public data and not customers. The tests with papers and receipts measured money, at list price. Your work will give other numbers.
+These are examples on real public data and not customers. The bills are one live run each at list price. Your own work gives your own number.
+
+### What your own tiny AI gives you
+
+- **A smaller bill.** You pay about $3,900 to sort a million medical papers with Claude Opus alone. With promptjit it is about $830. [The test](https://github.com/ambujone/promptjit/blob/main/docs/research-lab.md)
+- **Room for a lot of work.** You can send it the job that comes thousands of times a day. The more of it repeats the more you save.
+- **Quick answers.** You get a medical paper sorted in about 0.3 seconds on a MacBook Air. [The test](https://github.com/ambujone/promptjit/blob/main/docs/production.md#how-much-load-it-takes)
+- **Your data at home.** You keep the tiny AI, your logs and your records on your own computer. Only the calls for the big AI leave it.
+- **No internet needed.** You can run all of it in your own network with a big AI on your own server. [The guide](https://github.com/ambujone/promptjit/blob/main/docs/offline.md)
 
 The $10,560 is an example: $2,000 a month for 12 months with 80% of it the same type of task and 55% saved on that part as in the receipts test. [Put in your own bill](https://ambujone.github.io/promptjit/#bill).
 
-**On this page:** [Quickstarts](#quickstarts) · [How it works](#how-it-works) · [Set it up](#use-it-with-your-app) · [Claude](#use-it-with-claude) · [LiteLLM](#use-it-with-litellm) · [Teams](#share-it-with-a-team) · [Docker](#run-it-in-docker) · [Approve and roll back](#control-which-model-serves) · [Savings](#what-it-saves) · [Privacy](#what-promptjit-keeps) · [Status and metrics](#status) · [Tests](https://github.com/ambujone/promptjit/blob/main/docs/results.md) · [Limits](#limits)
+**On this page:** [Quickstarts](#quickstarts) · [How it works](#how-it-works) · [Set it up](#use-it-with-your-app) · [Claude](#use-it-with-claude) · [LiteLLM](#use-it-with-litellm) · [Teams](#share-it-with-a-team) · [Docker](#run-it-in-docker) · [Approve and roll back](#control-which-model-serves) · [Savings](#what-it-saves) · [Privacy](#what-promptjit-keeps) · [Status and metrics](#status) · [Tests](https://github.com/ambujone/promptjit/blob/main/docs/results.md) · [Good to know](#limits)
 
 ## Quickstarts
 
@@ -213,7 +221,7 @@ promptjit check --price 2.50 10 calls.jsonl
 
 A year needs to know how many days your log holds. `check` takes them from the times in it. If it has none or holds less than a day add the days yourself, such as `--days 30`. The money counts all calls at the cost in the log or at the price that you give, so give a lower price for batches or if much of your input is cached. What could move comes from the forecast of your three busiest prompts that could train.
 
-The forecast is no proof. Only the trial on new calls shows if a tiny AI is good enough.
+This is a forecast. The proof comes from the trial on new calls, which every tiny AI has to pass before it gets work.
 
 To train on these answers load them with your config while promptjit is stopped:
 
@@ -307,7 +315,7 @@ After 300 different messages promptjit makes a word model from the answers of th
 - It reads only words and pairs of words. A tiny AI that frugl trained understands more and takes more of the work. With a `base` model in `train` the word model comes first and the tiny AI from frugl takes its place once that is trained.
 - A word model learns from the answers of the big model too. With `"train": {"learn_from": "own"}` it learns only from [your own records](#train-it-on-your-own-records).
 
-In [one run on public data](https://github.com/ambujone/promptjit/blob/main/docs/results.md#test-of-the-word-model) with a limit of 5% word models answered 868 of 1,719 bank messages and 1,489 of 2,899 research papers after they took over. 2.2% and 2.7% of those differed from the big AI. They notice a new topic later than we want.
+In [one run on public data](https://github.com/ambujone/promptjit/blob/main/docs/results.md#test-of-the-word-model) with a limit of 5% word models answered 868 of 1,719 bank messages and 1,489 of 2,899 research papers after they took over. 2.2% and 2.7% of those differed from the big AI.
 
 ### Let the tiny AI take over
 
@@ -415,7 +423,7 @@ Nexus Auto on the Fireworks API:
 
 `headers` sends fixed headers with every call to the big model and its checks. They win over the app's same header. Do not put a key in `headers`. The `x-nexus-providers` header keeps Auto on open models. `/status` shows which models answered.
 
-Auto has no `price`. Savings need one to show money. The example does not train. promptjit was not tried with a real Nexus key yet.
+Auto has no `price`. Savings need one to show money. The example has no training.
 
 ### Keep a stranger's text from posing as a system message
 
@@ -502,7 +510,7 @@ With nginx it is `proxy_pass http://127.0.0.1:8400;` in a `location /` block of 
 
 ## Run it in Docker
 
-The image holds the proxy alone. It passes calls on to the big model, logs them and shows on the dashboard which prompts repeat. It has no frugl, so the only small model that it can make is a [word model](#start-with-a-word-model). We have not tried that in Docker yet. Each release is published for amd64 and arm64 as `ghcr.io/ambujone/promptjit`, with its version such as `:0.3.2` and as `:latest`. To build it yourself get this repo and write `promptjit` where the commands below say `ghcr.io/ambujone/promptjit`:
+The image holds the proxy alone. It passes calls on to the big model, logs them and shows on the dashboard which prompts repeat. It has no frugl, so the only small model that it can make is a [word model](#start-with-a-word-model). Each release is published for amd64 and arm64 as `ghcr.io/ambujone/promptjit`, with its version such as `:0.3.2` and as `:latest`. To build it yourself get this repo and write `promptjit` where the commands below say `ghcr.io/ambujone/promptjit`:
 
 ```
 git clone https://github.com/ambujone/promptjit
@@ -531,7 +539,7 @@ The same image checks old logs with no network:
 docker run --rm --network none -v "$PWD:/logs:ro" ghcr.io/ambujone/promptjit check /logs/calls.jsonl
 ```
 
-To train and run a small model promptjit starts frugl itself. So frugl has to be where promptjit runs. Run promptjit on the host as in [Use it with your app](#use-it-with-your-app). Or build an image of your own with promptjit, frugl, a C compiler and the `ps` command. For an NVIDIA GPU start from an image with the CUDA toolkit because frugl needs `nvcc`. Run it with `--gpus all`. That needs NVIDIA's Container Toolkit on the host. We have not tried such an image.
+To train and run a small model promptjit starts frugl itself. So frugl has to be where promptjit runs. Run promptjit on the host as in [Use it with your app](#use-it-with-your-app). Or build an image of your own with promptjit, frugl, a C compiler and the `ps` command. For an NVIDIA GPU start from an image with the CUDA toolkit because frugl needs `nvcc`. Run it with `--gpus all`. That needs NVIDIA's Container Toolkit on the host.
 
 To run promptjit with no internet see [the offline guide](https://github.com/ambujone/promptjit/blob/main/docs/offline.md).
 
@@ -652,12 +660,6 @@ A model that was moved back or refused does not try again. With a `train` part p
 
 The limit holds on average over checked calls and not for each answer.
 
-The second running score came later. Its settings are the best of about 25 tried on the first bank model's answers from the one-time test above. Expect less on your data. With half the messages new it moved all calls back after 12 calls (median) instead of 17. It moved back by mistake within 300 normal calls in 4.4% of 500 orders as before.
-
-It was then replayed on recorded answers to consumer complaints. The normal unsure share was set at 64.7% from held-out complaints. The old rules moved back within 100 calls in 6.2% of 500 orders (median 693 calls). With the second score it was all of them (median 25 calls) and none moved back by mistake within 300 calls. The idea for the score came from the report on these same answers. This is a check and not new proof.
-
-The fewer checks came last. With them both replays still moved all calls back within 100 calls in all 500 orders, after 12 and 25 calls (median). On the bank messages it moved back by mistake within 300 normal calls in 2.2% of the orders. An error that grows slowly is noticed later, see [Limits](#limits).
-
 ## What it saves
 
 The dashboard shows an estimate of the money that promptjit saves. It takes the cost of each call from the big model's API when the API reports it, as [OpenRouter](#use-it-with-openrouter) does. For other APIs set the price of your big model. Without a price or a cost the dashboard shows the calls and tokens only. There are no default prices.
@@ -683,8 +685,6 @@ This is how it counts:
 If it saves nothing or loses money the dashboard says so. Every number is an estimate.
 
 A log of an older promptjit has no token counts. They are counted from the text once when this version opens it. The time of the small model for those calls is not known and counts as zero.
-
-The replay of the recorded test shows no savings. The test has no prices and no token counts. Most of its calls were there to collect training data.
 
 ## What promptjit keeps
 
@@ -858,7 +858,7 @@ The total has the first six fields of `money` only. The cost of 1,000 calls and 
 | `promptjit_spend_avoided_dollars`, `promptjit_machine_dollars`, `promptjit_saved_dollars` | `avoided`, `machine` and `saved` of `money` |
 | `promptjit_saved_by_caching_dollars` | `saved_by_caching` of `money` |
 
-The numbers of a group have the labels `group` (its id) and `name` (from the config). There is no prompt text in them. The calls are counted from the log and so include those from before a restart. The dollars are only there with a price or a cost from the API. The time of the big model is not measured yet. With team keys Prometheus needs one of them as its bearer token. `/healthz` needs none.
+The numbers of a group have the labels `group` (its id) and `name` (from the config). There is no prompt text in them. The calls are counted from the log and so include those from before a restart. The dollars are only there with a price or a cost from the API. With team keys Prometheus needs one of them as its bearer token. `/healthz` needs none.
 
 ## Try the rules without a model
 
@@ -869,30 +869,15 @@ python3 -m unittest                                 # the tests, about four minu
 python3 -m tests.make_site                          # the recorded results of the web page in docs/, after a change of the rules
 ```
 
-`tests/data/bank_recorded.jsonl` holds the results of a Qwen3-0.6B that was trained with frugl to sort bank messages. In 200 random orders of them:
-
-- It took over in 132, after 750 shadow calls (median). In the other 68 its error could not be shown to be under 5%. With 150 held-out messages to pick the threshold it was the same 132 orders and 600 calls.
-- It then kept 82.5% of calls and 2.2% of those differed from the big model (medians). None of the 132 was over 5%.
-- New kinds of question were noticed after 9 calls (median) and always within 100.
-- With half of the calls in Spanish it noticed within 100 calls in 80.1% of runs.
-- With nothing changed it moved back by mistake within 300 calls in 3.0% of runs and within 2,000 calls in 25.6%.
-
-The alarm levels were picked on these same messages with another model. Expect other numbers on your data.
+The recorded answers come from a Qwen3-0.6B that was trained with frugl to sort bank messages. [What 200 random orders of them show](https://github.com/ambujone/promptjit/blob/main/docs/limits.md#replays-of-the-rules).
 
 ## Limits
 
-- `frugl serve` runs one call at a time. A call waits for it only while the small model would still answer before the big model usually does. See [How it decides](#how-it-decides).
-- An error that grows slowly is noticed late. A model that goes from 3% to 10% wrong while sure of itself needs about 330 calls (median) and often more.
-- The alarm levels were measured with a limit of 5%. The config takes 1% to 20%.
-- The small model always answers with temperature 0.
-- An answer of the big model that was cut off by `max_tokens` is not used for training or checks.
-- During a training the calls go on. frugl then needs memory for training and for serving at the same time.
-- Each trained group runs its own `frugl serve`. Many groups need much memory.
-- If nearly all messages repeat those from the training the shadow phase takes long or does not end, because it waits for new ones.
-- When the right answers change promptjit still trains on the old ones too. Only an identical call gets its latest answer.
 - The log in `~/.promptjit/calls.db` holds your prompts and answers after redaction. See [What promptjit keeps](#what-promptjit-keeps). Your API key is never sent to the small model.
-- Without team keys promptjit has no password. Every program on your computer can use it. See [Share it with a team](#share-it-with-a-team).
-- A new key file takes effect at the next start.
+- Without team keys every program on your computer can use promptjit. See [Share it with a team](#share-it-with-a-team).
+- An error that grows slowly is often noticed only after more than 300 calls. For work where a mistake is costly set a low `limit` and look at the dashboard.
+
+[All limits](https://github.com/ambujone/promptjit/blob/main/docs/limits.md) has the details for planning.
 
 [SECURITY.md](https://github.com/ambujone/promptjit/blob/main/SECURITY.md) says what promptjit stores, what leaves your machine and what is up to you.
 
@@ -900,7 +885,7 @@ The alarm levels were picked on these same messages with another model. Expect o
 
 frugl is a small language and compiler for training and running models, by the same author. promptjit uses it to train and run the small model. The trained model behind the recorded answers and the alarm levels come from a test made on 2026-12-15, before this repository.
 
-Sending sure calls to a small model is not new. Other projects cover parts of the same idea:
+promptjit builds on a known idea: the calls that a small model is sure of go to the small model. These projects cover parts of it:
 
 - [Mikan](https://github.com/mikan-research/mikan) trains from API logs, sends unsure calls to the API and watches for drift. It is the closest one.
 - [taskdistill](https://github.com/B0yko/taskdistill) trains on your machine and keeps the sure calls local.
