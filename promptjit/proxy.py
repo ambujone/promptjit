@@ -13,6 +13,7 @@ import socket
 import socketserver
 import sqlite3
 import statistics
+import sys
 import threading
 import time
 import traceback
@@ -1238,6 +1239,10 @@ class LocalServer(ThreadingHTTPServer):
     def server_bind(self):
         socketserver.TCPServer.server_bind(self)
         self.server_name, self.server_port = self.server_address[:2]
+
+    def handle_error(self, request, client_address):
+        if not isinstance(sys.exc_info()[1], ConnectionError):  # else the app or the browser went away
+            super().handle_error(request, client_address)
 
 
 def serve(proxy, port, host="127.0.0.1", access=None):
