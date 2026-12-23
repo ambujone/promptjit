@@ -15,6 +15,7 @@ from .engine import PICK
 from .local import stop_leftovers, write_pid
 
 LATEST = 2 * PICK      # every other one of this many new messages is held out
+MOST_HELD = 400        # held out at most when a word model learns from many imported messages
 AFTER = 2000           # separate messages that start the first training by themselves
 MAX_ROWS = 10000       # train on the latest messages when there are more
 BATCH, ACCUMULATE, EPOCHS = 4, 8, 3  # rows at once, batches for each step, rounds over all rows
@@ -26,17 +27,25 @@ class TrainError(Exception):
     pass
 
 
-def split(rows, what="separate messages"):
+def held_of(imported):
+    """How many messages to hold out for a word model that learns from this many imported ones.
+
+    150 pick a threshold that is often too wide by luck, so the trial takes long or fails. Old answers are there at once and can spare more.
+    """
+    return max(LATEST // 2, min(MOST_HELD, imported // 10))
+
+
+def split(rows, what="separate messages", held=LATEST // 2):
     """rows: (key, request, answer) with the oldest first. Returns (rows to train on, held-out rows).
 
-    The held-out messages are every other one of the latest 300 that were new when they came in. So they are
-    like the calls that the model will see. All near-identical copies of a message go to the same side.
+    The held-out messages are every other one of the latest ones that were new when they came in, 150 of 300 if `held` says no more.
+    So they are like the calls that the model will see. All near-identical copies of a message go to the same side.
     """
     rows = list({json.dumps(r["messages"]): (k, r, a) for k, r, a in rows}.values())  # the latest answer to the same text
     keys = list(dict.fromkeys(k for k, _, _ in rows))
     if len(keys) < LATEST:
         raise TrainError(f"{len(keys)} {what} with a usable answer are too few, {LATEST} are needed")
-    held_out = set(keys[-LATEST::2])
+    held_out = set(keys[-2 * held::2])
     return [r for r in rows if r[0] not in held_out][-MAX_ROWS:], [r for r in rows if r[0] in held_out]
 
 

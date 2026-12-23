@@ -322,6 +322,38 @@ class WithoutFrugl(Sorting):
         self.assertEqual(self.cli("approve").returncode, 0)
         self.assertGreater(self.send(460, 480), 15)
 
+    def import_old(self, answer):
+        """2,000 old calls of the app with these answers."""
+        self.start()
+        self.stop()
+        path = os.path.join(self.folder.name, "old.jsonl")
+        with open(path, "w") as f:
+            for i in range(5000, 7000):
+                f.write(json.dumps(dict(model="auto", messages=[dict(role="system", content=SYSTEM), dict(role="user", content=self.message(i)),
+                                                                dict(role="assistant", content=answer(i))])) + "\n")
+        self.assertIn("Imported 2,000 answers into 1 prompt.", self.cli("import", path).stdout)
+        self.start()
+
+    def test_many_old_answers_give_a_first_move_after_a_trial_on_new_calls(self):
+        self.import_old(lambda i: KINDS[i % 3])
+        self.assertEqual(self.send(0, 6), 0)  # it is hot now and learns
+        self.ends()
+        self.assertEqual(self.group()["training"]["held_out"], dict(calls=200, wrong=0))
+        self.assertEqual(self.send(5000, 5020), 0)  # old messages prove nothing
+        self.assertEqual((self.group()["phase"], self.group()["shadow_progress"]["separate"]), ("shadow", 0))
+        self.assertEqual(self.send(6, 155), 0)
+        self.assertEqual(self.group()["phase"], "shadow")
+        self.send(155, 156)
+        self.assertEqual((self.group()["phase"], self.group()["takeover_proof"]["separate"]), ("live", 150))
+        self.assertGreater(self.send(200, 230), 25)
+
+    def test_old_answers_that_do_not_follow_the_text_give_no_move(self):
+        rng = random.Random(1)
+        self.import_old(lambda i: rng.choice(KINDS))
+        self.send(0, 6)
+        self.ends("refused")
+        self.assertEqual((self.group()["phase"], self.send(6, 60)), ("waiting", 0))
+
     def test_own_records_alone_train_it(self):
         self.start(train=dict(learn_from="own"))
         self.send(0, 6)

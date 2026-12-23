@@ -1,7 +1,7 @@
 import unittest
 from unittest import mock
 
-from promptjit.train import TrainError, recipe, split, with_budget
+from promptjit.train import TrainError, held_of, recipe, split, with_budget
 
 from .fake_frugl import NEW
 
@@ -25,6 +25,12 @@ class Split(unittest.TestCase):
         rows = [row("k0", "same", "old")] + [row(f"k{i}", f"m{i}") for i in range(1, 400)] + [row("k0", "same", "new")]
         train, _ = split(rows)
         self.assertEqual([a for k, _, a in train if k == "k0"], ["new"])
+
+    def test_many_imported_messages_hold_out_more(self):
+        self.assertEqual([held_of(n) for n in (0, 300, 1500, 2500, 4000, 50000)], [150, 150, 150, 250, 400, 400])
+        rows = [row(f"k{i}", f"m{i}") for i in range(4050)]
+        train, held_out = split(rows, held=held_of(4000))
+        self.assertEqual((len(train), held_out), (3650, rows[-800::2]))
 
     def test_too_few_messages(self):
         with self.assertRaisesRegex(TrainError, "299 separate"):
