@@ -118,6 +118,7 @@ class Running(ProxyTest):
         self.assertEqual(values(found, "promptjit_error_limit", **labels), {(): 0.05})
         self.assertEqual(values(found, "promptjit_unsure_share", **labels), {(): group["unsure_share"]})
         self.assertEqual(values(found, "promptjit_moved_back_total", **labels), {(): 0})
+        self.assertEqual(values(found, "promptjit_paused_total", **labels), {(): 0})
         tokens = values(found, "promptjit_big_model_tokens_total", **labels)
         self.assertTrue(group["savings"]["big_tokens"]["input"] <= tokens[(("kind", "input"),)] <= after["savings"]["big_tokens"]["input"])
         self.assertEqual(found["promptjit_big_model_spend_dollars"][1], [])  # no price, so no money

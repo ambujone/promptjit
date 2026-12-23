@@ -132,6 +132,9 @@ class Ops:
         out.family("promptjit_moved_back_total", "counter", "Times that all calls of the group went back to the big model.")
         for g, labels in groups:
             out.sample("promptjit_moved_back_total", sum(m["reason"].startswith("moved back") for m in g["moves"]), **labels)
+        out.family("promptjit_paused_total", "counter", "Times that the big model took over all calls while the small one was compared again.")
+        for g, labels in groups:
+            out.sample("promptjit_paused_total", sum(m["reason"].startswith("paused") for m in g["moves"]), **labels)
         out.family("promptjit_training_state", "gauge", "1 for the state of the last training of the group.")
         for g, labels in groups:
             if g["training"] is not None:
