@@ -157,4 +157,3 @@ Then the mail changed after the word model had served 300 calls, in the same fiv
 With the new kinds this is the same call and the same number of wrong answers as without the pause. No word model came back while the mail stayed changed until a new one had passed its trial.
 
 <sub>A small change is noticed late. Where one wrong answer does harm send the call with `X-Promptjit-Private: 1` and the big model answers it.</sub>
-
