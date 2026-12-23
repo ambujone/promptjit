@@ -471,6 +471,7 @@ async function load() {
   try {
     const reply = await fetch("history", key ? {headers: {Authorization: "Bearer " + key}} : {});
     if (reply.status === 401) {
+      if (key) document.querySelector("#login label").textContent = "This key does not fit. Try another team key.";
       $("login").hidden = false;
       $("trouble").hidden = true;
       return;
