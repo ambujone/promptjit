@@ -187,9 +187,9 @@ promptjit my-config.json delete --all
 rm -r ~/.promptjit
 ```
 
-**What happens when promptjit dies?** Its log and the tiny AI are still there when it starts again. Until then your app gets connection errors, so let systemd, launchd or Docker start it. OpenAI's client tries again twice by itself. In our test we killed promptjit under load and started it a second later: 1,198 of 1,200 calls got their answer. With [LiteLLM](#use-it-with-litellm) in front the calls go straight to the big AI in the meantime. [When something is down](https://github.com/ambujone/promptjit/blob/main/docs/production.md#when-something-is-down) lists the other cases.
+**What happens when promptjit dies?** Its log and the tiny AI are still there when it starts again. Until then your app gets connection errors, so let systemd, launchd or Docker start it. OpenAI's client tries again twice by itself. With [LiteLLM](#use-it-with-litellm) in front the calls go straight to the big AI in the meantime. [When something is down](https://github.com/ambujone/promptjit/blob/main/docs/production.md#when-something-is-down) lists the other cases.
 
-**What if a new kind of message comes?** The tiny AI is unsure more often then. The big AI answers all calls at once while promptjit compares the tiny AI on 150 new messages. If nothing changed it goes on. Else the big AI keeps the work until a new tiny AI has learned the new kind and passed the trial.
+**What if a new kind of message comes?** The tiny AI is unsure more often then. The big AI then answers all calls while promptjit compares the tiny AI on 150 new messages. If nothing changed it goes on. Else the big AI keeps the work until a new tiny AI has learned the new kind and passed the trial.
 
 **What if the right answers change?** promptjit compares some answers of the tiny AI with the big AI and moves all calls back when too many differ. We changed every right answer of a prompt at once in [five orders of bank mail](https://github.com/ambujone/promptjit/blob/main/docs/results.md#the-pause-after-too-many-unsure-calls) and all calls were back at the big AI after 12 to 40 calls. Check answers yourself where a single wrong one does harm.
 
@@ -856,6 +856,7 @@ The dashboard is at http://127.0.0.1:8400. `GET /status` returns the same state 
 | field | meaning |
 |---|---|
 | `time`, `hot_after` | the time now and the calls that make a group hot |
+| `refused` | what to check when the big model refused the last call with error 401 or 404, else null |
 | `ungrouped_calls` | calls since the start that have no fixed prompt or need tools, images or several answers. They always go to the big model |
 | `changing_prompts` | `calls` whose system prompt is hardly ever used again and a `note` on what to change, or `null`. It shows when these are more than half of the calls |
 | `private_calls` | calls since the start that were private. They always go to the big model and nothing else of them is kept |
