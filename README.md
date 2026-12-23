@@ -17,7 +17,7 @@ promptjit check calls.jsonl
 
 You have no log at hand? `promptjit check --sample` shows it on made-up calls. There are [other ways to install it](#quickstarts).
 
-**[Quickstarts](#quickstarts)** · **[See what you lose without it](https://ambujone.github.io/promptjit/#bill)** · [Watch the work move](https://ambujone.github.io/promptjit/#demo) · [Try it on Hugging Face](https://huggingface.co/spaces/ambuj1/cut-your-ai-bill) · [Check your old logs](#check-your-old-logs) · [Train it on your own records](#train-it-on-your-own-records) · [Use it with your app](#use-it-with-your-app) · [Run it for your team](https://github.com/ambujone/promptjit/blob/main/docs/production.md)
+**[Quickstarts](#quickstarts)** · **[Questions before a pilot](#questions-before-a-pilot)** · **[See what you lose without it](https://ambujone.github.io/promptjit/#bill)** · [Watch the work move](https://ambujone.github.io/promptjit/#demo) · [Try it on Hugging Face](https://huggingface.co/spaces/ambuj1/cut-your-ai-bill) · [Check your old logs](#check-your-old-logs) · [Train it on your own records](#train-it-on-your-own-records) · [Use it with your app](#use-it-with-your-app) · [Run it for your team](https://github.com/ambujone/promptjit/blob/main/docs/production.md)
 
 <img src="https://raw.githubusercontent.com/ambujone/frugl/main/docs/favicon.svg" height="24" align="absmiddle" alt=""> **An add-on for [frugl](https://github.com/ambujone/frugl).** frugl trains the tiny AI and runs it on your computer. promptjit decides which calls it gets.
 
@@ -44,7 +44,7 @@ These are examples on real public data and not customers. The bills are one live
 
 The $10,560 is an example: $2,000 a month for 12 months with 80% of it the same type of task and 55% saved on that part as in the receipts test. [Put in your own bill](https://ambujone.github.io/promptjit/#bill).
 
-**On this page:** [Quickstarts](#quickstarts) · [How it works](#how-it-works) · [Set it up](#use-it-with-your-app) · [Claude](#use-it-with-claude) · [LiteLLM](#use-it-with-litellm) · [Teams](#share-it-with-a-team) · [Docker](#run-it-in-docker) · [Approve and roll back](#control-which-model-serves) · [Savings](#what-it-saves) · [Privacy](#what-promptjit-keeps) · [Status and metrics](#status) · [Tests](https://github.com/ambujone/promptjit/blob/main/docs/results.md) · [Good to know](#good-to-know)
+**On this page:** [Quickstarts](#quickstarts) · [Questions before a pilot](#questions-before-a-pilot) · [How it works](#how-it-works) · [Set it up](#use-it-with-your-app) · [Claude](#use-it-with-claude) · [LiteLLM](#use-it-with-litellm) · [Teams](#share-it-with-a-team) · [Docker](#run-it-in-docker) · [Approve and roll back](#control-which-model-serves) · [Savings](#what-it-saves) · [Privacy](#what-promptjit-keeps) · [Status and metrics](#status) · [Tests](https://github.com/ambujone/promptjit/blob/main/docs/results.md) · [Good to know](#good-to-know)
 
 ## Quickstarts
 
@@ -143,6 +143,47 @@ npx skills add ambujone/promptjit
 ```
 
 Then ask: "Which of my LLM calls repeat? The log is calls.jsonl." The agent runs the same check and explains the result. The check sends nothing anywhere but the company behind your agent gets what the agent reads. That is [this table](#check-your-old-logs) with the first 60 characters of each prompt.
+
+## Questions before a pilot
+
+**Can I try it while the big AI still answers everything?** Yes. Start it with `--approve manual`. The big AI answers every call until you type `approve`. The dashboard shows when a tiny AI has passed its test.
+
+```
+promptjit my-config.json --approve manual
+```
+
+**Does the pilot cost extra calls to the big AI?** No. promptjit asks the big AI once for each call of your app, in the trial too. When it checks an answer of the tiny AI that is also one call for one call. Only a call that fails in [Claude's cached format](#use-it-with-claude) is sent again.
+
+**How long until the first work moves?** It depends on your number of calls. In [our test on bank mail](https://github.com/ambujone/promptjit/blob/main/docs/results.md#word-models-in-many-orders) with 77 labels a word model took over after 3,268 to 6,012 calls. Import [your old logs](#check-your-old-logs) and it can learn before the first new call comes. Then it takes its test on new calls.
+
+**How much could it take?** [`check`](#check-your-old-logs) gives a forecast for each of your own prompts in about a minute. The dashboard then counts what you save.
+
+**Which prompts fit?** Prompts that answer with one label out of a list, such as the kind of a mail. A word model learns them with no GPU from about ten answers for each label. With frugl and a GPU a tiny AI also learns [other answers](#let-the-tiny-ai-take-over), such as the fields of an invoice as JSON.
+
+**Who sees my data?** Only your computer and the big AI that you use now. promptjit sends nothing to us. It keeps the calls in `~/.promptjit` on your disk. It takes out the email addresses, phone numbers, card numbers and IBANs that it finds. Names and street addresses stay in. See [What promptjit keeps](#what-promptjit-keeps) and [SECURITY.md](https://github.com/ambujone/promptjit/blob/main/SECURITY.md).
+
+**How do I keep a call out of it?** Send the header `X-Promptjit-Private: 1` with the call or put `"private": true` in its group. The big AI answers it and promptjit stores no text of it.
+
+**How do I stop the tiny AI?** This sends all calls of a prompt to the big AI at once and needs no restart. `promptjit my-config.json models` shows the id:
+
+```
+promptjit my-config.json rollback ID --to big
+```
+
+Use this command and not the config: without `train` a tiny AI that serves goes on.
+
+**How do I take promptjit out?** Give your app its old address again. Nothing else in the app changed. Keep the address in the environment and no code changes at all: OpenAI's Python client reads `OPENAI_BASE_URL`. Then stop promptjit and delete everything that it kept:
+
+```
+promptjit my-config.json delete --all
+rm -r ~/.promptjit
+```
+
+**What happens when promptjit dies?** Its log and the tiny AI are still there when it starts again. Until then your app gets connection errors, so let systemd, launchd or Docker start it. OpenAI's client tries again twice by itself. In our test we killed promptjit under load and started it a second later: 1,198 of 1,200 calls got their answer. With [LiteLLM](#use-it-with-litellm) in front the calls go straight to the big AI in the meantime. [When something is down](https://github.com/ambujone/promptjit/blob/main/docs/production.md#when-something-is-down) lists the other cases.
+
+**What if the right answers change?** promptjit compares some answers of the tiny AI with the big AI and moves all calls back when too many differ. We changed every right answer of a prompt at once and all calls were back at the big AI after 66 calls. Check answers yourself where a single wrong one does harm.
+
+**Can several services use one promptjit?** Yes. Give them all the same address. Calls with the same system prompt and model count together and each other prompt is on its own. The big AI gets the key in `key_env` for all of them. With `"key_env": null` each service sends its own key. To tell them apart use [team keys](#share-it-with-a-team).
 
 ## How it works
 
@@ -311,7 +352,7 @@ After 300 different messages promptjit makes a word model from the answers of th
 
 - It has to pass the same test on new calls as every tiny AI. Then it answers the calls that it is sure of and the rest go to the big AI. The limit, the checks and the move back are the same.
 - If it is not good enough yet the big AI goes on and promptjit tries again with twice the messages. A word model that serves stays until a new topic comes. To make a new one from all messages so far run `promptjit my-config.json train`. It then has to pass the test first and the big AI answers until it does.
-- It fits short answers that come again and again. Each must come ten times on average. Prompts with free text or JSON answers never get one.
+- It fits short answers that come again and again. Each must come ten times on average. With 77 labels that is 770 messages. Prompts with free text or JSON answers never get one.
 - It reads only words and pairs of words. A tiny AI that frugl trained understands more and takes more of the work. With a `base` model in `train` the word model comes first and the tiny AI from frugl takes its place once that is trained.
 - A word model learns from the answers of the big model too. With `"train": {"learn_from": "own"}` it learns only from [your own records](#train-it-on-your-own-records).
 
