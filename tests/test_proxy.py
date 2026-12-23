@@ -68,6 +68,8 @@ class BigHandler(http.server.BaseHTTPRequestHandler):
             return self.send(401 if "bad key" in text else 404, b'{"error": {"message": "refused"}}', Content_Type="application/json")
         if "hang" in text:
             time.sleep(2)
+        if "forever" in text:
+            time.sleep(30)
         if "slow" in text:
             time.sleep(0.3)
         answer = text.split()[0]
@@ -328,6 +330,68 @@ class Passing(ProxyTest):
             head, _, rest = s.makefile("rb").read().partition(b"\r\n\r\n")
         self.assertNotIn(b"chunked", head)
         self.assertTrue(rest.startswith(b"data: ") and rest.endswith(b"data: [DONE]\n\n"), rest)
+
+    def test_a_stop_lets_the_running_calls_end(self):
+        for how in (signal.SIGTERM, signal.SIGINT):
+            self.start()
+            got = []
+            calls = [threading.Thread(target=lambda text: got.append(self.ask(text, stream=True)[2]), args=[text])
+                     for text in ("abcdefgh gradual", "ijklmnop gradual")]
+            before = len(self.big.seen)
+            for call in calls:
+                call.start()
+            self.wait(lambda: len(self.big.seen) == before + 2)
+            self.process.send_signal(how)
+            for call in calls:
+                call.join()
+            printed = self.process.communicate(timeout=5)[0]
+            self.process = None
+            self.assertEqual([part.endswith(b"data: [DONE]\n\n") for part in got], [True, True])
+            self.assertIn("2 running calls may end in the next 8 seconds", printed)
+        self.start()
+        self.assertEqual(self.group()["calls"], 4)
+
+    def test_new_calls_wait_in_the_queue_at_a_stop_and_cost_nothing(self):
+        self.start(big_model=dict(base_url=f"http://127.0.0.1:{self.big.server_port}/inference/v1", model="auto", key_env="BIG_KEY", timeout=9))
+        idle = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        idle.request("GET", "/healthz")
+        idle.getresponse().read()
+        with ThreadPoolExecutor(2) as pool:
+            running = pool.submit(self.ask, "hang")
+            self.wait(lambda: self.big.seen)
+            self.process.terminate()
+            self.assertTrue(any("1 running call may end" in line for line in self.process.stdout))
+            late = pool.submit(self.ask, "late")
+            idle.request("POST", "/v1/chat/completions", json.dumps(dict(model="auto", messages=[dict(role="user", content="open")])))
+            reply = idle.getresponse()  # a connection that is open already still works and then closes
+            self.assertEqual((reply.status, reply.headers["Connection"], json.loads(reply.read())["model"]), (200, "close", "big-1"))
+            idle.close()
+            self.assertEqual([running.result()[0], running.result()[1]["Connection"]], [200, "close"])
+            self.assertIsInstance(late.exception(), (ConnectionError, http.client.HTTPException))
+        self.assertEqual((self.process.wait(5), len(self.big.seen)), (0, 2))
+        self.process.stdout.close()
+        self.process = None
+
+    def test_a_second_ctrl_c_does_not_wait_for_the_running_calls(self):
+        self.start()
+        call = threading.Thread(target=lambda: self.assertRaises(http.client.IncompleteRead, self.ask, "a" * 40 + " gradual", stream=True))
+        call.start()
+        self.wait(lambda: self.big.seen)
+        self.process.send_signal(signal.SIGINT)
+        self.assertTrue(any("1 running call may end" in line for line in self.process.stdout))
+        started = time.time()
+        self.stop(signal.SIGINT)
+        self.assertLess(time.time() - started, 3)
+        call.join()
+
+    def test_a_stop_does_not_wait_longer_for_a_check_that_never_ends(self):
+        self.start(big_model=dict(base_url=f"http://127.0.0.1:{self.big.server_port}/inference/v1", model="auto", key_env="BIG_KEY", timeout=60))
+        self.take_over()
+        while not any(b"next forever" in body for _, _, body in list(self.big.seen)):
+            self.assertEqual(self.answer("next forever"), ("next", True))
+        started = time.time()
+        self.stop()
+        self.assertLess(time.time() - started, 10)  # then Docker kills it
 
     def test_an_app_that_leaves_after_the_last_event_got_its_answer(self):
         events = b'data: {"model": "m", "choices": [{"delta": {"content": "ab"}, "finish_reason": "stop"}]}\n\ndata: [DONE]\n\n'

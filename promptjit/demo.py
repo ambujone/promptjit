@@ -64,6 +64,9 @@ def play(path=FILE, watch=lambda phase, call, group: None):
 class Page(Handler):
     """The dashboard and the recorded run, and nothing else."""
 
+    def do_POST(self):
+        self._handle("POST")  # there is no proxy that counts it
+
     def _handle(self, method):
         try:
             if (method, self.path) == ("GET", "/"):
