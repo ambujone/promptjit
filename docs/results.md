@@ -102,3 +102,16 @@ One run on 2026-12-21 sent recorded public data through promptjit one call at a 
 - On papers it was moved back once and a new one took over about 1,100 calls later. The table counts all of these calls.
 - On 2,400 complaints with 12 labels it passed its test after 1,032 calls but answered none. promptjit replaced it at once by a newer one that did not pass. promptjit no longer does that and the run was not repeated.
 - It notices a new topic late. With half the messages new all calls were back within 100 calls in 179 of 200 random orders on the bank messages and in 142 of 200 on complaints. The mark was 190. It answered a median of 1 and 2 calls wrong until then.
+
+### Word models in many orders
+
+On 2026-12-23 promptjit 0.3.2 got two public sorting jobs in random orders with `"train": {}` and a limit of 5%. A made-up big model gave the label of the data as its answer. Nothing was tuned on these runs.
+
+| the work | orders | calls | when a word model first took over | what it answered of all calls | those that differ |
+|---|---|---|---|---|---|
+| mail of bank customers (Banking77), 77 labels | 5 | 10,000 each | after 4,959 to 6,012 calls | 397 to 2,357 | 133 of 6,241 (2.1%) |
+| requests to an assistant (CLINC150), 150 labels | 3 | 12,000 each | after 2,705 to 4,964 calls | 2,276 to 5,464 | 313 of 12,296 (2.5%) |
+
+In one more order the bank mail came over HTTP and the first takeover was after 3,268 calls. In that run every right answer changed at once later. All calls were back at the big model after 66 calls.
+
+<sub>The word model had answered 40 of these 66 calls with the old label.</sub>
