@@ -787,6 +787,18 @@ class BigModel(ProxyTest):
         self.answer("card")
         self.assertIsNone(note())
 
+    def test_the_dashboard_says_what_is_wrong_until_a_call_of_any_prompt_works(self):
+        self.start()
+        refused = lambda: json.loads(self.http("GET", "/history")[2])["refused"]
+        without_a_prompt = lambda text: self.http("POST", "/v1/chat/completions", json.dumps(dict(messages=[dict(role="user", content=text)])))
+        self.assertIsNone(refused())
+        self.ask("x no model")
+        self.assertEqual(refused(), "The big model refused the last call with error 404. Check the address and the name of the model.")
+        without_a_prompt("card")
+        self.assertIsNone(refused())
+        self.assertEqual(without_a_prompt("x bad key")[0], 401)
+        self.assertEqual(refused(), "The big model refused the last call with error 401. Check your key.")
+
     def test_a_client_that_hangs_up_leaves_no_traceback_and_a_bug_does(self):
         server = LocalServer(("127.0.0.1", 0), None)
         self.addCleanup(server.server_close)
