@@ -206,7 +206,8 @@ def build(config, folder, admins=()):
     if spend is not None and (type(spend) not in (int, float) or spend <= 0):
         raise ValueError("spend_per_day must be a number of dollars, more than 0")
     if spend is not None and price is None:
-        raise ValueError("spend_per_day needs big_model.price for the calls whose API reports no cost")
+        raise ValueError("spend_per_day needs big_model.price for the calls whose API reports no cost. Add the dollars for one million tokens "
+                         'to big_model, such as "price": {"input": 2.5, "output": 10}')
     redactor, keep_days = redactor_of(config, folder), config.get("keep_days")
     keep_days = keep_days if keep_days is None else days_of(keep_days)
     state_dir, limit, manual = state_dir_of(config, folder), limit_of(config.get("limit", 0.05)), approve_of(config)

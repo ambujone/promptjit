@@ -125,7 +125,7 @@ class Config(unittest.TestCase):
             with self.subTest(key_env), self.assertRaisesRegex(ValueError, "team_keys needs the big model's key .*" + message):
                 build(dict(state_dir="state", big_model=dict(big, key_env=key_env), team_keys="teams.txt"), self.folder.name)
         priced = dict(big, price=dict(input=1, output=1))
-        for wrong, message in ((dict(spend_per_day=5), "spend_per_day needs big_model.price"),
+        for wrong, message in ((dict(spend_per_day=5), "spend_per_day needs big_model.price .* such as \"price\": {\"input\""),
                                (dict(spend_per_day=0, big_model=priced), "spend_per_day must be a number of dollars"),
                                (dict(spend_per_day="5", big_model=priced), "spend_per_day must be a number of dollars")):
             with self.subTest(wrong), self.assertRaisesRegex(ValueError, message):
