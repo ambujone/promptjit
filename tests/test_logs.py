@@ -357,7 +357,7 @@ class Command(Files):
     def test_the_sample_can_train_and_is_called_made_up(self):
         done = subprocess.run([sys.executable, "-m", "promptjit", "check", "--sample"], cwd=HERE, capture_output=True, text=True)
         self.assertEqual((done.returncode, done.stderr), (0, ""))
-        self.assertTrue(done.stdout.startswith("This is the sample of promptjit. Its calls are made up"), done.stdout)
+        self.assertTrue(done.stdout.startswith("You see here how much work a tiny AI could take from a shop. The calls are made up."), done.stdout)
         self.assertEqual(done.stdout.count("by hand  "), 2)
         self.assertRegex(done.stdout, r"could take +wrong +tried on +prompt\n +\d+% ")
         self.assertIn("All of this was made-up data", done.stdout)
@@ -443,6 +443,13 @@ class Command(Files):
             done = subprocess.run([sys.executable, "-m", "promptjit", *args], cwd=HERE, capture_output=True, text=True)
             self.assertEqual((done.returncode, done.stderr), (0, ""))
             self.assertIn("usage: python3 -m promptjit config.json", done.stdout)
+
+    def test_no_command_shows_where_to_start(self):
+        done = subprocess.run([sys.executable, "-m", "promptjit"], cwd=HERE, capture_output=True, text=True)
+        self.assertEqual((done.returncode, done.stdout), (1, ""))
+        self.assertTrue(done.stderr.startswith("You can move the work that repeats"), done.stderr)
+        self.assertIn("python3 -m promptjit check --sample", done.stderr)
+        self.assertTrue(done.stderr.endswith("All commands: python3 -m promptjit --help\n"), done.stderr)
 
     def test_the_version_is_that_of_the_package(self):
         done = subprocess.run([sys.executable, "-m", "promptjit", "--version"], cwd=HERE, capture_output=True, text=True)

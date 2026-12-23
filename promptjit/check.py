@@ -121,7 +121,7 @@ def check(calls, broken, paths, price=None, out=print, days=None):
                      "--question COLUMN --answer COLUMN")
         raise ValueError(says)
     if paths == [SAMPLE]:
-        out("This is the sample of promptjit. Its calls are made up, so the numbers say nothing about your work.")
+        out("You see here how much work a tiny AI could take from a shop. The calls are made up. Your own calls give your own numbers.")
     out(f"Read {count(total['calls'], 'call')} from {count(len(paths), 'file')}.")
     if broken:
         out(f"{count(len(broken), 'line')} could not be read:")
