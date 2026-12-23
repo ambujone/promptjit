@@ -227,6 +227,38 @@ class WithoutFrugl(Sorting):
         self.assertIn("the big model answers all calls", self.cli("rollback", group, "--to", "big").stdout)
         self.assertEqual(self.send(530, 560), 0)
 
+    def test_without_train_a_paused_model_stays_paused_and_the_start_says_how_to_use_it(self):
+        self.serve()
+        i = self.pause()
+        self.stop()
+        ProxyTest.start(self, groups=[dict(name="sorting", match="Sort the")])
+        note = self.process.stdout.readline()
+        group = self.group()["id"]
+        self.assertIn('the small model for "sorting" is paused and stays so', note)
+        self.assertTrue(note.endswith(f"config.json rollback {group} --to 1\n"), note)
+        self.assertEqual([self.answer(self.message(n))[1] for n in range(i, i + 200)], [False] * 200)  # none is compared, so send() would wait
+        self.assertEqual(self.group()["phase"], "shadow")
+        self.assertEqual(self.cli("rollback", group, "--to", "1").returncode, 0)
+        self.assertGreater(self.send(500, 530), 25)
+
+    def test_with_train_a_pause_goes_on_after_a_restart(self):
+        self.serve()
+        i = self.pause()
+        self.stop()
+        self.start(wait=False)
+        self.send(i, i + 180)
+        self.assertEqual(self.group()["phase"], "live")
+
+    def pause(self):
+        """Sends unsure calls until the small model is paused. Returns the number of the next message."""
+        i = 1000
+        while self.group()["phase"] == "live":
+            self.assertLess(i, 1100)
+            self.send(i, i + 1, lambda i: f"visa {self.word(i)}")
+            i += 1
+        self.assertEqual(self.group()["phase"], "shadow")
+        return i
+
     def test_a_new_topic_goes_back_and_a_new_model_learns_it(self):
         self.serve(train=dict(again_after=250))
         first = self.group()["model"]

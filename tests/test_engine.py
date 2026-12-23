@@ -154,6 +154,23 @@ class Live(unittest.TestCase):
             self.assertEqual(group.phase, phase)
             self.assertIn(reason, group.moves[-1][2])
 
+    def test_a_kept_pause_ends_only_by_hand_or_when_it_may_go_on(self):
+        group, _ = self.paused()
+        group.keep_paused(True)
+        group = Group.load(json.loads(json.dumps(vars(group))))
+        group.keep_paused(True)
+        for i in range(PAUSE_CALLS):
+            group.shadow(group.epoch, f"m{i}", 0.1, False)
+        self.assertEqual((group.phase, [m[2].split(":")[0] for m in group.moves[-2:]]), ("shadow", ["paused", "kept paused"]))
+        by_hand = Group.load(json.loads(json.dumps(vars(group))))
+        by_hand.serve("m", 0.5, 0.1, {}, None, "by hand")
+        self.assertEqual((by_hand.phase, by_hand.kept), ("live", False))
+        group.keep_paused(False)
+        self.compare(group, unsure=15)
+        self.assertEqual(group.phase, "live")
+        group.keep_paused(True)
+        self.assertEqual((group.phase, group.kept), ("live", False))  # there is no pause to keep
+
     def test_a_slow_change_cannot_raise_the_normal_share(self):
         group, first = self.paused(unsure=0.3)
         for name, unsure, phase in (("a", 60, "live"), ("b", 63, "live"), ("c", 70, "waiting")):

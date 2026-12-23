@@ -732,6 +732,9 @@ def main():
         for group, name in proxy.serving().items():
             print(f"Note: a small model that was trained before still answers calls of \"{' '.join(name.split())[:60]}\". To stop it run: "
                   f"{COMMAND} {args[0]} rollback {group} --to big", flush=True)
+        for group, (name, version) in proxy.kept_paused().items():
+            print(f"Note: the small model for \"{' '.join(name.split())[:60]}\" is paused and stays so. The big model answers all calls. "
+                  f"To use the small one again run: {COMMAND} {args[0]} rollback {group} --to {version}", flush=True)
     for warning in warnings_of(config):
         print(f"Note: {warning}", flush=True)
     try:

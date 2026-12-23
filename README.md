@@ -170,7 +170,7 @@ promptjit my-config.json --approve manual
 promptjit my-config.json rollback ID --to big
 ```
 
-Use this command and not the config: without `train` a tiny AI that serves goes on.
+Use this command and not the config: without `train` a tiny AI that serves goes on. One that is [paused](#how-it-decides) at that start stays paused and the start says which command brings it back.
 
 **How do I take promptjit out?** Give your app its old address again. Nothing else in the app changed. Keep the address in the environment and no code changes at all: OpenAI's Python client reads `OPENAI_BASE_URL`. Then stop promptjit and delete everything that it kept:
 
