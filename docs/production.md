@@ -88,7 +88,7 @@ A backup holds your prompts and answers. Protect it like the folder. `delete` an
 
 1. Read what changed in the [commits](https://github.com/ambujone/promptjit/commits/main).
 2. Stop promptjit and make a backup.
-3. Get the new version with `brew upgrade promptjit`, `git pull` or a new build of the image.
+3. Get the new version with `pip install --upgrade promptjit`, `brew upgrade promptjit`, `uv tool upgrade promptjit`, `git pull` or `docker pull ghcr.io/ambujone/promptjit`.
 4. Start it. `/healthz` must say `"ok": true`. `models` must show the version that served before.
 
 A new version adds what it needs to the log at the first start. To go back stop it, restore the backup and start the old version. Note the version or the commit that you run so that you can.

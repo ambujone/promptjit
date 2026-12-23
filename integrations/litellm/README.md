@@ -69,7 +69,7 @@ An error of the big model, such as 429, comes back through promptjit unchanged. 
 - With `team_keys` on LiteLLM must send a team key. Put it in `api_key` of the `order: 1` route. promptjit then needs the big model's key in its own `key_env`.
 - LiteLLM can use the second route when promptjit refuses a call. So `spend_per_day` and `calls_per_minute` of promptjit do not stop the calls on that route. Set those limits in LiteLLM.
 - promptjit calls the big model itself, so the big model needs an API in OpenAI's chat format.
-- This was tested with LiteLLM 1.114.0. That release does not start without the package `a2a-sdk` ([LiteLLM #59330](https://github.com/BerriAI/litellm/issues/59330)). Install it with `pip install a2a-sdk`.
+- This was tested with LiteLLM 1.115.0 and 1.114.0. Only 1.114.0 does not start without the package `a2a-sdk` ([LiteLLM #59330](https://github.com/BerriAI/litellm/issues/59330)). There install it with `pip install a2a-sdk`.
 
 ## Test it
 
