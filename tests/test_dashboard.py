@@ -55,8 +55,8 @@ class Replay(unittest.TestCase):
             server.shutdown()
             server.server_close()
         self.assertEqual([status for status, _ in replies], [200, 200, 404])
-        self.assertIn(b"Replay, not live", replies[0][1])
-        self.assertIn("recorded test", json.loads(replies[1][1])["replay"])
+        self.assertIn(b"Watch a tiny AI take over the work.", replies[0][1])
+        self.assertIn("a replay of a recorded test from 2026-12-16 and not live", json.loads(replies[1][1])["replay"])
 
 
     def test_a_taken_port_gives_a_free_one(self):
@@ -73,7 +73,8 @@ class Replay(unittest.TestCase):
         port = started[0].server_port
         self.assertNotEqual(port, taken.server_port)
         self.assertIn(f"port {taken.server_port} cannot be used", err.getvalue())
-        self.assertEqual(out.getvalue(), f"a replay of a recorded run is at http://127.0.0.1:{port}, Ctrl-C stops it\n")
+        self.assertEqual(out.getvalue(),
+                         f"Watch a tiny AI take over the work: http://127.0.0.1:{port}\nThis is a replay of a recorded run. Ctrl-C stops it\n")
 
 
 class Page(unittest.TestCase):

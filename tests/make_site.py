@@ -82,14 +82,15 @@ def rounded(value):
 
 
 SITE = "https://ambujone.github.io/promptjit/"
-DESCRIPTION = ("A replay of one recorded promptjit run on bank messages. "
-               "It shows how much work the small AI takes over and its error against your limit.")
-HEAD = f"""<title>Replay of a recorded promptjit run | promptjit</title>
+TITLE = "Watch a tiny AI take over the work"
+DESCRIPTION = ("You see who answers each message, how much work the tiny AI does and its error against your limit. "
+               "In this recorded run it answered 259 of 300 bank messages after it took over.")
+HEAD = f"""<title>{TITLE} | promptjit</title>
 <link rel="canonical" href="{SITE}dashboard/">
 <meta name="description" content="{DESCRIPTION}">
 <meta property="og:type" content="website">
 <meta property="og:url" content="{SITE}dashboard/">
-<meta property="og:title" content="Replay of a recorded promptjit run">
+<meta property="og:title" content="{TITLE}">
 <meta property="og:description" content="{DESCRIPTION}">
 <meta property="og:image" content="{SITE}og.png">
 <meta property="og:image:width" content="1200">
@@ -97,7 +98,7 @@ HEAD = f"""<title>Replay of a recorded promptjit run | promptjit</title>
 <meta property="og:image:alt" content="Save 55% of the AI bill. Own the tiny AI. Rent the big one only for the hard work. A small glowing sun next to a huge blue planet.">
 <meta name="twitter:card" content="summary_large_image">"""
 NOSCRIPT = f"""  </header>
-  <noscript><p>This page replays one recorded promptjit run and needs JavaScript. <a href="https://github.com/ambujone/promptjit/blob/main/docs/results.md#result-of-a-real-run">The table on GitHub</a> has the same run.</p></noscript>"""
+  <noscript><p>You can watch a tiny AI take over the work here once JavaScript is on. <a href="https://github.com/ambujone/promptjit/blob/main/docs/results.md#result-of-a-real-run">The table on GitHub</a> has the same run.</p></noscript>"""
 
 
 def dashboard_files():

@@ -10,7 +10,7 @@ import sys
 
 from promptjit.demo import FILE
 
-ABOUT = ("This is a replay of a recorded test from 2026-12-16. No model runs now. Public bank messages were sent through promptjit. "
+ABOUT = ("This is a replay of a recorded test from 2026-12-16 and not live. Public bank messages were sent through promptjit. "
          "The small model was a Qwen3-0.6B that frugl trained during the test. The big model's answers were made by Qwen3.6-35B before it.")
 NOTE = "The messages change"
 CHANGE = "half of them are now about adding money to the account, a topic that was not in the training"
