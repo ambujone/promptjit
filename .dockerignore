@@ -1,5 +1,6 @@
 .git
 docs
+spaces
 tests
 examples
 **/__pycache__
