@@ -154,7 +154,7 @@ promptjit my-config.json --approve manual
 
 **Does the pilot cost extra calls to the big AI?** No. promptjit asks the big AI once for each call of your app, in the trial too. When it checks an answer of the tiny AI that is also one call for one call. Only a call that fails in [Claude's cached format](#use-it-with-claude) is sent again.
 
-**How long until the first work moves?** It depends on your number of calls. In [our test on bank mail](https://github.com/ambujone/promptjit/blob/main/docs/results.md#word-models-in-many-orders) with 77 labels a word model took over after 3,268 to 6,020 calls in 11 of 14 orders. Import [your old logs](#check-your-old-logs) and it can learn before the first new call comes. Then it takes its test on new calls.
+**How long until the first work moves?** It depends on your number of calls. In [our test on bank mail](https://github.com/ambujone/promptjit/blob/main/docs/results.md#word-models-in-many-orders) with 77 labels a word model took over after 3,268 to 6,020 calls in 11 of 14 orders. Import [your old logs](#check-your-old-logs) and the first move can come on the first day. With 4,000 old answers the word model took over after [351 to 653 new calls](https://github.com/ambujone/promptjit/blob/main/docs/results.md#a-start-with-old-answers) in all five orders of the same mail. It learns after the first 50 new calls and takes its test on the next ones.
 
 **How much could it take?** [`check`](#check-your-old-logs) gives a forecast for each of your own prompts in about a minute. The dashboard then counts what you save.
 
@@ -272,7 +272,7 @@ To train on these answers load them with your config while promptjit is stopped:
 promptjit my-config.json import calls.jsonl
 ```
 
-The first training then does not wait for 2,000 new messages. Imported answers are only training data. They never count in the trial and the small model still has to prove itself on new calls. A call that is imported twice is kept once.
+The first training then does not wait for 2,000 new messages. It starts after the first 50 calls of a prompt. So import as many old answers as you have. Imported answers are only training data. They never count in the trial and the small model still has to prove itself on new calls. A call that is imported twice is kept once.
 
 The file can also be one JSON list of such calls. `import` takes the same files as `check`. For a spreadsheet or a JSONL file of your own records see [Train it on your own records](#train-it-on-your-own-records).
 
@@ -602,9 +602,9 @@ promptjit my-config.json train "bank messages"
 The command talks to the promptjit that is running. These are the steps:
 
 1. It takes the logged calls with the big model's answers and the imported ones. With `"learn_from": "own"` it takes your own records and nothing else. Answers that fail your check are left out.
-2. It holds out every other one of the latest 300 new messages. Imported calls count as older than the live ones. Near-identical copies of a message stay on one side.
+2. It holds out every other one of the latest 300 new messages. A word model with more than 1,500 imported messages holds out a tenth as many as were imported, up to 400. Imported calls count as older than the live ones. Near-identical copies of a message stay on one side.
 3. frugl trains on the rest for three rounds (LoRA with rank 16). The longest 1% of the calls are left out because they make every step slower.
-4. The new model goes to a new folder in `~/.promptjit/models`. It answers the 150 held-out messages and these pick the threshold. If no threshold fits the model is refused and nothing changes.
+4. The new model goes to a new folder in `~/.promptjit/models`. It answers the held-out messages and these pick the threshold. With more than 150 of them the threshold is stricter, so the trial is shorter. If no threshold fits the model is refused and nothing changes.
 5. The new model starts next to the old one and takes its place. The old server stops after the calls that it is answering. Then the shadow phase tests the new model on new messages.
 
 One training runs at a time and the app is served meanwhile. After a move back the next training starts with 500 new messages (`again_after`). After a refused model it waits for twice as many messages as before. After an error it shows the reason on the dashboard and waits for your command. If you stop promptjit in the middle the training starts from zero next time.
