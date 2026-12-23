@@ -101,7 +101,8 @@ def check(calls, broken, paths, price=None, out=print, days=None):
         if group is None:
             reasons[fixed] += 1
             continue
-        g = groups.setdefault(group, dict(fixed=fixed, model=request.get("model"), calls=0, keys=set(), tokens=0, cost=0.0, missing=0,
+        model = request.get("model")
+        g = groups.setdefault(group, dict(fixed=fixed, model=model if isinstance(model, str) else None, calls=0, keys=set(), tokens=0, cost=0.0, missing=0,
                                           answers={}))
         g["calls"] += 1
         g["tokens"] += tokens

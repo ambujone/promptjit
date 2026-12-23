@@ -105,7 +105,7 @@ def _records(f, path, broken):
     if first.startswith("[") or first == "{":
         try:
             whole = json.load(f)
-        except ValueError:  # lines, and the first one is a list
+        except (ValueError, RecursionError):  # lines, and the first one is a list
             whole = None
             f.seek(0)
         if whole is not None:
@@ -116,7 +116,7 @@ def _records(f, path, broken):
         if line.strip():
             try:
                 record = json.loads(line)
-            except ValueError:
+            except (ValueError, RecursionError):
                 broken.append(f"{path} line {number}: not JSON")
                 continue
             for item in _inside(record) or [record]:

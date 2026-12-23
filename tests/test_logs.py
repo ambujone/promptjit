@@ -234,6 +234,11 @@ class Checking(Files):
         check(read([path], broken), broken, [path], price, printed.append, days)
         return printed
 
+    def test_one_strange_line_does_not_stop_the_report(self):
+        printed = self.report(["[" * 200000 + "\n", dict(chat("x"), model=["m"]), dict(chat("y"), model={}), chat("z")])
+        self.assertIn("Read 3 calls from 1 file.", printed)
+        self.assertTrue(any(line.endswith("calls.jsonl line 1: not JSON") for line in printed), printed)
+
     def test_the_report(self):
         def litellm(text, **parameters):
             return dict(model="m", messages=chat(text)["messages"][:2], response=completion("a"), response_cost=0.01, status="success",
