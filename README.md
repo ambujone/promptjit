@@ -154,7 +154,7 @@ promptjit my-config.json --approve manual
 
 **Does the pilot cost extra calls to the big AI?** No. promptjit asks the big AI once for each call of your app, in the trial too. When it checks an answer of the tiny AI that is also one call for one call. Only a call that fails in [Claude's cached format](#use-it-with-claude) is sent again.
 
-**How long until the first work moves?** It depends on your number of calls. In [our test on bank mail](https://github.com/ambujone/promptjit/blob/main/docs/results.md#word-models-in-many-orders) with 77 labels a word model took over after 3,268 to 6,020 calls in 11 of 14 orders. Import [your old logs](#check-your-old-logs) and the first move can come on the first day. With 4,000 old answers the word model took over after [351 to 653 new calls](https://github.com/ambujone/promptjit/blob/main/docs/results.md#a-start-with-old-answers) in all five orders of the same mail. It learns after the first 50 new calls and takes its test on the next ones.
+**How long until the first work moves?** It depends on your number of calls. In [our test on bank mail](https://github.com/ambujone/promptjit/blob/main/docs/results.md#word-models-in-many-orders) with 77 labels a word model took over after 4,959 to 6,020 calls in 10 of 13 orders. Import [your old logs](#check-your-old-logs) and the first move can come on the first day. With 4,000 old answers the word model took over after [351 to 653 new calls](https://github.com/ambujone/promptjit/blob/main/docs/results.md#a-start-with-old-answers) in all five orders of the same mail. It learns after the first 50 new calls and takes its test on the next ones.
 
 **How much could it take?** [`check`](#check-your-old-logs) gives a forecast for each of your own prompts in about a minute. The dashboard then counts what you save.
 
@@ -183,7 +183,7 @@ rm -r ~/.promptjit
 
 **What if a new kind of message comes?** The tiny AI is unsure more often then. The big AI answers all calls at once while promptjit compares the tiny AI on 150 new messages. If nothing changed it goes on. Else the big AI keeps the work until a new tiny AI has learned the new kind and passed the trial.
 
-**What if the right answers change?** promptjit compares some answers of the tiny AI with the big AI and moves all calls back when too many differ. We changed every right answer of a prompt at once and all calls were back at the big AI after 66 calls. Check answers yourself where a single wrong one does harm.
+**What if the right answers change?** promptjit compares some answers of the tiny AI with the big AI and moves all calls back when too many differ. We changed every right answer of a prompt at once in [five orders of bank mail](https://github.com/ambujone/promptjit/blob/main/docs/results.md#the-pause-after-too-many-unsure-calls) and all calls were back at the big AI after 12 to 40 calls. Check answers yourself where a single wrong one does harm.
 
 **Can several services use one promptjit?** Yes. Give them all the same address. Calls with the same system prompt and model count together and each other prompt is on its own. The big AI gets the key in `key_env` for all of them. With `"key_env": null` each service sends its own key. To tell them apart use [team keys](#share-it-with-a-team).
 

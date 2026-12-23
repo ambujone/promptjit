@@ -115,9 +115,7 @@ On 2026-12-23 promptjit got two public sorting jobs in random orders with `"trai
 
 <sub>In the other three of the 8 orders it took over after 9,942 calls or not within 10,000.</sub>
 
-In one more order the bank mail came over HTTP and the first takeover was after 3,268 calls. In that run every right answer changed at once later. All calls were back at the big model after 66 calls.
-
-<sub>The word model had answered 40 of these 66 calls with the old label.</sub>
+[`tests/measure_orders.py`](../tests/measure_orders.py) makes the numbers of this part and of the next two.
 
 ### A start with old answers
 
@@ -158,5 +156,5 @@ Then the mail changed after the word model had served 300 calls, in the same fiv
 
 With the new kinds this is the same call and the same number of wrong answers as without the pause. No word model came back while the mail stayed changed until a new one had passed its trial.
 
-<sub>A small change is noticed late. With 20% new kinds the word model stayed longer than before in replays: about 9% of the calls got its answer instead of 6% to 7%. About as many of these differed as before, 5% to 7%. Where one wrong answer does harm send the call with `X-Promptjit-Private: 1` and the big model answers it.</sub>
+<sub>A small change is noticed late. Where one wrong answer does harm send the call with `X-Promptjit-Private: 1` and the big model answers it.</sub>
 
