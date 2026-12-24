@@ -5,7 +5,7 @@ import random
 import tempfile
 import unittest
 
-from promptjit.engine import AIM, BURST, CHECK_RATE, FEW, FIRST, PAUSE_CALLS, PROVED_RATE, SURE_AIM, Group, Tally, too_many, upper_bound
+from promptjit.engine import AIM, BURST, CHECK_RATE, FEW, FIRST, PAUSE_CALLS, PICK, PROVED_RATE, SURE_AIM, Group, Tally, too_many, upper_bound
 from promptjit.replay import play, read
 
 
@@ -273,6 +273,25 @@ class Live(unittest.TestCase):
         for call in range(FIRST):
             rng = Always(PROVED_RATE + 0.001 if call % 40 else 0.0)
             self.assertEqual(group.live(group.epoch, 0.1, rng), "local" if call % 40 else "check")
+
+    def test_unsure_calls_that_differ_more_than_usual_start_a_few_checks(self):
+        group = serving()
+        for proved, calls, checks in ((False, FIRST + 1, 0), (True, FIRST, 0), (True, FIRST + 1, FEW)):
+            group.proved, group.live_calls = proved, calls
+            for i in range(PICK):
+                group.passed_on(group.epoch, i % 3 == 0)
+            for _ in range(13):  # 7 / log(1.8) = 11.9, as odds of 1 to 2 become 3 to 2
+                self.assertEqual(group.burst, 0)
+                group.passed_on(group.epoch - 1, True)  # a late result does not count
+                group.passed_on(group.epoch, True)
+                if group.burst:
+                    break
+            self.assertEqual((group.burst, group.phase), (checks, "live"))
+        self.assertEqual(group.passed, [0, 0, 0.0])  # it learns the usual share again, so one lasting change is one alarm
+        group.burst = 0
+        for _ in range(1000):  # answers that always differ, such as free text, are no alarm
+            group.passed_on(group.epoch, True)
+        self.assertEqual((group.burst, group.phase, group.checked), (0, "live", 0))
 
     def test_a_checked_error_over_the_limit_moves_back(self):
         group = serving()

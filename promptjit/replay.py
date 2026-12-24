@@ -32,6 +32,8 @@ def play(group, rows, rng, stop=("waiting",)):
             let_through += where != "big" and wrong
             if where == "check":
                 group.check(epoch, key, wrong)
+            elif where == "big":
+                group.passed_on(epoch, wrong)
         if group.phase in stop:
             break
     return used, let_through
