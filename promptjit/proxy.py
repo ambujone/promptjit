@@ -498,8 +498,11 @@ class Proxy:
         """A report that cannot be written waits for the next change of the group."""
         entry.reports_due = False
         for number in list(entry.unwritten):
+            version = versions.by_number(entry.versions, number)
             try:
-                versions.write(versions.by_number(entry.versions, number), name, self._name(entry))
+                # In a copy of the state folder the model still lies in the first one, and its report there is not about the copy
+                if version["source"] != "trained" or os.path.realpath(os.path.dirname(version["folder"])) == os.path.realpath(self.models_dir):
+                    versions.write(version, name, self._name(entry))
                 entry.unwritten.remove(number)
             except OSError as e:
                 say(f"promptjit: the report on version {number} of group {name} cannot be written: {e}")

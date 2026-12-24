@@ -1,8 +1,10 @@
 """Word models: the first small model of a group, made and used without frugl."""
+import contextlib
 import io
 import json
 import os
 import random
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -153,6 +155,28 @@ class ManyOldAnswers(unittest.TestCase):
             self.assertEqual(run.entry.group.phase, "shadow")
             self.assertEqual(run.entry.versions[0]["training"]["held_out"], dict(calls=200, wrong=0))
             run.proxy.close()
+
+
+class Copy(unittest.TestCase):
+    def test_a_copy_of_the_log_serves_the_same_model_and_leaves_its_report_alone(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch("sys.argv", ["", "config.json"]):
+            run = Run(folder, SYSTEM, 1, [])
+            for i in range(460):
+                run.send(f"{KINDS[i % 3]} {ProxyTest.word(self, i)}", KINDS[i % 3])
+            report = os.path.join(run.entry.trained, "report.json")
+            copy = os.path.join(folder, "copy")
+            os.makedirs(os.path.join(copy, "state"))
+            with contextlib.closing(sqlite3.connect(os.path.join(folder, "state", "calls.db"))) as a, \
+                    contextlib.closing(sqlite3.connect(os.path.join(copy, "state", "calls.db"))) as b:
+                a.backup(b)
+            second = Run(copy, SYSTEM, 1, [])
+            entry, = second.proxy.entries.values()
+            self.assertEqual((entry.group.phase, entry.trained), ("live", run.entry.trained))
+            for proxy, status in ((second.proxy, "serving"), (run.proxy, "moved back")):
+                proxy.rollback(None, "big")
+                with open(report) as f:
+                    self.assertEqual(json.load(f)["status"], status)
+                proxy.close()
 
 
 class Expiry(unittest.TestCase):
