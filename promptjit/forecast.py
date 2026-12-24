@@ -84,9 +84,10 @@ class Words:
 
 
 def forecast(answers):
-    """dict(asked, taken, rate) for {key: (message, answer)} of one prompt, or None when old answers cannot tell.
+    """dict(asked, taken, rate, differ) for {key: (message, answer)} of one prompt, or None when old answers cannot tell.
 
     The threshold is picked on one half of the answers kept aside and counted on the other half, and the other way round.
+    differ: (message, answer, guess) where it was sure and the old answer is another one, the surest first.
     """
     rows = list(answers.items())[-MOST:]
     if len(rows) < LEAST or len({answer.strip().lower() for _, (_, answer) in rows}) > len(rows) / REPEATS:
@@ -94,13 +95,15 @@ def forecast(answers):
     random.Random(1).shuffle(rows)
     held = min(HELD, len(rows) // 5)
     model = Words([(message, answer.strip()) for _, (message, answer) in rows[held:]])
-    samples = []
+    samples, guesses = [], {}
     for key, (message, answer) in rows[:held]:
         guess, doubt = model.answer(message)
         samples.append((key, doubt, not same(guess, answer)))
+        guesses[key] = message, answer, guess
     halves, taken = (samples[::2], samples[1::2]), []
     for pick, count in (halves, halves[::-1]):
         threshold = Group(LIMIT).pick(pick)
         if threshold is not None:
-            taken += [(key, wrong) for key, doubt, wrong in count if doubt <= threshold]
-    return dict(asked=held, taken=len(taken), rate=Tally(taken).rate)
+            taken += [sample for sample in count if sample[1] <= threshold]
+    differ = [guesses[key] for key, _, wrong in sorted(taken, key=lambda sample: sample[1]) if wrong]
+    return dict(asked=held, taken=len(taken), rate=Tally([(key, wrong) for key, _, wrong in taken]).rate, differ=differ)
