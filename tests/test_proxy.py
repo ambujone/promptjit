@@ -342,6 +342,8 @@ class Passing(ProxyTest):
         self.assertEqual(self.http("GET", "/nothing")[0], 404)
         self.assertEqual(self.http("GET", "/status", headers={"Host": "evil.example"})[0], 403)
         self.assertEqual(self.http("POST", "/v1/chat/completions", b"{}", {"Origin": "https://evil.example"})[0], 403)
+        self.assertEqual(self.http("GET", "/v1/models", headers={"Sec-Fetch-Site": "cross-site"})[0], 403)  # an image of a web page
+        self.assertEqual(self.http("GET", "/", headers={"Sec-Fetch-Site": "cross-site"})[0], 200)  # a link to the dashboard
         # The body of a refused call is never read as a call of its own.
         hidden = b"GET /status HTTP/1.1\r\nHost: localhost\r\n\r\n"
         with socket.create_connection(("127.0.0.1", self.port), timeout=10) as page:
