@@ -342,6 +342,16 @@ class Passing(ProxyTest):
         self.assertEqual(self.http("GET", "/nothing")[0], 404)
         self.assertEqual(self.http("GET", "/status", headers={"Host": "evil.example"})[0], 403)
         self.assertEqual(self.http("POST", "/v1/chat/completions", b"{}", {"Origin": "https://evil.example"})[0], 403)
+        # The body of a refused call is never read as a call of its own.
+        hidden = b"GET /status HTTP/1.1\r\nHost: localhost\r\n\r\n"
+        with socket.create_connection(("127.0.0.1", self.port), timeout=10) as page:
+            page.sendall(b"POST /v1/chat/completions HTTP/1.1\r\nHost: localhost\r\nOrigin: https://evil.example\r\n"
+                         b"Content-Length: %d\r\n\r\n%s" % (len(hidden), hidden))
+            answers = b""
+            with contextlib.suppress(ConnectionResetError):
+                while data := page.recv(65536):
+                    answers += data
+        self.assertEqual(answers.count(b"HTTP/1.1 "), 1, answers)
 
 
 class Compiling(ProxyTest):
