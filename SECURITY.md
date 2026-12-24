@@ -16,8 +16,8 @@ promptjit keeps everything in one folder on your disk. It is `~/.promptjit` unle
 |---|---|
 | `calls.db` | Every call that promptjit logged: the request with its prompts and the answer after [redaction](README.md#what-promptjit-keeps), the model that answered, the team whose key it carried, the status, the token counts (with those that the big model read from its cache or wrote to it) and the cost. When the small model failed on a call, its note holds why, such as the first 200 characters of the error of `frugl serve`, after the same redaction. Both answers of each comparison of the small and the big model. The records that you imported from a spreadsheet or a JSONL file after the same redaction, marked as your own. The state of each group and the points of the dashboard's charts. A private call is not logged. |
 | `calls.db-wal`, `calls.db-shm` | SQLite's working files of the same log. They hold the latest calls too. |
-| `models/` | The small models that promptjit trained. They learned from your prompts and answers. Deleting calls from the log does not remove what a model learned from them. A word model is a text file, `words.jsonl`, that only your user can read. It lists the answers and every word or pair of words that came in two or more messages after redaction. Names are in it too when they came twice. `delete --group` and `delete --all` remove the models. |
-| `audit.jsonl` | One line for each approval, rollback, new model, change of phase, `delete` and change of the settings with the team that asked. One line for each time that a team asked for a change that only an admin may make. The settings lines hold your `groups` from the config after redaction, such as the text in `match`, `small_system` and the allowed answers. They hold no key. No line holds a message or an answer. `delete` does not remove this file but adds a line to it. |
+| `models/` | The small models that promptjit trained. They learned from your prompts and answers. Deleting calls from the log does not remove what a model learned from them. A word model is a text file, `words.jsonl`, that only your user can read. It lists the answers and every word or pair of words that came in two or more messages after redaction. Names are in it too when they came twice. `delete --group` and `delete --all` remove the models. `delete --person` removes those that may have learned from the person. |
+| `audit.jsonl` | One line for each approval, rollback, new model, change of phase, `delete` and change of the settings with the team that asked. The line of `delete --person` holds the number of calls but not the text that you searched for. One line for each time that a team asked for a change that only an admin may make. The settings lines hold your `groups` from the config after redaction, such as the text in `match`, `small_system` and the allowed answers. They hold no key. No line holds a message or an answer. `delete` does not remove this file but adds a line to it. |
 | `reports/` | A report on each small model that you brought. The models that promptjit trained have theirs in their own folder. A report names the group and holds counts, error rates and times but no messages. A group without a name in the config is named by the first 80 characters of its system prompt after redaction. `delete` removes the reports of the groups that it deletes. |
 | `training/` | The prompts and answers of a training while it runs. It is removed when the training ends and at the next start. |
 | `lock`, `frugl-*.pid` | The lock that stops a second promptjit on the same folder and the process ids of the frugl programs that promptjit started. |
@@ -27,6 +27,30 @@ promptjit creates the folder so that only your user can open it and the log so t
 Your API key for the big model is never written to the folder. promptjit reads it from the environment variable in `key_env` or from `key_file`. It sends it only to the big model. The programs that it starts to train and run small models do not get it.
 
 Team keys are in the file that `team_keys` names. promptjit does not copy them to its folder and keeps only a hash of each in memory. It does not check who can read that file.
+
+### Remove one person
+
+`promptjit my-config.json delete --person "Ada Lovelace"` works on the folder above while promptjit is stopped. It removes:
+
+- the prompt, the answer, the note and both answers of each comparison of every call or imported record that holds the text, with the hash of the message and the mark of the import
+- a whole group with all its calls and counts if the system prompt of each call that still has its text holds what you search for. The question says how many calls that are
+- every small model that promptjit trained in a group after such a call came in, with its report. A word model goes too if its list holds two words of the name next to each other. For a name of one word it is that word. A call that only the small model answered taught it nothing, so such a call alone removes no model
+- the answers and field names with the text in the state of each group
+- each file in `reports/` that holds the text. promptjit writes it again when that model changes
+- what is left of a training that was cut off and model folders that belong to no group
+
+The time, the model, the team, the token counts and the cost of each call stay. Then it writes `calls.db` anew and empties its journal, so their free space holds nothing of it.
+
+It does not reach:
+
+- calls about the person that do not hold the text as you wrote it: another spelling, a nickname, a typo. An email address, a phone number, a card number or an IBAN was replaced by a placeholder before the call was stored, so a search for it finds nothing
+- a model that learned from a call whose text was removed before by `--before` or `--keep-days`, unless its word list gives it away as above. promptjit can no longer see who was in that call. `delete --group` removes the model
+- `audit.jsonl`. It holds no message but the settings of your config. The command says so if the text is in it. It also names the models that were deleted
+- your config and a small model that you brought yourself. If your config names a model that promptjit trained and that has to go, the command deletes nothing and asks you to take it out first
+- your own names of groups. The report of a model that stays can hold one. The command names each such file
+- the files that you imported. An import of the same file brings the person back, so clean the file first
+- the big AI provider. It got the calls and keeps them by its own terms. Ask it to delete them
+- backups, snapshots of the disk, the logs of your app and of other proxies and what a program can recover from the free space of the disk
 
 ## What leaves the machine
 
