@@ -566,7 +566,7 @@ With nginx it is `proxy_pass http://127.0.0.1:8400;` in a `location /` block of 
 
 ## Run it in Docker
 
-You get the proxy, the dashboard and [word models](#start-with-a-word-model) that sort messages on your processor. Each release is published for amd64 and arm64 as `ghcr.io/ambujone/promptjit`, with its version such as `:0.3.6` and as `:latest`.
+You get the proxy, the dashboard and [word models](#start-with-a-word-model) that sort messages on your processor. Each release is published for amd64 and arm64 as `ghcr.io/ambujone/promptjit`, with its version such as `:0.3.7` and as `:latest`.
 
 1. Make a folder with the config and a key for your app. `base_url` and `model` are the address and the name of the big AI that you use now:
 
