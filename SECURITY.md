@@ -41,9 +41,9 @@ Team keys are in the file that `team_keys` names. promptjit does not copy them t
 
 The time, the model, the team, the token counts and the cost of each call stay. Then it writes `calls.db` anew and empties its journal, so their free space holds nothing of it.
 
-It does not reach:
+A text under 3 characters is refused. The command does not reach:
 
-- calls about the person that do not hold the text as you wrote it: another spelling, a nickname, a typo. An email address, a phone number, a card number or an IBAN was replaced by a placeholder before the call was stored, so a search for it finds nothing
+- calls about the person that do not hold the text as you wrote it: another spelling, a nickname, a typo or a name inside a web address, where a space is written as `%20`. An email address, a phone number, a card number or an IBAN was replaced by a placeholder before the call was stored, so a search for it finds nothing
 - a model that learned from a call whose text was removed before by `--before`, unless its word list gives it away as above. promptjit can no longer see who was in that call. `delete --group` removes the model
 - `audit.jsonl`. It holds no message but the settings of your config. The command says so if the text is in it. It also names the models that were deleted
 - your config and a small model that you brought yourself. If your config names a model that promptjit trained in `groups` or as `train.base` and it has to go, the command deletes nothing and asks you to take it out first
