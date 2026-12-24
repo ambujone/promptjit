@@ -1,10 +1,13 @@
 """The call log and the state of each group, in one SQLite file. A call and the state it led to are saved together."""
 import fcntl
 import json
+import math
 import os
+import re
 import sqlite3
 import time
 
+from .erase import text_of
 from .savings import COUNTS, guess, price_of
 
 SCHEMA = """
@@ -33,7 +36,8 @@ class Store:
 
     A call is served "big", "local" or "imported". An imported one came from an old log of the big model
     or, with the origin "own", from the user's own records.
-    forget() removes the text of old calls and keeps their numbers. delete() removes groups. What they remove is overwritten.
+    forget() removes the text of old calls and keeps their numbers. erase() does it for the calls that find() found.
+    delete() removes groups. What they remove is overwritten.
     """
 
     def __init__(self, folder):
@@ -204,11 +208,60 @@ class Store:
         self._wipe()
         return found
 
+    def find(self, holds):
+        """{group: {call: time}} of the calls whose text holds something. holds: text -> bool.
+
+        The time is infinite when no model can have learned from the call, because the big model gave no answer to it.
+        """
+        found, checked = {}, {}
+        for call, small, big in self.db.execute("SELECT call, small, big FROM checks WHERE small IS NOT NULL OR big IS NOT NULL"):
+            in_check, learned = checked.get(call, (False, False))
+            checked[call] = in_check or holds(small) or holds(big), learned or big is not None
+        rows = self.db.execute("SELECT id, grp, time, served, request, answer, CASE WHEN served != 'imported' THEN note END FROM calls")
+        for call, group, when, served, request, answer, note in rows:
+            in_check, learned = checked.get(call, (False, False))
+            if in_check or holds(request and text_of(request)) or holds(answer) or holds(note):
+                found.setdefault(group, {})[call] = when if learned or served != "local" and answer is not None else math.inf
+        return found
+
+    def request_without(self, group, calls):
+        """One logged request of a group that is none of these calls, or None."""
+        rows = self.db.execute("SELECT id, request FROM calls WHERE grp = ? AND request IS NOT NULL ORDER BY id DESC", (group,))
+        return next((request for call, request in rows if call not in calls), None)
+
+    def size(self, groups):
+        """The number of calls of these groups."""
+        return sum(self.db.execute("SELECT count(*) FROM calls WHERE grp = ?", (group,)).fetchone()[0] for group in groups)
+
+    def erase(self, calls, states):
+        """Removes the text of these calls, also the hash of their message and the mark of an import, and saves these states of groups.
+
+        Their counts, tokens and costs stay. The file is written anew, so its free space holds nothing of them either.
+        states: {group: state} of all groups, since they can hold the hashes too.
+        """
+        calls, keys = [(call,) for call in calls], lambda: {key for key, in self.db.execute("SELECT DISTINCT key FROM calls WHERE key IS NOT NULL")}
+        before = keys()
+        self.db.executemany("UPDATE checks SET small = NULL, big = NULL WHERE call = ?", calls)
+        self.db.executemany("UPDATE calls SET request = NULL, answer = NULL, note = NULL, key = NULL WHERE id = ?", calls)
+        gone = {key: os.urandom(6).hex() for key in before - keys()}  # each stays a message of its own in the counts of the checks
+        hidden = lambda text: re.sub(r'"([0-9a-f]{12})"', lambda m: f'"{gone.get(m[1], m[1])}"', text)
+        self.db.executemany("INSERT OR REPLACE INTO groups VALUES (?, ?)", [(group, hidden(json.dumps(state))) for group, state in states.items()])
+        self.db.commit()
+        try:
+            self.db.execute("VACUUM")
+        except sqlite3.Error as e:
+            raise ValueError(f"the text is removed but calls.db could not be written anew, so its free space may still hold some of it: {e}. "
+                             "Run the same command again") from e
+        if not self._wipe():
+            raise ValueError("Stop that program and run the same command again")
+
     def _wipe(self):
-        """Moves the removed text out of the write-ahead log too, so no copy of it stays on the disk."""
+        """Moves the removed text out of the write-ahead log too, so no copy of it stays on the disk. Returns whether that worked."""
         self.db.commit()
         if self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]:
-            print("promptjit: another program reads calls.db, so its journal calls.db-wal may still hold removed text", flush=True)
+            print("promptjit: another program reads calls.db, so calls.db and its journal calls.db-wal may still hold removed text", flush=True)
+            return False
+        return True
 
     def close(self):
         self.db.commit()

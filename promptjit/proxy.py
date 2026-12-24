@@ -828,7 +828,7 @@ class Proxy:
                                    reason="the next model waits for approval", team=team)
                 return name, "big", group.phase
             if to is None:
-                target = next((v for v in reversed(entry.versions) if v["live"] and v is not current), None)
+                target = next((v for v in reversed(entry.versions) if v["live"] and v is not current and v["status"] != "deleted"), None)
                 if target is None:
                     raise ValueError("no earlier version served. To use the big model alone roll back to big")
             else:

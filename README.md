@@ -832,10 +832,13 @@ promptjit my-config.json --keep-days 30
 ```
 promptjit my-config.json delete --before 2026-12-01       # the text of the calls before that day
 promptjit my-config.json delete --group "bank messages"   # all of one group, the models trained for it and their reports
+promptjit my-config.json delete --person "Ada Lovelace"   # the text of all calls that hold this name
 promptjit my-config.json delete --all                     # all calls, groups, trained models and reports
 ```
 
-`--group` and `--before` together remove the text of one group's calls before that day. A group is named as in the config or by its id from `/status`. Calls of today that you delete with `--group` or `--all` no longer count toward `spend_per_day`.
+`--person` takes a name, a customer number or any other text. It says how many calls and imported records hold it and asks before it deletes. `--yes` deletes without the question. Upper and lower case count as the same. A part of a word counts too, so look at the number of calls first. It finds only what is written like this. Run it again for each other way to write the person, such as the last name alone. An email address or a phone number is not in the log because of the redaction, so search for the name. A tiny AI that may have learned from such a call is deleted too. The big AI answers until promptjit has trained a new one from the calls that are left. That takes 300 of them for a word model. What it does not reach is in [SECURITY.md](https://github.com/ambujone/promptjit/blob/main/SECURITY.md#remove-one-person).
+
+`--group` and `--before` together remove the text of one group's calls before that day. A group is named as in the config or by its id from `/status`. Calls of today that are deleted with their counts, as with `--group` or `--all`, no longer count toward `spend_per_day`.
 
 The [audit log](#audit-log) stays and gets a line for each `delete`, so its chain stays whole. It holds no messages or answers. It still names the ids of the deleted groups, the folders of their models and the redacted settings of that time. If you want that gone too delete `audit.jsonl` while promptjit is stopped. The next start begins a new chain. A model folder that you brought yourself also stays.
 
@@ -847,7 +850,7 @@ These stay after `--before` or `--keep-days`:
 - The system prompt of each group after redaction.
 - The names of the fields in the JSON answers of the big model after redaction. The default check compares them.
 - The short answers that the small model gave in its trial and how often, after redaction. They show when a new kind of message comes.
-- The models that promptjit trained. A model keeps what it learned from calls that were removed later. The file of a [word model](#start-with-a-word-model) even lists the words and pairs of words that came in two or more messages, after redaction. `delete --group` and `delete --all` remove the models too.
+- The models that promptjit trained. A model keeps what it learned from calls that were removed later. The file of a [word model](#start-with-a-word-model) even lists the words and pairs of words that came in two or more messages, after redaction. `delete --group` and `delete --all` remove the models too. `delete --person` removes those that may have learned from the person.
 
 During a training the calls that it uses are in `~/.promptjit/training`. promptjit removes that folder when the training ends.
 

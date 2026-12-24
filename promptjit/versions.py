@@ -4,11 +4,13 @@ A version is plain data, so the group's state can hold its list. Its report is w
 """
 import json
 import os
+import re
 import time
 
 from .engine import CONFIRM, RISK
 
 STARTED = {"shadow": "trial", "pending": "pending", "live": "serving"}  # the status that a move to this phase gives
+MADE = re.compile(r"-\d{8}-\d{6}(\.part)?$")  # how the folder of a model that promptjit trained ends
 PRIVATE = ("files", "answers")  # only promptjit needs these. The answers are texts of the small model, so no report shows them
 
 
@@ -61,6 +63,21 @@ def stop(version, status, reason, group, now):
     version.update(status=status, reason=reason)
     if version["served"] and version["served"][-1]["stop"] is None:
         version["served"][-1].update(stop=now, stop_reason=reason, checked=group.report()["checked_error"])
+
+
+def retire(versions, group, trained, folders, reason, now):
+    """The models in these folders are deleted. trained: the folder of the group's own model. Returns whether it is one of them."""
+    for version in versions:
+        if version["folder"] in folders:
+            stop(version, "deleted", reason, group, now)
+            version["answers"] = None
+    if trained not in folders:
+        return False
+    group.new_model(None)
+    group.pending, group.checks = None, []
+    if group.phase != "cold":
+        group.moves[-1][2] = reason
+    return True
 
 
 def write(version, group_id, name):

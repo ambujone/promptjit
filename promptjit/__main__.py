@@ -3,6 +3,7 @@
        python3 -m promptjit config.json import FILE... | audit verify [HASH]
        python3 -m promptjit [config.json] import RECORDS --question COLUMN --answer COLUMN [--group GROUP | --system FILE]
        python3 -m promptjit config.json delete --all | delete [--group GROUP] [--before YYYY-MM-DD]
+       python3 -m promptjit config.json delete --person TEXT [--yes]
        python3 -m promptjit check [--price IN OUT] [--days N] FILE... | --sample | RECORDS --question COLUMN --answer COLUMN
        python3 -m promptjit new ADDRESS MODEL
        python3 -m promptjit server-check ADDRESS MODEL
@@ -13,17 +14,21 @@ import errno
 import glob
 import http.client
 import json
+import math
 import os
 import re
 import shutil
 import signal
+import sqlite3
 import sys
 import time
 
-from . import COMMAND, __version__, check, demo, prompts, records, spoof
+from . import COMMAND, __version__, check, demo, prompts, records, spoof, versions
 from .access import Access, loopback, read_keys
 from .audit import Audit, verify
 from .big import Big, read_key
+from .engine import Group
+from .erase import holder, listed, scrub
 from .guard import Guard
 from .local import Local, stop_leftovers
 from .logs import Call, plain, read
@@ -401,22 +406,20 @@ def delete(config, folder, args):
     model that promptjit trained for it and their reports. --all removes all calls, groups, trained models and reports.
     The audit log stays and gets a line first, so nothing is deleted without one.
     """
+    if args[:1] == ["--person"] and len(args) >= 2 and args[2:] in ([], ["--yes"]):
+        return delete_person(config, folder, args[1], bool(args[2:]))
     options = dict(zip(args[::2], args[1::2]))
     if args == ["--all"]:
         options = {}
     elif len(args) % 2 or not options or set(options) - {"--group", "--before"}:
-        raise ValueError("delete needs --all, or --group G and --before YYYY-MM-DD, one or both")
+        raise ValueError("delete needs --all, or --person TEXT with or without --yes, or --group G and --before YYYY-MM-DD, one or both")
     before = options.get("--before")
     if before is not None:
         try:
             before = time.mktime(time.strptime(before, "%Y-%m-%d"))
         except ValueError:
             raise ValueError("--before needs a date such as 2026-12-31") from None
-    state_dir = state_dir_of(config, folder)
-    try:
-        store = Store(state_dir)
-    except ValueError as e:
-        raise ValueError(f"{e}. Stop it first and then delete") from None
+    state_dir, store = store_to_delete(config, folder)
     try:
         groups = None if "--group" not in options else groups_of(store, config, options["--group"])
         Audit(os.path.join(state_dir, "audit.jsonl")).write("delete", groups=groups and sorted(groups), before=options.get("--before"))
@@ -429,6 +432,22 @@ def delete(config, folder, args):
     finally:
         store.close()
     folders = trained_folders(config, os.path.join(state_dir, "models"), groups, states)
+    remove_files(state_dir, folders, groups)
+    what = "all groups" if groups is None else f"{check.count(len(groups), 'group')}"
+    print(f"Deleted {check.count(found, 'call')} of {what} and {check.count(len(folders), 'trained model')}.")
+
+
+def store_to_delete(config, folder):
+    """(state_dir, its Store)"""
+    state_dir = state_dir_of(config, folder)
+    try:
+        return state_dir, Store(state_dir)
+    except ValueError as e:
+        raise ValueError(f"{e}. Stop it first and then delete") from None
+
+
+def remove_files(state_dir, folders, groups):
+    """Removes a training that was cut off, these folders of models and the reports of these groups. None stands for all groups."""
     for path in [os.path.join(state_dir, "training")] + folders:
         if os.path.isdir(path):
             shutil.rmtree(path)
@@ -436,8 +455,111 @@ def delete(config, folder, args):
     for file in os.listdir(reports) if os.path.isdir(reports) else []:
         if groups is None or file.rpartition("-v")[0] in groups:
             os.remove(os.path.join(reports, file))
-    what = "all groups" if groups is None else f"{check.count(len(groups), 'group')}"
-    print(f"Deleted {check.count(found, 'call')} of {what} and {check.count(len(folders), 'trained model')}.")
+
+
+def delete_person(config, folder, person, sure):
+    """delete --person TEXT: removes the text of every call that holds it and every model that may have learned from one. sure: without a question.
+
+    A group is deleted as a whole when the system prompt of all its calls holds it. The counts of the other calls stay. The
+    text goes last, so after a stop in the middle the same command still finds what is left.
+    """
+    holds, now = holder(person), time.time()
+    state_dir, store = store_to_delete(config, folder)
+    try:
+        found, states = store.find(holds), store.groups()
+        for name, state in states.items():
+            state.setdefault("versions", [])  # an older promptjit kept none
+            other = holds(state["fixed"]) and store.request_without(name, found.get(name, {}))
+            if other:  # calls of one group differ in the numbers of their prompt
+                state["fixed"] = prompts.split(json.loads(other))[0]
+        whole = [name for name, state in states.items() if holds(state["fixed"])]
+        gone, scrubbed = {path for name in whole for path in made_for(config, state_dir, name, states)}, []
+        for name in set(states) - set(whole):
+            state, first = states[name], min(found.get(name, {}).values(), default=math.inf)
+            learned = {path for path, made in made_for(config, state_dir, name, states).items()
+                       if first < math.inf and made >= first or listed(path, person, holds)}
+            if scrub(state, holds):
+                scrubbed.append(name)
+            if learned:
+                gone |= learned
+                group = Group.load(state["group"])
+                learned = {v["folder"] for v in state["versions"] if here(os.path.join(state_dir, "models"), v) in learned} | learned
+                if versions.retire(state["versions"], group, state["trained"], learned, "it may have learned from a call that was deleted", now):
+                    state.update(trained=None, training=None, word_training=None, before_wait=0)  # the next training starts with what is left
+                state["group"] = vars(group)
+        calls = [call for name in found for call in found[name]]
+        models = os.path.join(state_dir, "models")
+        # A folder that promptjit made for a group that it no longer knows, such as one from before the state folder moved
+        lost = {path for path in trained_folders(config, models, None, states) if versions.MADE.search(path)}
+        lost -= {path for name in states for path in made_for(config, state_dir, name, states)}
+        gone |= {path for path in lost if (calls or listed(path, person, holds)) and os.path.realpath(path) not in brought(states)}
+        used = [g["model"] for g in config.get("groups", []) if g.get("model")
+                and os.path.realpath(os.path.join(folder, os.path.expanduser(g["model"]))) in map(os.path.realpath, gone)]
+        if used:
+            raise ValueError(f"the model {used[0]} in your config may have learned from these calls. Take it out of the config and run this again. "
+                             "Nothing was deleted")
+        print(f"Found {check.count(len(calls), 'call')} in {check.count(len(found), 'prompt')}.")
+        if whole:
+            print(f"{check.count(len(whole), 'system prompt holds', 'system prompts hold')} it too. "
+                  f"{check.count(store.size(whole), 'call')} with such a prompt will be deleted with their counts.")
+        if gone:
+            print(f"{check.count(len(gone), 'tiny AI', 'tiny AIs')} may have learned from these calls and will be deleted. The big AI answers until "
+                  "promptjit has trained a new one from what is left.")
+        if redactor_of(config, folder).start().text(person) != person:
+            print("Note: promptjit puts a placeholder in place of such a value before it stores a call. So it cannot find the calls that held it. "
+                  "Run this again with the name and all else that your prompts say about the person.")
+        reports = [path for path in glob.glob(os.path.join(glob.escape(state_dir), "reports", "*")) if in_file(path, holds)]
+        some = bool(calls or whole or gone or scrubbed or reports)
+        if some and not sure and not agreed():
+            return print("Nothing was deleted.")
+        Audit(os.path.join(state_dir, "audit.jsonl")).write("delete", groups=sorted({*found, *whole, *scrubbed}), before=None, person=True, calls=len(calls))
+        for name in set(states) - set(whole):
+            store.save(name, states[name])
+        remove_files(state_dir, sorted(gone), whole)
+        for path in filter(os.path.exists, reports):  # promptjit writes one again when its model changes
+            os.remove(path)
+        if whole:
+            store.delete(whole)
+        store.erase(calls, {name: state for name, state in states.items() if name not in whole})
+    finally:
+        store.close()
+    if some:
+        print(f"Removed the text of {check.count(len(calls), 'call')} and {check.count(len(gone), 'tiny AI', 'tiny AIs')}.")
+    for name in ("audit.jsonl", os.path.join("models", "*", "report.*")):
+        for path in glob.glob(os.path.join(glob.escape(state_dir), name)):
+            if in_file(path, holds):
+                print(f"Note: {path} still holds it, because your config or the name of a folder does. Delete it yourself if it has to go.")
+
+
+def in_file(path, holds):
+    with open(path, encoding="utf-8", errors="replace") as f:
+        return any(map(holds, f))
+
+
+def agreed():
+    try:
+        return input("Delete them? This cannot be undone. [y/N] ").strip().lower() in ("y", "yes")
+    except (EOFError, KeyboardInterrupt, RuntimeError):  # Python raises the last one when there is no input at all
+        print("\nNobody said yes. Add --yes to delete without the question.")
+
+
+def made_for(config, state_dir, name, states):
+    """{folder: when it was made} of the models that promptjit trained for a group. An infinite time stands for one that nobody knows."""
+    state, models = states[name], os.path.join(state_dir, "models")
+    made = {here(models, v): v["made"] for v in state.get("versions", []) if v["source"] == "trained"}  # also one that another group uses
+    known = trained_folders(config, models, {name: prompt_name(config, state["fixed"]) or name}, states)
+    known = {path for path in known if os.path.realpath(path) not in brought(states)}
+    return {path: made.get(path, math.inf) for path in {*known, *filter(os.path.isdir, made)}}
+
+
+def here(models, version):
+    """The folder of a version that promptjit trained, also when the state folder had another path then."""
+    return os.path.join(models, os.path.basename(version["folder"]))
+
+
+def brought(states):
+    """The folders of the models that the user brought."""
+    return {os.path.realpath(v["folder"]) for state in states.values() for v in state.get("versions", []) if v["source"] == "config"}
 
 
 def trained_folders(config, models, groups, states):
@@ -451,19 +573,25 @@ def trained_folders(config, models, groups, states):
     folders, used = set(), set()  # used: by groups that stay
     for name, state in states.items():
         known = {state.get("trained")} | {v["folder"] for v in state.get("versions", [])}
-        (folders if name in groups else used).update(f for f in known if f and os.path.dirname(f) == models)
+        (folders if name in groups else used).update(os.path.join(models, os.path.basename(f)) for f in known
+                                                      if f and os.path.realpath(os.path.dirname(f)) == os.path.realpath(models))
     for f in found:  # a folder that no state names, such as one of a training that failed
-        name = re.sub(r"-\d{8}-\d{6}(\.part)?$", "", f)  # older promptjits gave the folder no version
+        name = versions.MADE.sub("", f)  # older promptjits gave the folder no version
         if name in names or name not in others and re.sub(r"-v\d+$", "", name) in names:
             folders.add(os.path.join(models, f))
     return sorted(f for f in folders - used if os.path.isdir(f))
+
+
+def prompt_name(config, fixed):
+    """The name that the config gives the group of this system prompt, or None."""
+    return next((g.get("name") for g in config.get("groups", []) if g.get("match", "") in fixed), None)
 
 
 def groups_of(store, config, wanted):
     """{id: name} of the logged groups with the id `wanted` or the name `wanted` in the config."""
     fixed = {name: state["fixed"] for name, state in store.groups().items()}
     fixed.update({name: prompts.split(json.loads(request))[0] for name, request in store.imported_groups().items()})
-    named = lambda text: next((g.get("name") for g in config.get("groups", []) if g.get("match", "") in text), None)
+    named = lambda text: prompt_name(config, text)
     found = {name: named(text) or name for name, text in fixed.items() if wanted in (name, named(text))}
     if not found:
         raise ValueError(f"no group {wanted}, give one id or name of: {', '.join(fixed) or 'none logged'}")
@@ -702,7 +830,7 @@ def main():
             f". Go to its folder, name your config before the command or make one with: {COMMAND} new ADDRESS MODEL" if e.filename == CONFIG else ""))
     except IsADirectoryError as e:
         sys.exit(f"promptjit: {e.filename} is a folder. Give a file in it")
-    except (OSError, ValueError, KeyError) as e:
+    except (OSError, ValueError, KeyError, sqlite3.Error) as e:
         sys.exit(f"promptjit: {e if not isinstance(e, KeyError) else f'the config has no {e}'}")
     try:
         server = serve(proxy, config.get("port", 8400), host, access)
