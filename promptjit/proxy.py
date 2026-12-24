@@ -280,7 +280,7 @@ class Entry:
 class Proxy:
     def __init__(self, big, store, settings, default, new_local, hot_after=50, model=None, trainer=None, train_after=(2000, 500), seed=None,
                  price=None, hourly=None, spend_per_day=None, redactor=None, keep_days=None, state_dir=None,
-                 manual=False, own=False, word_trainer=None):
+                 manual=False, own=False, word_trainer=None, base=None):
         """settings: a list of Settings. default: the Settings of all other groups. new_local: folder -> Local.
 
         price: the big model's {"input", "output"} dollars for one million tokens, or None. hourly: the dollars that an hour of the small model costs, or None.
@@ -291,12 +291,14 @@ class Proxy:
         state_dir: the folder of the audit log and of the reports on models from the config. Without it neither is written.
         manual: a model that passes its trial waits for approve() instead of serving.
         own: models learn from the user's own records only. The big model's answers are then only compared with theirs.
+        base: the folder of the base model that the config names. Like a model of a group it is the user's and does not expire.
         word_trainer: makes the first model of a group, see words.py. trainer: makes the later ones with frugl. Without the first none is made.
         """
         self.audit = Audit(os.path.join(state_dir, "audit.jsonl")) if state_dir else None
         self.audit_fails = False  # the last line could not be written
         self.reports, self.manual = state_dir and os.path.join(state_dir, "reports"), manual
         self.models_dir = state_dir and os.path.join(state_dir, "models")
+        self.named = {s.model for s in settings} | {base}  # a model that the config names is the user's
         self.big, self.store, self.settings, self.default = big, store, settings, default
         self.plain_marks = big is not None and big.plain_marks  # see marks.py
         self.redactor = redactor or Redactor()
@@ -349,12 +351,12 @@ class Proxy:
 
     def _expire(self, before):
         """The models that learned from a call before this time stop. Returns their folders for _remove(). Use it under the lock."""
-        gone, named = set(), {s.model for s in self.settings}  # a model that the config names is the user's
+        gone = set()
         for name, entry in self.entries.items():
             for job in (entry.training, entry.word_training):
                 if job["state"] == "refused" and job.get("ended", 0) < self._since():  # the messages that it counted train no model any more
                     job.pop("messages", None)
-            folders = {f for f in versions.expired(entry.versions, before, self.store.first(name)) if os.path.realpath(f) not in named}
+            folders = {f for f in versions.expired(entry.versions, before, self.store.first(name)) if os.path.realpath(f) not in self.named}
             if not folders:
                 continue
             gone |= folders
@@ -380,8 +382,7 @@ class Proxy:
         # By name, since the state folder may have moved. A link is of the user.
         known = {os.path.basename(v["folder"]) for entry in entries for v in entry.versions if v["status"] != "deleted"}
         found = {os.path.join(models, f) for f in os.listdir(models) if versions.MADE.search(f) and f not in known}
-        mine = {s.model for s in self.settings}
-        return {f for f in found if not os.path.islink(f) and os.path.realpath(f) not in mine and os.path.getmtime(f) < self._since()}
+        return {f for f in found if not os.path.islink(f) and os.path.realpath(f) not in self.named and os.path.getmtime(f) < self._since()}
 
     def _remove(self, folders):
         """Deletes the folders of models that stopped, after the calls that they are answering."""

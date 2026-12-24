@@ -247,6 +247,20 @@ class Expiry(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "the folder of version 1 is gone"):
             self.run_.proxy.rollback(None, 1)
 
+    def test_the_base_model_of_the_config_does_not_expire(self):
+        self.send(460)
+        models = os.path.join(self.folder, "state", "models")
+        lost = os.path.join(models, "sorting-v9-20261201-101010")
+        for path in (os.path.join(models, self.models()[0]), lost):
+            with self.subTest(path):
+                os.makedirs(path, exist_ok=True)
+                os.utime(path, (self.now, self.now))
+                self.run_.proxy.close()
+                with mock.patch("tests.measure_orders.build", lambda config, where: build(dict(config, keep_days=4), where, base=os.path.realpath(path))):
+                    self.run_ = Run(self.folder, SYSTEM, 1, [])
+                self.later(5)
+                self.assertEqual(self.models(), [os.path.basename(path)])
+
     def test_a_training_leaves_out_the_calls_that_expire_first(self):
         self.send(200)
         self.later(2.1)

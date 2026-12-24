@@ -1560,8 +1560,12 @@ class Config(unittest.TestCase):
     def test_without_a_gpu_it_starts_with_a_word_model_and_says_so_once(self):
         with tempfile.TemporaryDirectory() as folder:
             path = os.path.join(folder, "config.json")
-            with open(path, "w") as f:  # neither frugl nor the base model is there
-                json.dump(dict(port=0, state_dir="state", frugl="no-such-frugl", train=dict(base="none", after=2000),
+            base, lost = (os.path.join(folder, "state", "models", f"sorting-v{i}-20261201-101010") for i in (1, 2))
+            for model in (base, lost):
+                os.makedirs(model)
+                os.utime(model, (0, 0))
+            with open(path, "w") as f:  # neither frugl nor the weights of the base model are there
+                json.dump(dict(port=0, state_dir="state", frugl="no-such-frugl", train=dict(base=base, after=2000), keep_days=1,
                                big_model=dict(base_url="http://127.0.0.1:1/v1", model="m", key_env=None)), f)
             process = subprocess.Popen([sys.executable, "-m", "promptjit", path], cwd=os.path.dirname(HERE), stdout=subprocess.PIPE, text=True)
             with process.stdout as out:
@@ -1569,6 +1573,7 @@ class Config(unittest.TestCase):
                 process.terminate()
                 rest = out.read()
             process.wait(15)
+            self.assertEqual((os.path.isdir(base), os.path.isdir(lost)), (True, False))  # keep_days does not reach the base model
         self.assertEqual(rest.count("Note:"), 1, rest)
         self.assertIn("frugl trains nothing. A word model learns instead", rest)
 
