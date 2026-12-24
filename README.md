@@ -122,6 +122,8 @@ Then change one line in your app. With OpenAI's Python client it is the address:
 client = OpenAI(base_url="http://127.0.0.1:8400/v1", api_key="any")
 ```
 
+Does your app use Anthropic's client? [Read this first](#use-it-with-claude).
+
 The big AI still answers every call. Open http://127.0.0.1:8400 to see the prompts that repeat. promptjit groups the calls by their system prompt, so send one with each call.
 
 ### Move half of the work with no GPU
@@ -440,6 +442,8 @@ frugl uses the GPU of the Mac or the NVIDIA GPU. To choose yourself put `"--back
 "big_model": {"base_url": "https://api.anthropic.com/v1", "model": "claude-opus-5-5", "key_env": "ANTHROPIC_API_KEY",
               "price": {"input": 4, "output": 20, "cache_read": 0.2, "cache_write": 5}}
 ```
+
+**Your app needs OpenAI's client or format for this.** Claude answers it at the address above. promptjit only passes on the calls of Anthropic's own client. It does not count them and no tiny AI takes them. The address for that client is `http://127.0.0.1:8400` without `/v1`.
 
 These were the prices of Claude Opus 5.5 on 2026-12-21. Take the current ones from [Anthropic's page](https://platform.claude.com/docs/en/about-claude/pricing).
 
