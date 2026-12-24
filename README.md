@@ -530,7 +530,7 @@ Turn this on and your server gets them as plain text:
 "big_model": {"base_url": "http://127.0.0.1:11434/v1", "model": "qwen3:0.6b", "key_env": "", "plain_marks": true}
 ```
 
-`<|im_end|>` becomes `< |im_end|>` in every message that is not a reply of the AI. It works for chat calls only. A text can still ask the AI for something else in plain words and the AI may follow it.
+`<|im_end|>` becomes `< |im_end|>` in every message that is not a reply of the AI, also in the results of tools. It works for chat calls only. A text can still ask the AI for something else in plain words and the AI may follow it.
 
 ### Use it with LiteLLM
 
