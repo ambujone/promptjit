@@ -67,7 +67,11 @@ def _reply_of(reply, data, stream):
 
 @contextlib.contextmanager
 def _then(noted, reply):
-    """Runs noted(*reply) before the block that sends the end of the reply to the app. An error of noted is raised after the block."""
+    """Runs noted(*reply) before the block that sends the end of the reply to the app. An error of noted is raised after the block.
+
+    A log that cannot be written, such as on a full disk, gets one line and no error. An error would close the connection of the app,
+    and a client that keeps it open would lose its next call.
+    """
     failed = None
     try:
         if noted:
@@ -75,7 +79,9 @@ def _then(noted, reply):
     except Exception as e:  # the app gets its reply all the same
         failed = e
     yield
-    if failed:
+    if isinstance(failed, sqlite3.Error):
+        print(f"promptjit: a call was answered but not logged: {failed}", flush=True)
+    elif failed:
         raise failed
 
 
