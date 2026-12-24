@@ -379,6 +379,15 @@ class Forecast(unittest.TestCase):
         self.assertLessEqual(found["rate"], LIMIT)
         self.assertAlmostEqual(found["taken"] / found["asked"], 2 / 3, delta=0.08)
 
+    def test_the_messages_where_it_and_the_log_differ(self):
+        rows = self.answers(600, wrong=lambda i: i % 60 == 0)  # ten answers of the log are wrong
+        found = forecast(rows)
+        self.assertTrue(found["differ"])
+        for message, answer, guess in found["differ"]:
+            self.assertIn(self.KINDS[guess], message)
+            self.assertNotEqual(answer, guess)
+        self.assertEqual(len(found["differ"]), round(found["rate"] * found["taken"]))
+
     def test_when_it_cannot_tell(self):
         self.assertIsNone(forecast(self.answers(299)))
         self.assertIsNone(forecast({str(i): (word(i), "about " + word(i)) for i in range(600)}))
