@@ -11,7 +11,6 @@ import unittest
 from unittest import mock
 
 from promptjit.__main__ import build
-from promptjit.engine import Group
 from promptjit.forecast import Words
 from promptjit.guard import Guard
 from promptjit.local import LocalError

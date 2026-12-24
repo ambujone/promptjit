@@ -12,7 +12,7 @@ import threading
 import time
 
 from .engine import PICK
-from .local import stop_leftovers, write_pid
+from .local import write_pid
 
 LATEST = 2 * PICK      # every other one of this many new messages is held out
 MOST_HELD = 400        # held out at most when a word model learns from many imported messages
