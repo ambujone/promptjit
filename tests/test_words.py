@@ -5,9 +5,11 @@ import random
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
+from promptjit.__main__ import build
 from promptjit.engine import Group
 from promptjit.forecast import Words
 from promptjit.guard import Guard
@@ -151,6 +153,118 @@ class ManyOldAnswers(unittest.TestCase):
             self.assertEqual(run.entry.group.phase, "shadow")
             self.assertEqual(run.entry.versions[0]["training"]["held_out"], dict(calls=200, wrong=0))
             run.proxy.close()
+
+
+class Expiry(unittest.TestCase):
+    """keep_days with a clock of its own."""
+
+    def setUp(self):
+        self.now, self.sent, folder = time.time(), 0, tempfile.TemporaryDirectory()
+        self.folder = folder.name
+        for each in (mock.patch("time.time", lambda: self.now), mock.patch("sys.argv", ["", "config.json"]),
+                     mock.patch("tests.measure_orders.build", lambda config, where: build(dict(config, keep_days=4), where))):
+            each.start()
+            self.addCleanup(each.stop)
+        self.run_ = Run(self.folder, SYSTEM, 1, [])
+        self.addCleanup(folder.cleanup)
+        self.addCleanup(lambda: self.run_.proxy.close())
+
+    def send(self, n, extra=""):
+        for _ in range(n):
+            self.now += 1
+            self.sent += 1
+            self.run_.send(f"{KINDS[self.sent % 3]} {ProxyTest.word(self, self.sent)}{extra}", KINDS[self.sent % 3])
+        return self.run_.entry
+
+    def models(self):
+        return sorted(os.listdir(os.path.join(self.folder, "state", "models")))
+
+    def later(self, days):
+        self.now += days * 86400
+        self.run_.proxy._forget()
+
+    def test_a_model_goes_when_its_oldest_call_expires_and_the_next_one_lasts(self):
+        entry = self.send(460, " oldword")
+        self.assertEqual((entry.group.phase, len(self.models())), ("live", 1))
+        self.later(3.9)
+        self.assertEqual((entry.group.phase, len(self.models())), ("live", 1))
+        self.later(0.2)
+        self.assertEqual((entry.group.phase, entry.trained, entry.local, self.models()), ("waiting", None, None, []))
+        self.assertEqual((entry.versions[0]["status"], entry.group.moves[-1][2]), ("deleted", "it learned from a call older than keep_days"))
+        self.assertEqual(entry.word_training, dict(state="collecting"))
+        with open(os.path.join(self.folder, "state", "calls.db"), "rb") as f:
+            self.assertNotIn(b"oldword", f.read())
+        local = self.run_.local
+        self.assertEqual(self.send(299).group.phase, "waiting")
+        self.assertEqual(self.run_.local, local)  # the big model answered all of them
+        self.later(1.9)
+        self.assertEqual(self.send(160).group.phase, "live")
+        self.later(1.9)
+        self.assertEqual(entry.group.phase, "live")
+
+    def test_a_refusal_counts_no_messages_that_expired(self):
+        entry = self.send(200)
+        entry.word_training.update(state="refused", messages=600, ended=self.now)
+        self.later(1.9)
+        self.assertEqual(entry.train_at(2000, 500, words=True), 1200)
+        self.later(0.2)
+        self.assertEqual(entry.train_at(2000, 500, words=True), 300)
+
+    def test_a_moved_state_folder_keeps_its_model_until_its_calls_expire(self):
+        self.send(460)
+        model, = self.models()
+        os.utime(os.path.join(self.folder, "state", "models", model), (self.now, self.now))
+        self.run_.proxy.close()
+        moved = os.path.join(self.folder, "moved")
+        os.mkdir(moved)
+        os.rename(os.path.join(self.folder, "state"), os.path.join(moved, "state"))
+        self.folder = moved
+        self.now += 2.5 * 86400
+        self.run_ = Run(moved, SYSTEM, 1, [])
+        self.assertEqual(self.models(), [model])
+        self.later(2)
+        self.assertEqual(self.models(), [])
+
+    def test_a_model_that_no_version_names_goes_too_and_a_failed_training_stays_so(self):
+        entry = self.send(460)
+        models = os.path.join(self.folder, "state", "models")
+        kept = [os.path.join(models, "mybank")]
+        lost = [os.path.join(models, "sorting-v9-20261201-101010" + end) for end in ("", ".part")]
+        for path in kept + lost:
+            os.makedirs(path)
+            os.utime(path, (self.now, self.now))
+        os.symlink("nowhere", os.path.join(models, "sorting-v8-20261201-101010"))
+        entry.training = dict(state="failed", error="no compiler")
+        self.later(1.9)
+        self.assertEqual(len(self.models()), 5)
+        self.later(0.2)
+        self.assertEqual((len(self.models()), entry.group.phase), (3, "live"))
+        self.later(2)
+        self.assertEqual((self.models(), entry.training["error"]), (["mybank", "sorting-v8-20261201-101010"], "no compiler"))
+        with open(os.path.join(self.folder, "state", "audit.jsonl")) as f:
+            line = json.loads(f.readlines()[-1])
+        self.assertEqual((line["version"], line["phase"], line["reason"]), (1, "waiting", "it learned from a call older than keep_days"))
+        with self.assertRaisesRegex(ValueError, "the folder of version 1 is gone"):
+            self.run_.proxy.rollback(None, 1)
+
+    def test_a_training_leaves_out_the_calls_that_expire_first(self):
+        self.send(200)
+        self.later(2.1)
+        entry = self.send(299)
+        self.assertEqual((entry.group.phase, len(entry.answered)), ("waiting", 299))
+        self.send(1)
+        self.assertGreater(entry.versions[0]["training"]["oldest_call"], self.now - 2 * 86400)
+
+    def test_a_start_does_the_same_also_for_a_model_that_does_not_say_how_old_its_calls_are(self):
+        entry = self.send(460)
+        del entry.versions[0]["training"]["oldest_call"]
+        with self.run_.proxy.lock:
+            self.run_.proxy._save(next(iter(self.run_.proxy.entries)), entry)
+        self.run_.proxy.close()
+        self.now += 4.1 * 86400
+        self.run_ = Run(self.folder, SYSTEM, 1, [])
+        self.assertEqual(([e.group.phase for e in self.run_.proxy.entries.values()], self.models()), (["waiting"], []))
+        self.assertEqual(self.send(301).versions[-1]["version"], 2)
 
 
 class Sorting(ProxyTest):

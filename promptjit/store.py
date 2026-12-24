@@ -125,19 +125,29 @@ class Store:
                 for table, which in (("calls", "served = 'big' AND "), ("checks", ""))]
         return sum(cost + price_of(price, tokens[:2], tokens[2:]) for cost, *tokens in rows)
 
-    def answers(self, group, own=False):
+    def answers(self, group, own=False, since=0):
         """(key, request, answer) of each call that the big model answered, the oldest first. Checked local calls count too.
 
         Imported calls come from older logs, so they come before the rest. own: only the answers from the user's own records.
+        since: leaves out the calls of the app before this time.
         """
         if own:
             return self.db.execute("SELECT key, request, answer FROM calls WHERE grp = ? AND origin = 'own' AND answer IS NOT NULL ORDER BY id",
                                    (group,))
         rows = self.db.execute("SELECT key, request, answer, served = 'imported' AS old, id FROM calls WHERE grp = ? AND served IN "
-                               "('big', 'imported') AND answer IS NOT NULL UNION ALL SELECT key, request, big, 0, id FROM calls "
+                               "('big', 'imported') AND answer IS NOT NULL AND (served = 'imported' OR time >= ?) UNION ALL SELECT key, request, big, 0, id FROM calls "
                                "JOIN checks ON checks.call = calls.id WHERE grp = ? AND served = 'local' AND big IS NOT NULL AND request IS NOT NULL "
-                               "ORDER BY old DESC, id", (group, group))
+                               "AND calls.time >= ? ORDER BY old DESC, id", (group, since, group, since))
         return (row[:3] for row in rows)
+
+    def oldest(self, group, own=False, since=0):
+        """The time of the first call that answers() can give, or None."""
+        return self.db.execute("SELECT min(time) FROM calls WHERE grp = ? AND request IS NOT NULL AND (served = 'imported' OR time >= ?)"
+                               + " AND origin = 'own'" * own, (group, since)).fetchone()[0]
+
+    def first(self, group):
+        """The time of the first call of a group, also of one whose text is removed, or None."""
+        return self.db.execute("SELECT min(time) FROM calls WHERE grp = ?", (group,)).fetchone()[0]
 
     def imported(self, group=None):
         """(group, key, answer) of each imported call, the oldest first."""
