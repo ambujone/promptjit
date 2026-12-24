@@ -7,9 +7,22 @@ import re
 
 MARK = re.compile(r"<(?=[|｜][^<>\s]{1,60}>|[^<>\s|｜]{1,60}[|｜]>|/?(?:start_of_turn|end_of_turn|bos|eos|s)>|</?SYS>>)|\[(?=/?(?:INST|SYSTEM_PROMPT|TOOL_CALLS|TOOL_RESULTS|AVAILABLE_TOOLS)\])")
 
+INSIDE = {"text", "content", "source", "title", "context"}  # the parts of a content that hold text
+
 
 def _text(value):
     return MARK.sub(lambda m: m.group() + " ", value)
+
+
+def _marked(content):
+    """A content as _text() makes it. In Anthropic's format the result of a tool and a document hold their text one level deeper."""
+    if isinstance(content, str):
+        return _text(content)
+    if isinstance(content, list):
+        return [_marked(part) if isinstance(part, dict) else part for part in content]
+    if isinstance(content, dict):
+        return {k: _marked(v) if k in INSIDE or (k, content.get("type")) == ("data", "text") else v for k, v in content.items()}
+    return content
 
 
 def plain(request):
@@ -24,13 +37,10 @@ def plain(request):
     for message in messages:
         if isinstance(message, dict) and message.get("role") != "assistant":
             content = message.get("content")
-            if isinstance(content, str):
-                found = _text(content)
-            elif isinstance(content, list):
-                found = [dict(p, text=_text(p["text"])) if isinstance(p, dict) and isinstance(p.get("text"), str) else p for p in content]
-            else:
-                found = content
+            found = _marked(content)
             if found != content:
                 message, changed = dict(message, content=found), True
         new.append(message)
+    if (system := _marked(request.get("system"))) != request.get("system"):  # it is no message in Anthropic's format
+        request = dict(request, system=system)
     return dict(request, messages=new) if changed else request
