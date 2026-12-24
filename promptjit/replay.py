@@ -56,13 +56,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("file")
     parser.add_argument("--limit", type=float, default=0.05)
-    parser.add_argument("--hot-after", type=int, default=0)
-    parser.add_argument("--seed", type=int, default=1)
     args = parser.parse_args()
     for name, rows in read(args.file).items():
-        group = Group(args.limit, args.hot_after)
+        group = Group(args.limit, 0)
         group.new_model("recorded")
-        used, let_through = play(group, rows, random.Random(args.seed))
+        used, let_through = play(group, rows, random.Random(1))
         print(f"{name}: {used} of {len(rows)} calls used, {group.local} served locally, {let_through} of those wrong, now {group.phase}")
         for call, phase, reason in group.moves:
             print(f"  call {call}: {phase}, {reason}")
