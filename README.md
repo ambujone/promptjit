@@ -757,7 +757,7 @@ If the line of an approval, a rollback, a training started by hand or a delete c
 
 ## How it decides
 
-**Group.** Calls with the same system prompt, model and answer format are one group. Numbers in the prompt may differ. A group is hot after 50 calls. Keep names, dates in words and documents out of the system prompt and in the user message. Else each one makes a new group and none gets hot.
+**Group.** Calls with the same system prompt, model and answer format are one group. Numbers and English dates in the prompt may differ, such as `Thursday, December 24, 2026, 3:45 PM`. So a prompt that says what day it is keeps its tiny AI the next day. A group is hot after 50 calls. Keep names and documents out of the system prompt and in the user message. Else each one makes a new group and none gets hot.
 
 **Guard.** Every local answer must pass your check. It can be a list of allowed answers, a JSON schema or a Python function:
 
