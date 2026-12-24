@@ -30,6 +30,8 @@ def holder(person):
     wanted = plain(person).strip(" .,;:!?")  # promptjit keeps a short answer without its last dot
     if not wanted:
         raise ValueError("--person needs a name, an email address or a number")
+    if len(wanted) < 3:
+        raise ValueError(f"--person needs 3 characters or more. \"{wanted}\" is inside too many other words. Nothing was deleted")
 
     def holds(text):
         for _ in range(NESTED):
