@@ -1,20 +1,10 @@
 import json
-import os
-import sqlite3
 import tempfile
 import unittest
 
 from promptjit import savings
 from promptjit.__main__ import price_of
 from promptjit.store import Store
-
-OLD = """
-CREATE TABLE calls (id INTEGER PRIMARY KEY, time REAL, grp TEXT, key TEXT, served TEXT, model TEXT,
-                    status INTEGER, request TEXT, answer TEXT, note TEXT);
-CREATE TABLE checks (call INTEGER, time REAL, small TEXT, big TEXT, doubt REAL, wrong INTEGER);
-CREATE TABLE groups (id TEXT PRIMARY KEY, state TEXT);
-CREATE TABLE points (grp TEXT, phase TEXT, point TEXT);
-"""
 
 CACHED = dict(input=4, output=20, cache_read=0.2, cache_write=5)
 
@@ -35,68 +25,20 @@ class Cost(unittest.TestCase):
             self.assertIsNone(savings.cost_of(usage))
 
 
-class OldLog(unittest.TestCase):
-    """A calls.db of promptjit before the token columns."""
-
-    def test_an_old_log_opens_and_its_tokens_are_counted_from_the_text(self):
+class Totals(unittest.TestCase):
+    def test_calls_and_checks_with_and_without_a_reported_cost(self):
         with tempfile.TemporaryDirectory() as folder:
-            state = os.path.join(folder, "state")
-            os.mkdir(state)
-            db = sqlite3.connect(os.path.join(state, "calls.db"))
-            db.executescript(OLD)
-            db.executemany("INSERT INTO calls VALUES (?, 0, 'g', 'k', ?, 'm', ?, ?, ?, NULL)", [
-                (1, "big", 200, request("abcd"), "card_lost"),   # 12 characters, then 9
-                (2, "big", 429, request("abcd"), None),          # an error costs nothing
-                (3, "local", 200, request("abcdefgh"), "refund"),
-                (4, "big", 200, request("x" * 400), None)])      # cut off: the prompt is counted
-            db.execute("INSERT INTO checks VALUES (3, 0, 'refund', 'refund_now', 0.1, 1)")
-            db.commit()
-            db.close()
-
-            store = Store(state)
-            rows = store.db.execute("SELECT id, prompt_tokens, completion_tokens, guessed, local_seconds FROM calls ORDER BY id").fetchall()
-            self.assertEqual(rows, [(1, 3, 3, 1, None), (2, None, None, None, None), (3, None, None, None, None), (4, 102, 0, 1, None)])
-            self.assertEqual(store.db.execute("SELECT prompt_tokens, completion_tokens, guessed FROM checks").fetchall(), [(4, 3, 1)])
-            self.assertEqual(store.totals("g"), dict(savings.EMPTY, big_calls=2, big_in=105, big_out=3, big_guessed=2, big_cost=0.0, big_costed=0,
-                                                     big_rest_in=105, big_rest_out=3, local_calls=1, local_seconds=0, check_calls=1,
-                                                     check_in=4, check_out=3, check_guessed=1, check_cost=0.0, check_costed=0,
-                                                     check_rest_in=4, check_rest_out=3))
-            new = store.call("g", "k", "big", "m", 200, request("y"), "z", tokens=(10, 2, 0), local_seconds=0.5)
-            store.spent(new, 0.25)
-            self.assertEqual(store.totals("g")["local_seconds"], 0.75)
-            store.call("g", "k", "big", "m", 200, request("y"), "z", tokens=(10, 2, 0), cost=0.25)
-            store.check(3, "a", "b", 0.1, 1, (5, 1, 0), 0.125)
-            totals = store.totals("g")
-            self.assertEqual([totals[k] for k in ("big_calls", "big_cost", "big_costed", "big_rest_in", "big_rest_out")], [4, 0.25, 1, 115, 5])
-            self.assertEqual([totals[k] for k in ("check_calls", "check_cost", "check_costed", "check_rest_in")], [2, 0.125, 1, 4])
+            store = Store(folder)
+            for cost in (None, 0.25):
+                call = store.call("g", "k", "big", "m", 200, request("y"), "z", tokens=(10, 2, 0), local_seconds=0.5, cost=cost)
+            store.spent(call, 0.25)
+            local = store.call("g", "k", "local", "m", 200, request("y"), "z", tokens=(5, 1, 0))
+            for cost in (None, 0.125):
+                store.check(local, "a", "b", 0.1, 1, (4, 3, 1), cost)
+            self.assertEqual(store.totals("g"), dict(savings.EMPTY, big_calls=2, big_in=20, big_out=4, big_cost=0.25, big_costed=1, big_rest_in=10,
+                                                     big_rest_out=2, local_calls=1, local_seconds=1.25, check_calls=2, check_in=8, check_out=6,
+                                                     check_guessed=2, check_cost=0.125, check_costed=1, check_rest_in=4, check_rest_out=3))
             store.close()
-
-            store = Store(state)  # opens again without counting again
-            self.assertEqual(store.totals("g")["big_in"], 125)
-            store.close()
-
-    def test_a_log_with_tokens_but_no_cost_gets_the_column(self):
-        with tempfile.TemporaryDirectory() as folder:
-            state = os.path.join(folder, "state")
-            os.mkdir(state)
-            db = sqlite3.connect(os.path.join(state, "calls.db"))
-            db.executescript(OLD)
-            for table, columns in (("calls", ("prompt_tokens INTEGER", "completion_tokens INTEGER", "guessed INTEGER", "local_seconds REAL")),
-                                   ("checks", ("prompt_tokens INTEGER", "completion_tokens INTEGER", "guessed INTEGER"))):
-                for column in columns:
-                    db.execute(f"ALTER TABLE {table} ADD COLUMN {column}")
-            db.execute("INSERT INTO calls (id, grp, served, status, request, answer, prompt_tokens) VALUES (1, 'g', 'big', 200, ?, 'a', 9)",
-                       (request("abcd"),))
-            db.execute("INSERT INTO calls (id, grp, served, status, request, answer) VALUES (2, 'g', 'big', 200, ?, 'a')", (request("abcd"),))
-            db.commit()
-            db.close()
-            store = Store(state)
-            rows = store.db.execute("SELECT prompt_tokens, guessed, cost FROM calls ORDER BY id").fetchall()
-            self.assertEqual(rows, [(9, None, None), (None, None, None)])  # nothing is counted again
-            store.check(1, "a", "a", 0.1, 0, (3, 1, 0), 0.5)
-            self.assertEqual(store.db.execute("SELECT cost FROM checks").fetchall(), [(0.5,)])
-            store.close()
-
 
 
 PRICE = dict(input=2.0, output=10.0)  # dollars for one million tokens, made up for the tests
@@ -240,20 +182,12 @@ class CachedTokens(unittest.TestCase):
         self.assertAlmostEqual(found["avoided"], 99 * (100 * 4 + 1600 * 0.2 + 10 * 20) / 1e6)
         self.assertEqual(found["saved_by_caching"], 0)
 
-    def test_a_log_from_before_the_cache_was_counted(self):
+    def test_the_spend_and_the_cache_in_the_log(self):
         with tempfile.TemporaryDirectory() as folder:
             store = Store(folder)
             store.call("g", "k", "big", "m", 200, "{}", "a", tokens=(1000, 10, 0))
             local = store.call("g", "k", "local", "m", 200, "{}", "a", tokens=(5, 1, 0))
             store.check(local, "a", "a", 0.1, 0, (1000, 10, 0))
-            store.close()
-            db = sqlite3.connect(os.path.join(folder, "calls.db"))
-            for table in ("calls", "checks"):
-                names = [row[1] for row in db.execute(f"PRAGMA table_info({table})") if not row[1].startswith("cache_")]
-                db.executescript(f"CREATE TABLE old AS SELECT {', '.join(names)} FROM {table}; DROP TABLE {table}; ALTER TABLE old RENAME TO {table};")
-            db.commit()
-            db.close()
-            store = Store(folder)
             totals = store.totals("g")
             self.assertEqual({k: totals[k] for k in ("local_calls", "local_read", "big_in", "big_read", "check_rest_in", "check_rest_written")},
                              dict(local_calls=1, local_read=0, big_in=1000, big_read=0, check_rest_in=1000, check_rest_written=0))

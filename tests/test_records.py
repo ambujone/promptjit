@@ -2,7 +2,6 @@
 import collections
 import json
 import os
-import sqlite3
 import time
 import unittest
 
@@ -244,16 +243,9 @@ class Loading(Files):
         with self.assertRaisesRegex(ValueError, "private"):
             self.load([("x", "a")], private=True)
 
-    def test_a_log_of_an_older_promptjit_has_no_own_records(self):
+    def test_an_answer_from_an_old_log_is_no_own_record(self):
         group = self.app("hello")
-        self.store.close()
-        path = os.path.join(self.folder.name, "state", "calls.db")
-        db = sqlite3.connect(path)
-        db.executescript("CREATE TABLE old AS SELECT * FROM calls; DROP TABLE calls;")
-        columns = [row[1] for row in db.execute("PRAGMA table_info(old)") if row[1] != "origin"]
-        db.executescript(f"CREATE TABLE calls AS SELECT {', '.join(columns)} FROM old; UPDATE calls SET served = 'imported'; DROP TABLE old;")
-        db.close()
-        self.store = Store(os.path.join(self.folder.name, "state"))
+        self.store.db.execute("UPDATE calls SET served = 'imported'")
         self.assertEqual((len(list(self.store.answers(group))), self.own(group)), (1, []))
 
 

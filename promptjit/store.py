@@ -8,27 +8,26 @@ import sqlite3
 import time
 
 from .erase import text_of
-from .savings import COUNTS, guess, price_of
+from .savings import COUNTS, price_of
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS calls (id INTEGER PRIMARY KEY, time REAL, grp TEXT, key TEXT, served TEXT, model TEXT,
-                                  status INTEGER, request TEXT, answer TEXT, note TEXT);
-CREATE TABLE IF NOT EXISTS checks (call INTEGER, time REAL, small TEXT, big TEXT, doubt REAL, wrong INTEGER);
+                                  status INTEGER, request TEXT, answer TEXT, note TEXT, prompt_tokens INTEGER,
+                                  completion_tokens INTEGER, guessed INTEGER, local_seconds REAL, cost REAL, team TEXT,
+                                  origin TEXT, cache_read INTEGER, cache_write INTEGER);
+CREATE TABLE IF NOT EXISTS checks (call INTEGER, time REAL, small TEXT, big TEXT, doubt REAL, wrong INTEGER, prompt_tokens INTEGER,
+                                   completion_tokens INTEGER, guessed INTEGER, cost REAL, cache_read INTEGER, cache_write INTEGER);
 CREATE TABLE IF NOT EXISTS groups (id TEXT PRIMARY KEY, state TEXT);
 CREATE TABLE IF NOT EXISTS points (grp TEXT, phase TEXT, point TEXT);
 CREATE INDEX IF NOT EXISTS points_of ON points (grp);
 """
-# Added later, so an old file gets them too. The tokens of a call are those of the model that answered it. In checks they are
-# the big model's tokens of a check of a local answer. `guessed` is 1 when they were counted from the text. local_seconds is
+# The tokens of a call are those of the model that answered it. In checks they are the big model's tokens of a check of a
+# local answer. `guessed` is 1 when they were counted from the text. local_seconds is
 # the time that the small model spent on the call, also when its answer was not used. cost is the dollars that the big
 # model's API reported for the call, as OpenRouter does, or null. team is the team whose key the call carried, or null.
 # origin is "own" when the answer came from the user's own records. Null means that the big model gave it or that nobody knows.
 # cache_read and cache_write are the prompt tokens that the big model read from its cache and wrote to it. For a local answer
-# cache_read is what the big model would have read. They are null in calls from before promptjit counted them.
-COLUMNS = {"calls": ("prompt_tokens INTEGER", "completion_tokens INTEGER", "guessed INTEGER", "local_seconds REAL", "cost REAL", "team TEXT",
-                     "origin TEXT", "cache_read INTEGER", "cache_write INTEGER"),
-           "checks": ("prompt_tokens INTEGER", "completion_tokens INTEGER", "guessed INTEGER", "cost REAL", "cache_read INTEGER",
-                      "cache_write INTEGER")}
+# cache_read is what the big model would have read.
 
 
 class Store:
@@ -54,28 +53,6 @@ class Store:
         self.db.execute("PRAGMA synchronous=NORMAL")
         self.db.execute("PRAGMA secure_delete=ON")  # removed text is overwritten with zeros and not only marked as free
         self.db.executescript(SCHEMA)
-        self._add_columns()
-
-    def _add_columns(self):
-        """Adds the new columns to a file of an older promptjit. Its tokens are counted from the text, once."""
-        added = set()
-        for table, columns in COLUMNS.items():
-            have = {row[1] for row in self.db.execute(f"PRAGMA table_info({table})")}
-            for column in columns:
-                if column.split()[0] not in have:
-                    self.db.execute(f"ALTER TABLE {table} ADD COLUMN {column}")
-                    added.add(column.split()[0])
-        self.db.commit()
-        if "prompt_tokens" not in added:
-            return
-        old = self.db.execute("SELECT id, request, answer FROM calls WHERE served = 'big' AND status = 200 AND prompt_tokens IS NULL")
-        self.db.executemany("UPDATE calls SET prompt_tokens = ?, completion_tokens = ?, guessed = 1 WHERE id = ?",
-                            [(*guess(json.loads(request)["messages"], answer), id) for id, request, answer in old.fetchall()])
-        old = self.db.execute("SELECT checks.rowid, request, big FROM checks JOIN calls ON calls.id = checks.call "
-                              "WHERE served = 'local' AND checks.prompt_tokens IS NULL")
-        self.db.executemany("UPDATE checks SET prompt_tokens = ?, completion_tokens = ?, guessed = 1 WHERE rowid = ?",
-                            [(*guess(json.loads(request)["messages"], big), id) for id, request, big in old.fetchall()])
-        self.db.commit()
 
     def call(self, group, key, served, model, status, request, answer, note=None, tokens=(None, None, None), local_seconds=None, cost=None,
              team=None, origin=None, cached=(0, 0)):
