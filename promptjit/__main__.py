@@ -837,7 +837,8 @@ def main():
         proxy = build(config, folder, access.admins, base_of(whole, folder))
     except FileNotFoundError as e:
         sys.exit(f"promptjit: there is no file {e.filename}" + (
-            f". Go to its folder, name your config before the command or make one with: {COMMAND} new ADDRESS MODEL" if e.filename == CONFIG else ""))
+            f". Go to its folder, name your config before the command or make one with: {COMMAND} new ADDRESS MODEL" if e.filename == CONFIG else
+            f". Give the path of your own log. Or try made-up calls: {COMMAND} check --sample" if command == "check" else ""))
     except IsADirectoryError as e:
         sys.exit(f"promptjit: {e.filename} is a folder. Give a file in it")
     except (OSError, ValueError, KeyError, sqlite3.Error) as e:
