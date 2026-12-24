@@ -26,13 +26,15 @@ git clone --depth 1 https://github.com/ambujone/promptjit
 Run this inside the promptjit folder with the full path of each log file:
 
 ```
-python3 -m promptjit check /full/path/calls.jsonl
+python3 -m promptjit check /full/path/calls.jsonl | cat
 ```
+
+Keep the `| cat`. In a terminal `check` also shows messages of customers and the pipe leaves them out. The user can run it without `| cat` to see them.
 
 If the table has tokens but no spend and the user wants to know the cost, ask what their big model costs in dollars for one million tokens in and out. Never guess a price. Then run it again:
 
 ```
-python3 -m promptjit check --price IN OUT /full/path/calls.jsonl
+python3 -m promptjit check --price IN OUT /full/path/calls.jsonl | cat
 ```
 
 ## Formats it reads

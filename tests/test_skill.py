@@ -34,7 +34,7 @@ class Skill(unittest.TestCase):
 
     def test_the_commands_are_those_of_promptjit(self):
         commands = re.findall(r"^python3 -m promptjit (.*)$", self.body, re.M)
-        self.assertEqual(commands, ["check /full/path/calls.jsonl", "check --price IN OUT /full/path/calls.jsonl"])
+        self.assertEqual(commands, ["check /full/path/calls.jsonl | cat", "check --price IN OUT /full/path/calls.jsonl | cat"])
 
     def test_the_example_line_is_a_whole_call(self):
         line = re.search(r"^```json\n(.*?)```$", self.body, re.S | re.M).group(1)
