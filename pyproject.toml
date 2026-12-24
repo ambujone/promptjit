@@ -14,7 +14,6 @@ dependencies = []
 
 [project.scripts]
 promptjit = "promptjit.__main__:main"
-promptjit-demo = "promptjit.demo:main"
 
 [project.urls]
 Homepage = "https://ambujone.github.io/promptjit/"

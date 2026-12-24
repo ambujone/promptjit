@@ -36,7 +36,7 @@ jobs:
           cd "$(mktemp -d)"
           echo '{"messages": [{"role": "system", "content": "Sort the message."}, {"role": "user", "content": "hello"}, {"role": "assistant", "content": "greeting"}]}' > calls.jsonl
           promptjit check calls.jsonl
-          promptjit-demo &
+          promptjit demo &
           curl -fsS --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:8401/ > /dev/null
 
   # Trains and serves a tiny model with the latest release of frugl, which writes and reads the text that promptjit expects.
