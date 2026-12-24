@@ -438,8 +438,6 @@ class Proxy:
             number, source = versions.next_number(entry.versions), "trained" if entry.trained else "config"
             report = os.path.join(entry.local.model, "report") if entry.trained else self.reports and os.path.join(self.reports, f"{name}-v{number}")
             version = versions.add(entry.versions, number, entry.local.model, entry.files, source, report)
-            if entry.group.phase in ("pending", "live"):  # from a promptjit that kept no versions
-                versions.moved(version, entry.group.phase, "shadow", "it served before promptjit kept versions", entry.group, time.time())
             self._changed(entry, version)
 
     def _name(self, entry):
