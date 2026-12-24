@@ -1,5 +1,7 @@
 """Old logs: each kind of line, the check of them and their import."""
+import contextlib
 import gzip
+import io
 import json
 import os
 import random
@@ -10,7 +12,7 @@ import unittest
 from unittest import mock
 
 from promptjit import prompts
-from promptjit.__main__ import new
+from promptjit.__main__ import check_logs, new
 from promptjit.check import EXAMPLE, SAMPLE, check, files, grouped, load
 from promptjit.forecast import LIMIT, forecast
 from promptjit.logs import Call, plain, read
@@ -441,6 +443,13 @@ class Command(Files):
         finally:
             os.close(write_end)
         self.assertEqual((done.returncode, done.stderr), (0, ""))
+
+    def test_a_large_log_says_that_it_takes_long(self):
+        path = self.write("calls.jsonl", [EXAMPLE])
+        for size, said in ((os.path.getsize(path), True), (os.path.getsize(path) + 1, False)):
+            with mock.patch("promptjit.__main__.LARGE", size), contextlib.redirect_stdout(io.StringIO()) as out:
+                check_logs([path])
+            self.assertEqual(out.getvalue().startswith("Reading 0 MB. This can take a minute.\nRead 1 call"), said)
 
     def test_a_first_config(self):
         def run(*args):

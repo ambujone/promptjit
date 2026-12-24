@@ -55,6 +55,7 @@ The guide: https://github.com/ambujone/promptjit#quickstarts
 GROUP_KEYS = {"name", "match", "model", "limit", "check", "small_system", "private", "no_hurry"}
 TRAIN_KEYS = {"base", "after", "again_after", "args", "learn_from"}
 CONFIG = "my-config.json"  # the config that `new` writes and that `import` takes when none is named
+LARGE = 20e6  # bytes of old logs that take more than a few seconds to read
 CUDA = "/usr/local/cuda/bin"  # where NVIDIA's installer puts nvcc. It does not add the folder to the PATH
 
 
@@ -368,6 +369,7 @@ def import_logs(config, folder, paths):
     broken, private, redactor = [], [0], redactor_of(config, folder)
     store = store_to_import(config, folder)
     try:
+        say_if_large(paths)
         calls = kept(read(paths, broken), redactor, lambda fixed: flag_of(group_of(fixed), "private"), private)
         added = check.load(store, calls, config.get("big_model", {}).get("model"), lambda fixed: group_of(fixed).get("name"),
                            after_of(config), own=own_only(config))
@@ -608,6 +610,12 @@ def groups_of(store, config, wanted):
     return found
 
 
+def say_if_large(paths):
+    size = sum(os.path.getsize(path) for path in paths)
+    if size >= LARGE:
+        print(f"Reading {size / 1e6:,.0f} MB. This can take a minute.", flush=True)
+
+
 def check_logs(args):
     """check [--price IN OUT] [--days N] FILE... or --sample: IN and OUT are the dollars for one million tokens, N the days that the log holds.
 
@@ -642,6 +650,7 @@ def check_logs(args):
     if not args:
         raise ValueError(f"give a file with old calls, such as: {COMMAND} check calls.jsonl. Or try made-up calls: {COMMAND} check --sample")
     broken = []
+    say_if_large(args)
     check.check(read(args, broken), broken, args, price, days=days)
 
 
