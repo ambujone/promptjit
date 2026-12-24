@@ -176,7 +176,7 @@ This adds a [skill](https://github.com/ambujone/promptjit/blob/main/skills/find-
 npx skills add ambujone/promptjit
 ```
 
-Then ask: "Which of my LLM calls repeat? The log is calls.jsonl." The agent runs the same check and explains the result. The check sends nothing anywhere but the company behind your agent gets what the agent reads. That is [this table](#check-your-old-logs) with the first 60 characters of each prompt.
+Then ask: "Which of my LLM calls repeat? The log is calls.jsonl." The agent runs the same check and explains the result. The check sends nothing anywhere but the company behind your agent gets what the agent reads. That is [this table](#check-your-old-logs) with the first 60 characters of each prompt. The skill leaves out the messages.
 
 ## Questions before a pilot
 
@@ -276,6 +276,16 @@ You pay about $293 a year now. About $83 of that could move to a tiny AI of your
 ```
 
 That is a made-up log to show the output.
+
+**Who is right?** In a terminal `check` also shows messages where the tiny AI was sure and your log says something else, at most three for each prompt. Sometimes the big AI was wrong. This one is from `promptjit check --sample`:
+
+```
+  1 of 22 differ: Is this product review positive, negative or mixed? Reply wi...
+    in your log   tiny AI  message
+       negative  positive  No doubt, the desk lamp as a gift: would buy it again.
+```
+
+It takes out what the [redaction](#what-promptjit-keeps) finds, but names stay in. When you save the output to a file or pipe it these messages are left out, so you can send the file to a colleague. It still holds the first 60 characters of each prompt. With Docker add `-t` after `docker run` to see the messages.
 
 **The forecast** comes from a small word model in plain Python. It learns from most of your old answers and is tested on the ones it has not seen. That takes seconds on a normal computer with no GPU and no download. It counts only the messages it is sure about and it aims at 5% wrong at most. The big model keeps the rest. It works for short answers that repeat, such as labels. For free text and JSON it says that it cannot tell.
 
