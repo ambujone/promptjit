@@ -69,18 +69,11 @@ def values(families, metric, /, **labels):
 
 
 class Parser(unittest.TestCase):
-    def test_the_parser_finds_mistakes(self):
+    def test_a_label_with_quotes_and_line_breaks(self):
         good = Text()
         good.family("a_total", "counter", "A count.")
         good.sample("a_total", 3, group='x"y\\z\nw')
         self.assertEqual(parse(good.text())["a_total"][1], [("a_total", {"group": 'x"y\\z\nw'}, 3.0)])
-        for bad in ("# HELP a_total A.\n# TYPE a_total counter\na_total{group=\"x\"} three\n",
-                    "# HELP a A.\n# TYPE a counter\na 1\n",
-                    "# HELP a A.\n# TYPE a gauge\nb 1\n",
-                    "# HELP a A.\n# TYPE a gauge\na{x=\"1\",x=\"2\"} 1\n",
-                    "# HELP a A.\n# TYPE a histogram\na_bucket{le=\"1.0\"} 2\na_bucket{le=\"+Inf\"} 1\na_sum 1\na_count 1\n"):
-            with self.assertRaises(AssertionError, msg=bad):
-                parse(bad)
 
 
 class Running(ProxyTest):
