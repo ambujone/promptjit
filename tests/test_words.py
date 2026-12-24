@@ -4,6 +4,7 @@ import io
 import json
 import os
 import random
+import re
 import sqlite3
 import subprocess
 import sys
@@ -12,11 +13,13 @@ import time
 import unittest
 from unittest import mock
 
+from promptjit import prompts
 from promptjit.__main__ import build
 from promptjit.forecast import Words
 from promptjit.guard import Guard
 from promptjit.local import LocalError
 from promptjit.proxy import Entry, Proxy, Settings
+from promptjit.store import Store
 from promptjit.train import TrainError
 from promptjit.words import FILE, WordModel, WordTrainer, lines, pairs_of
 from . import test_proxy
@@ -177,6 +180,57 @@ class Copy(unittest.TestCase):
                 with open(report) as f:
                     self.assertEqual(json.load(f)["status"], status)
                 proxy.close()
+
+
+def old_id(request, fixed):
+    """The id of a group up to version 0.3.9."""
+    return prompts._hash(json.dumps([re.sub(r"\d+", "0", fixed), request.get("model"), request.get("response_format")], sort_keys=True))
+
+
+class Upgrade(unittest.TestCase):
+    """A state folder of a version with other group ids."""
+    TODAY, TOMORROW = "Today is Thursday, December 24, 2026. Sort.", "Today is Friday, December 25, 2026. Sort."
+
+    def old(self, folder):
+        """Marks the log as one of the older version."""
+        with contextlib.closing(sqlite3.connect(os.path.join(folder, "state", "calls.db"))) as db:
+            db.execute("PRAGMA user_version = 0")
+
+    def test_a_small_model_and_its_answers_go_on(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch("sys.argv", ["", "config.json"]):
+            with mock.patch.object(prompts, "group_id", old_id):
+                run = Run(folder, self.TODAY, 1, [])
+                for i in range(460):
+                    run.send(f"{KINDS[i % 3]} {ProxyTest.word(self, i)}", KINDS[i % 3])
+                run.proxy.close()
+            self.old(folder)
+            again = Run(folder, self.TOMORROW, 1, [])
+            (name, entry), = again.proxy.entries.items()
+            while entry.local.words is None:  # it is read in the background and the big model answers until then
+                time.sleep(0.005)
+            again.send("card nqqn please", "card")
+            self.assertEqual((entry.group.phase, entry.trained, entry.group.calls, again.local), ("live", run.entry.trained, 461, 1))
+            self.assertNotEqual(name, *run.proxy.entries)
+            again.proxy.close()
+
+    def test_of_a_group_for_each_day_the_one_that_serves_goes_on(self):
+        with tempfile.TemporaryDirectory() as folder:
+            def request(text):
+                return dict(model="m", messages=[dict(role="system", content=text), dict(role="user", content="hi")])
+            state, new = os.path.join(folder, "state"), prompts.group_id(request(self.TODAY), self.TODAY)
+            store = Store(state)
+            for name, text, phase, calls in (("a", self.TODAY, "live", 9), ("b", self.TOMORROW, "waiting", 99), (new, "Today is 0, 0 0, 0. Sort.", "cold", 5)):
+                for served in ("big", "imported"):
+                    store.call(name, "k", served, "m", 200, json.dumps(request(text)), "x")
+                store.save(name, dict(fixed=text, group=dict(phase=phase, calls=calls, model="w")))
+            store.close()
+            self.old(folder)
+            for _ in range(2):  # the second start changes nothing
+                store = Store(state)
+                self.assertEqual({name: s["group"]["phase"] for name, s in store.groups().items()}, {new: "live", "a": "cold", "b": "waiting"})
+                self.assertEqual(sorted(store.db.execute("SELECT grp, served, count(*) FROM calls GROUP BY grp, served")),
+                                 sorted([(new, "big", 1), ("a", "big", 1), ("b", "big", 1), (new, "imported", 3)]))
+                store.close()
 
 
 class Expiry(unittest.TestCase):

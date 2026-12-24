@@ -7,8 +7,15 @@ import re
 BIG_ONLY = ("tools", "functions", "logprobs", "top_logprobs", "audio", "modalities")
 ROLES = ("system", "developer", "user", "assistant")
 FEW = 5  # a group with fewer calls is one whose prompt probably changes with each customer or document
-CHANGING = ("A name, a date in words or a document in the system prompt makes it a new prompt each time and no tiny AI can learn it. "
+CHANGING = ("A name or a document in the system prompt makes it a new prompt each time and no tiny AI can learn it. "
             "Move the part that changes to the user message.")
+
+# The names in a date such as "Thursday, December 24, 2026, 3:45 PM". Every number is a 0 when this looks at a prompt
+NAME = re.compile(r"\b(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|mon|tues?|wed|thu(?:rs?)?|fri|sat|sun|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|"
+                  r"apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b", re.I)
+DAY = r"0(?:st|nd|rd|th)?\b"
+DATE = re.compile(rf"(?:\b{DAY}|{NAME.pattern})(?:[\s.,/-]{{1,2}}(?:the |of )?(?:{DAY}|{NAME.pattern}))+", re.I)
+CLOCK = re.compile(r"\b(0:0(?::0)?) ?[ap]\.?m\b", re.I)
 
 
 def text_of(message):
@@ -76,9 +83,18 @@ def _reason(request, messages, texts, big):
 
 
 def group_id(request, fixed):
-    """Calls with the same fixed part, model and answer format are one group. Numbers such as dates may differ."""
-    parts = [re.sub(r"\d+", "0", fixed), request.get("model"), request.get("response_format")]
+    """Calls with the same fixed part, model and answer format are one group. Numbers and dates may differ.
+
+    A change here gives groups a new id, so raise IDS in store.py with it. Else an upgrade loses their small models.
+    """
+    parts = [CLOCK.sub(r"\1", DATE.sub(_undated, re.sub(r"\d+", "0", fixed))), request.get("model"), request.get("response_format")]
     return _hash(json.dumps(parts, sort_keys=True))
+
+
+def _undated(date):
+    """A date with no names. "1, 2 or 3", "Monday, Tuesday" and "the 1st line" are none and stay."""
+    text = date.group()
+    return re.sub(DAY, "0", NAME.sub("0", text), flags=re.I) if "0" in text and NAME.search(text) else text
 
 
 def changing(sizes):
