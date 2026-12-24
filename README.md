@@ -656,7 +656,7 @@ One training runs at a time and the app is served meanwhile. After a move back t
 
 `small_system` is a shorter system prompt for the small model, in training and later. A long list of rules makes each step slower and the small model learns the task from the answers. Without it the small model gets the same text as the big one.
 
-Old model folders stay on the disk. Delete them when you do not need them. If you delete the one in use promptjit goes back to `model` from the config at the next start. A [rollback](#control-which-model-serves) needs the folder of the model that it goes back to.
+Old model folders stay on the disk unless you set [`keep_days`](#what-promptjit-keeps). Delete them when you do not need them. If you delete the one in use promptjit goes back to `model` from the config at the next start. A [rollback](#control-which-model-serves) needs the folder of the model that it goes back to.
 
 ## Control which model serves
 
@@ -779,7 +779,7 @@ A log of an older promptjit has no token counts. They are counted from the text 
 
 ## What promptjit keeps
 
-promptjit keeps the calls of each group in `~/.promptjit/calls.db` to train the small model and to show the numbers. Only your user can read the file. Your API key is never written there.
+promptjit keeps the calls of each group in `~/.promptjit/calls.db` to train the small model and to show the numbers. By default the text of the calls and the models stay until you delete them and `--keep-days 30` removes the text after 30 days with each model that learned from it. Only your user can read the file. Your API key is never written there.
 
 **Redaction.** Before a call is written promptjit replaces these with placeholders such as `[EMAIL_1]`. This is on by default.
 
@@ -821,11 +821,17 @@ Your own Python check sees the original text when your app calls and the redacte
 
 **Private calls.** A call with the header `X-Promptjit-Private: 1` goes to the big model and promptjit keeps no text of it. The same holds for every call of a group with `"private": true`. They are never trained on. They count toward `spend_per_day` until promptjit restarts. `/status` shows their number since the start as `private_calls`. Calls that were logged before you made a group private stay until you delete them. `import` leaves out the calls of private groups. The header is not passed on to the big model.
 
-**Old calls.** With `--keep-days 30` the text of calls older than 30 days is removed at the start and then once a day. Their counts, tokens, costs and team names stay. So the savings do not change. `"keep_days": 30` in the config does the same. Your imported records are removed too, 30 days after the import. You can import them again.
+**Old calls.** With `--keep-days 30` the text of calls older than 30 days is removed at the start and then once a day. Their counts, tokens, costs and team names stay. So the savings do not change. `"keep_days": 30` in the config does the same. Your imports are removed too, 30 days after the import. You can import your own records again but not the same old log.
 
 ```
 promptjit my-config.json --keep-days 30
 ```
+
+A tiny AI that promptjit trained goes with the oldest call that it learned from. The big AI answers until a new one has passed its trial. So that this does not happen each day a training uses only the calls of the last half of the days, here 15, and all imports. The new tiny AI then lasts at least 15 days, or until the imports in it are too old.
+
+This costs savings. In [a simulation](https://github.com/ambujone/promptjit/blob/main/tests/measure_expiry.py) of a very easy prompt over 90 days with 30 days kept a tiny AI answered 93% of 400 calls a day and 65% of 100 calls a day after day 30. With 20 calls a day it was 16%, because a word model needs 300 separate messages from those 15 days. A training with frugl starts at 2,000. For a prompt with few calls keep more days or no expiry.
+
+A model that your config names stays. A model from an older promptjit does not say how old its calls were. It goes at the first start if the group has any call older than your days.
 
 **Delete.** Stop promptjit first.
 
@@ -850,7 +856,7 @@ These stay after `--before` or `--keep-days`:
 - The system prompt of each group after redaction.
 - The names of the fields in the JSON answers of the big model after redaction. The default check compares them.
 - The short answers that the small model gave in its trial and how often, after redaction. They show when a new kind of message comes.
-- The models that promptjit trained. A model keeps what it learned from calls that were removed later. The file of a [word model](#start-with-a-word-model) even lists the words and pairs of words that came in two or more messages, after redaction. `delete --group` and `delete --all` remove the models too. `delete --person` removes those that may have learned from the person.
+- After `--before` the models that promptjit trained. `--keep-days` removes them as said above. A model keeps what it learned from calls that were removed later. The file of a [word model](#start-with-a-word-model) even lists the words and pairs of words that came in two or more messages, after redaction. `delete --group` and `delete --all` remove the models too. `delete --person` removes those that may have learned from the person.
 
 During a training the calls that it uses are in `~/.promptjit/training`. promptjit removes that folder when the training ends.
 
