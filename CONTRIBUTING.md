@@ -87,7 +87,7 @@ You may use AI tools. You are responsible for every line you submit: you should 
 
 I try to reply to issues and pull requests within a few days. If there is no reply for a week, a comment is welcome. When a review asks for changes, push new commits to the same branch.
 
-A pull request is merged only when the tests have passed on its last commit. A bot labels each pull request by the files it changes. If a change on `main` breaks the tests it is reverted first and comes back later with a fix.
+A pull request is merged only when the tests have passed on its last commit. If a change on `main` breaks the tests it is reverted first and comes back later with a fix.
 
 ## License
 
