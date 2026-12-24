@@ -1757,6 +1757,35 @@ class FullDisk(unittest.TestCase):
             self.assertEqual(verify(os.path.join(folder, "audit.jsonl"))[2], [])
 
 
+    def test_the_connection_stays_open_when_the_log_fails(self):
+        class Store:
+            groups = imported_groups = dict
+            imported = staticmethod(lambda group=None: [])
+            def call(self, *args, **more):
+                raise sqlite3.OperationalError("disk is full")
+
+        big = LocalServer(("127.0.0.1", 0), BigHandler)
+        big.daemon_threads, big.seen, big.cost = True, [], None
+        proxy = Proxy(Big(f"http://127.0.0.1:{big.server_port}/v1", None, 5), Store(), [], Settings("all", "", 0.05, Guard({"allowed": ["a"]}), None, None),
+                      None)
+        server = serve(proxy, 0)
+        for one in (big, server):
+            threading.Thread(target=one.serve_forever, args=(0.01,), daemon=True).start()
+            self.addCleanup(one.server_close)
+            self.addCleanup(one.shutdown)
+        connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+        self.addCleanup(connection.close)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            for _ in range(3):
+                connection.request("POST", "/v1/chat/completions", json.dumps(dict(messages=[dict(role="system", content=SYSTEM),
+                                                                                             dict(role="user", content="a")])))
+                sock = connection.sock
+                self.assertEqual(json.loads(connection.getresponse().read())["choices"][0]["message"]["content"], "a")
+            time.sleep(0.1)
+            self.assertIs(connection.sock, sock)
+        self.assertEqual(set(out.getvalue().splitlines()), {"promptjit: a call was answered but not logged: disk is full"})
+
+
 class OverTheDailySpend(unittest.TestCase):
     def test_a_skipped_check_is_no_result_and_new_answers_still_move_back(self):
         small = mock.Mock(model="m", version=lambda: "1", ask=lambda request, within: (request["messages"][-1]["content"].split()[0], 0.0, None))
