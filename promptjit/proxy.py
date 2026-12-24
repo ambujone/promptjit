@@ -47,6 +47,7 @@ REFUSED = {401: "Check your key.", 404: "Check the address and the name of the m
 RECENT_ANSWERS = 50  # replies of the big model that the note about cut off answers looks at
 NAMELESS = "no system prompt"  # the name of a group whose first line is not known to repeat yet
 STARTS = 10  # different first messages after which their common first line counts as part of the prompt. A long chat has one
+SMALL = {"X-Promptjit-Answer": "small"}  # on each answer of the small model, for tools that show the headers of a reply and not its model
 ADMIN = ("/train", "/approve", "/rollback")  # the routes that change which model serves
 TRAINING = dict.fromkeys(("state", "started", "ended", "examples", "context", "step", "steps", "loss", "seconds_left", "held_out", "error"))
 
@@ -1369,8 +1370,10 @@ class Handler(BaseHTTPRequestHandler):
         head = dict(id=f"promptjit-{call}", created=int(time.time()), model=model)
         if not request.get("stream"):
             choice = dict(index=0, message=dict(role="assistant", content=text), finish_reason="stop")
-            return self.reply(200, dict(head, object="chat.completion", choices=[choice], usage=usage))
+            return self.reply(200, dict(head, object="chat.completion", choices=[choice], usage=usage), SMALL)
         self.send_response(200)
+        for name, value in SMALL.items():
+            self.send_header(name, value)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Connection", "close")
         self.close_connection = True

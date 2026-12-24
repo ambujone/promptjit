@@ -402,6 +402,9 @@ class Compiling(ProxyTest):
         self.assertLessEqual(group["takeover_proof"]["bound"], 0.05)
         self.assertGreaterEqual(group["takeover_proof"]["separate"], 150)
 
+        for text, stream, small in (("whole", False, "small"), ("streamed", True, "small"), ("word unsure", False, None), ("word unsure", True, None)):
+            with self.subTest(text, stream=stream):
+                self.assertEqual(self.ask(text, stream=stream)[1].get("X-Promptjit-Answer"), small)
         status, _, body = self.ask("streamed", stream=True, stream_options=dict(include_usage=True))
         chunks = [json.loads(line[6:]) for line in body.decode().split("\n") if line.startswith("data: {")]
         self.assertEqual((status, chunks[0]["choices"][0]["delta"]["content"], chunks[-1]["usage"]["total_tokens"]), (200, "streamed", 2))

@@ -41,7 +41,7 @@ class AnswerId(unittest.TestCase):
         sent = {}
 
         class App:
-            def reply(self, status, value):
+            def reply(self, status, value, headers=None):
                 sent.update(value)
 
         Handler.answer(App(), {"model": "m"}, 7, "hi", None)
