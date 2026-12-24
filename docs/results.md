@@ -157,3 +157,27 @@ Then the mail changed after the word model had served 300 calls, in the same fiv
 With the new kinds this is the same call and the same number of wrong answers as without the pause. No word model came back while the mail stayed changed until a new one had passed its trial.
 
 <sub>A small change is noticed late. Where one wrong answer does harm send the call with `X-Promptjit-Private: 1` and the big model answers it.</sub>
+
+### A sudden change after many calls
+
+When every right answer changes the slow cases are now over about as soon after 25,000 calls as after 300. The checks are fewer by then, so they are now spread evenly. The unsure calls that the big AI answers anyway now show a change too. The marks were written down first and these orders and random numbers were not used to make the rule. Every right answer changes at once. In the first 300 calls both rules do the same. Each cell has the calls until the big AI answers all of them: the middle one, the 95% point and the worst of 1,000 runs.
+
+| the work | after 300 calls | after 2,500 calls, old rule | new rule | after 25,000 calls, old rule | new rule |
+|---|---|---|---|---|---|
+| bank mail, word models of 16 orders | 25, 94, 402 | 33, 137, 429 | 28, 93, 402 | 51, 254, 872 | 29, 51, 155 |
+| requests to an assistant, word models of 7 orders | 19, 62, 153 | 26, 143, 521 | 25, 58, 151 | 44, 203, 521 | 28, 46, 98 |
+| made-up model that is unsure on 6% of calls | 11, 36, 74 | 19, 98, 211 | 18, 45, 78 | 27, 99, 257 | 21, 45, 61 |
+
+| nothing changed, after 25,000 calls | old rule | new rule |
+|---|---|---|
+| bank mail: moved back by mistake in 10,000 calls | 0.10 | 0.09 |
+| bank mail: compared of 1,000 calls | 21.5 | 21.1 |
+| assistant: moved back by mistake in 10,000 calls | 0.03 | 0.03 |
+| assistant: compared of 1,000 calls | 21.9 | 21.6 |
+
+What this does not show:
+
+- Two marks were missed, both by the made-up model after 2,500 calls. It needs 45 calls at the 95% point and 78 in the worst run. The marks were 40 and 74. The old rule needed 98 and 211. After 25,000 calls it missed the first one again.
+- When a fifth of the kinds got new answers it took 278 calls in the middle case on bank mail and 1,855 at the 95% point. The old rule took 353 and 2,005.
+- The messages of the replays come again and again, because the data has only about 13,000 of them.
+- If the big AI answers differently for a short time only the calls now move back more often than before.
