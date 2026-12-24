@@ -157,5 +157,5 @@ def answer_of(data, stream, native=False):
                 text.append((choice.get("delta") or {}).get("content") or "")
                 end = choice.get("finish_reason") or end
         return cut_think("".join(text)) if end and end not in CUT and any(text) else None, model, usage
-    except (ValueError, KeyError, TypeError, IndexError, AttributeError):
+    except (ValueError, KeyError, TypeError, IndexError, AttributeError, RecursionError):
         return None, None, None

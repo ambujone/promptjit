@@ -49,7 +49,7 @@ class MessagesHandler(BigHandler):
         try:
             request = json.loads(body)
             text = text_of(request["messages"][-1]["content"])
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, RecursionError):
             return self.fail(400, "invalid_request_error")
         if "count_tokens" in self.path:
             return self.send(200, b'{"input_tokens": 5}', Content_Type="application/json")
@@ -152,7 +152,7 @@ class Turning(unittest.TestCase):
         self.assertEqual(answer_of(events + b"data: [DONE]\n\n", True, True)[0], "card")
         # A broken stream has only the count from its start. That is no count, so promptjit guesses and says so.
         self.assertEqual(answer_of(events[:events.index(b"event: message_delta")], True, True), (None, "promptjit/" + MODEL, None))
-        for data in (b"", b"<html>", b"[]", b"{}", b"data: 5\n", b'{"content": 5}'):
+        for data in (b"", b"<html>", b"[]", b"{}", b"data: 5\n", b'{"content": 5}', b"[" * 200000):
             self.assertEqual(answer_of(data, False, True), (None, None, None))
 
     def test_the_cost_of_openrouter_and_odd_counts(self):
@@ -245,7 +245,7 @@ class OverHttp(MessagesTest):
         self.assertEqual(json.loads(self.send(call("a hang"))[2])["error"]["type"], "timeout_error")
         status, headers, body = self.send(call("a limited"))
         self.assertEqual((status, headers["Retry-After"], json.loads(body)["request_id"]), (429, "7", "req_1"))
-        for body in (b" ", b"{", b"[]"):
+        for body in (b" ", b"{", b"[]", b"[" * 200000):
             self.assertEqual((self.send(body)[0], self.big.seen[-1][2]), (400, body))
         status, _, body = self.send(call(), "/v1/v1/messages")
         self.assertEqual(status, 404)

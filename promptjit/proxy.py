@@ -654,25 +654,26 @@ class Proxy:
 
         path: where the call goes at the big model. Another one than usual is that of a call in Anthropic's format, see messages.py.
         """
+        native, whole, kept = path != CHAT[3:], True, None
+        hidden = self.redactor.start()
         try:
             request = json.loads(body)
-        except ValueError:
+            if isinstance(request, dict):
+                if not native and "model" not in request:
+                    request["model"] = self.model
+                    body = json.dumps(request).encode()
+                if self.plain_marks and (safe := marks.plain(request)) is not request:
+                    request, body = safe, json.dumps(safe).encode()
+                if native:
+                    request, whole = messages.read(request)
+                # The big model gets the request as it is. All that promptjit keeps and the small model see are redacted.
+                kept = hidden.request(request) if whole and not private(headers) else None
+        except (ValueError, RecursionError):  # no JSON, or it nests too deep to be read
             request = None
         if not isinstance(request, dict):  # the big model's API explains what is wrong
             return app.over_spend() if self.over_spend() else app.forward("POST", path, body)
-        native, whole = path != CHAT[3:], True
-        if not native and "model" not in request:
-            request["model"] = self.model
-            body = json.dumps(request).encode()
-        if self.plain_marks and (safe := marks.plain(request)) is not request:
-            request, body = safe, json.dumps(safe).encode()
-        if native:
-            request, whole = messages.read(request)
         if private(headers):
             return self._private(app, path, request, body)
-        # The big model gets the request as it is. All that promptjit keeps and the small model see are redacted.
-        hidden = self.redactor.start()
-        kept = hidden.request(request) if whole else None
         parts = prompts.split(kept) if whole else None
         if parts is None:
             with self.lock:
