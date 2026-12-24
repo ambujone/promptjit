@@ -22,7 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote, urlsplit
 
-from . import COMMAND, marks, ops, prompts, savings, say, versions
+from . import COMMAND, marks, messages, ops, prompts, savings, say, versions
 from .access import Access, Spend
 from .audit import Audit
 from .big import NOT_PASSED, PRIVATE, answer_of
@@ -60,11 +60,11 @@ def _run(pool, function, *args):
     pool.submit(function, *args).add_done_callback(done)
 
 
-def _reply_of(reply, data, stream):
-    """(status, answer, model, usage) of a whole reply of the big model."""
+def _reply_of(reply, data, stream, native):
+    """(status, answer, model, usage) of a whole reply of the big model. native: as in answer_of()."""
     if reply.status != 200:
         return reply.status, None, None, None
-    answer, model, usage = answer_of(data, stream)
+    answer, model, usage = answer_of(data, stream, native)
     return 200, answer, model, usage or getattr(reply, "usage", None)  # Claude counts the tokens of a stream without being asked
 
 
@@ -638,44 +638,50 @@ class Proxy:
         if self.spend is not None:
             self.spend.add(cost if cost is not None else savings.price_of(self.price, tokens, cached) if tokens[0] is not None else 0.0, held)
 
-    def _forward(self, app, body, request, held, noted):
+    def _forward(self, app, path, body, request, held, noted):
         """app.forward() of a chat call that _hold() set aside money for. noted pays it with _paid(). What it did not pay is set free.
 
         request: as in Handler.forward().
         """
         try:
-            app.forward("POST", "/chat/completions", body, request, noted=noted)
+            app.forward("POST", path, body, request, noted=noted)
         finally:
             with self.lock:
                 self._paid(held)
 
-    def chat(self, body, headers, app, team=None):
-        """Answers one chat call. `app` has answer(), forward() and over_spend(). team: the team whose key the call carried."""
+    def chat(self, body, headers, app, team=None, path=CHAT[3:]):
+        """Answers one chat call. `app` has answer(), forward() and over_spend(). team: the team whose key the call carried.
+
+        path: where the call goes at the big model. Another one than usual is that of a call in Anthropic's format, see messages.py.
+        """
         try:
             request = json.loads(body)
         except ValueError:
             request = None
         if not isinstance(request, dict):  # the big model's API explains what is wrong
-            return app.over_spend() if self.over_spend() else app.forward("POST", "/chat/completions", body)
-        if "model" not in request:
+            return app.over_spend() if self.over_spend() else app.forward("POST", path, body)
+        native, whole = path != CHAT[3:], True
+        if not native and "model" not in request:
             request["model"] = self.model
             body = json.dumps(request).encode()
         if self.plain_marks and (safe := marks.plain(request)) is not request:
             request, body = safe, json.dumps(safe).encode()
+        if native:
+            request, whole = messages.read(request)
         if private(headers):
-            return self._private(app, request, body)
+            return self._private(app, path, request, body)
         # The big model gets the request as it is. All that promptjit keeps and the small model see are redacted.
         hidden = self.redactor.start()
-        kept = hidden.request(request)
-        parts = prompts.split(kept)
+        kept = hidden.request(request) if whole else None
+        parts = prompts.split(kept) if whole else None
         if parts is None:
             with self.lock:
                 self.ungrouped += 1
-            return self._unlogged(app, request, body)
+            return self._unlogged(app, path, request, body)
 
         fixed, message = parts
         if self._settings(fixed).private:
-            return self._private(app, request, body)
+            return self._private(app, path, request, body)
         name, key = prompts.group_id(kept, fixed), prompts.message_key(message)
         with self.lock:
             entry = self.entries.get(name)
@@ -697,6 +703,9 @@ class Proxy:
                         entry.fixed, entry.starts = fixed, set()
         if refused:
             return app.over_spend()
+
+        def ask_big():
+            return self.big.ask_native(path, body, headers) if native else self.big.ask(request, headers)
 
         def ask_small():
             """(answer, doubt, usage, seconds). The seconds are those that the small model worked."""
@@ -723,13 +732,13 @@ class Proxy:
                     self._save(name, entry)
                     held = self._hold(request) if where == "check" else None  # not over today's spend, as seen above
                 if where == "check":
-                    _run(self.checks, self._check, name, entry, epoch, key, call, request, headers, small, doubt, hidden, held)
+                    _run(self.checks, self._check, name, entry, epoch, key, call, request, ask_big, small, doubt, hidden, held)
                 if where == "big":
                     note = "unsure or failed the check"
             except (LocalError, sqlite3.Error) as e:
                 where, note = "big", hidden.text(str(e))
         if where != "big":
-            return app.answer(request, call, small, usage)
+            return (app.answer_message if native else app.answer)(request, call, small, usage)
 
         with self.lock:
             held = self._hold(request)
@@ -764,15 +773,15 @@ class Proxy:
                 self.shadow_jobs += shadow
             if shadow:
                 _run(self.shadows, self._shadow, name, entry, epoch, key, call, request, answer, ask_small, hidden)
-        self._forward(app, body, request, held, noted)
+        self._forward(app, path, body, None if native else request, held, noted)
 
-    def _private(self, app, request, body):
+    def _private(self, app, path, request, body):
         """Passes a call to the big model. Only its count and its part of today's spend are kept, in memory."""
         with self.lock:
             self.private += 1
-        self._unlogged(app, request, body)
+        self._unlogged(app, path, request, body)
 
-    def _unlogged(self, app, request, body):
+    def _unlogged(self, app, path, request, body):
         """Passes a call that promptjit does not log to the big model. Only its part of today's spend is kept, in memory."""
         with self.lock:
             held = self._hold(request)
@@ -784,7 +793,7 @@ class Proxy:
             self._refusal(status)
             with self.lock:
                 self._paid(held, *paid)
-        self._forward(app, body, None, held, noted)
+        self._forward(app, path, body, None, held, noted)
 
     def _refusal(self, status):
         """Notes whether the big model refused the last call, for the dashboard and once in the terminal. A call that works ends the note."""
@@ -818,10 +827,10 @@ class Proxy:
             entry.costs["local_seconds"] += seconds
             self._save(name, entry)
 
-    def _check(self, name, entry, epoch, key, call, request, headers, small, doubt, hidden, held):
+    def _check(self, name, entry, epoch, key, call, request, ask_big, small, doubt, hidden, held):
         """Asks the big model for the answer to a call that the small model answered. held: the number that _hold() gave the check."""
         started = time.monotonic()
-        answer, model, usage, status = self.big.ask(request, headers)
+        answer, model, usage, status = ask_big()
         self._refusal(status)
         took = time.monotonic() - started
         unusable = answer is not None and entry.settings.guard.misfit(request["messages"], answer)
@@ -1243,6 +1252,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(200, ops.KIND, self.ops.metrics().encode())
             elif (method, path) == ("POST", CHAT):
                 self.proxy.chat(body or b"", dict(self.headers), self, team)
+            elif (method, path) == ("POST", messages.PATH):
+                self.proxy.chat(body or b"", dict(self.headers), self, team, self.path[3:])
+            elif path == "/v1" + messages.PATH:
+                self.error(404, "the address for Anthropic's client has no /v1 at its end. The client adds it")
             elif (method, path) == ("GET", "/models"):
                 self.reply(200, self.proxy.models())
             elif method == "POST" and path in ADMIN:
@@ -1296,7 +1309,9 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def error(self, status, message, kind="promptjit_error", code=None, headers=None):
-        """An error in the shape of OpenAI's, so that the app's client reads it."""
+        """An error in the shape of OpenAI's or of Anthropic's, so that the app's client reads it."""
+        if self.path.startswith(messages.PATH):
+            return self.reply(status, messages.error(status, message), headers)
         self.reply(status, {"error": {"message": message, "type": kind, "param": None, "code": code or status}}, headers)
 
     def over_spend(self):
@@ -1313,7 +1328,7 @@ class Handler(BaseHTTPRequestHandler):
         noted(status, answer, model, usage) runs once the whole reply is read and before the app has its end, so that the app
         never has an answer that promptjit has not counted. An error of noted comes after the app got the reply.
         """
-        big, headers = self.proxy.big, dict(self.headers)
+        big, headers, native = self.proxy.big, dict(self.headers), path.startswith(messages.PATH[3:])
         try:
             reply = big.chat(body, headers, request) if request else big.open(method, path, body, headers)
         except socket.timeout:
@@ -1330,7 +1345,7 @@ class Handler(BaseHTTPRequestHandler):
                 except (OSError, http.client.HTTPException):
                     with _then(noted, (502, None, None, None)):
                         return self.error(502, "the big model's reply broke off")
-                with _then(noted, _reply_of(reply, data, False)):
+                with _then(noted, _reply_of(reply, data, False, native)):
                     self._head(reply, {"Content-Length": str(len(data))})
                     self.wfile.write(data)
                 return
@@ -1348,7 +1363,7 @@ class Handler(BaseHTTPRequestHandler):
                     if part:
                         data += part
                         self.wfile.write(b"%x\r\n%s\r\n" % (len(part), part) if chunked else part)
-            with _then(noted, _reply_of(reply, data, True)), contextlib.suppress(OSError):  # an app that has its whole answer may be gone
+            with _then(noted, _reply_of(reply, data, True, native)), contextlib.suppress(OSError):  # an app that has its whole answer may be gone
                 if ended and chunked:
                     self.wfile.write(b"0\r\n\r\n")
         finally:
@@ -1385,6 +1400,14 @@ class Handler(BaseHTTPRequestHandler):
         for chunk in chunks:
             self.wfile.write(b"data: " + json.dumps(dict(head, object="chat.completion.chunk", **chunk)).encode() + b"\n\n")
         self.wfile.write(b"data: [DONE]\n\n")
+
+    def answer_message(self, request, call, text, usage):
+        """Sends a local answer in Anthropic's format."""
+        found = messages.message(request, call, text, usage)
+        headers = {"request-id": found["id"], **SMALL}
+        if not request.get("stream"):
+            return self.reply(200, found, headers)
+        self.send(200, "text/event-stream", messages.events(found), headers)
 
 
 class LocalServer(ThreadingHTTPServer):
