@@ -154,6 +154,8 @@ Then ask: "Which of my LLM calls repeat? The log is calls.jsonl." The agent runs
 
 ## Questions before a pilot
 
+Do you have to approve a pilot at your company? [This page](https://github.com/ambujone/promptjit/blob/main/docs/pilot.md) has a config that keeps the calls of one prompt only and lists what is up to you.
+
 **Can I try it while the big AI still answers everything?** Yes. Start it with `--approve manual`. The big AI answers every call until you type `approve`. The dashboard shows when a tiny AI has passed its test.
 
 ```
