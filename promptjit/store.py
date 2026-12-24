@@ -7,6 +7,7 @@ import re
 import sqlite3
 import time
 
+from . import prompts
 from .erase import text_of
 from .savings import COUNTS, price_of
 
@@ -21,6 +22,7 @@ CREATE TABLE IF NOT EXISTS groups (id TEXT PRIMARY KEY, state TEXT);
 CREATE TABLE IF NOT EXISTS points (grp TEXT, phase TEXT, point TEXT);
 CREATE INDEX IF NOT EXISTS points_of ON points (grp);
 """
+IDS = 1  # raise it when prompts.group_id() changes. A log of an older version then gets the new ids at its next start
 # The tokens of a call are those of the model that answered it. In checks they are the big model's tokens of a check of a
 # local answer. `guessed` is 1 when they were counted from the text. local_seconds is
 # the time that the small model spent on the call, also when its answer was not used. cost is the dollars that the big
@@ -55,6 +57,37 @@ class Store:
         self.db.execute("PRAGMA synchronous=NORMAL")
         self.db.execute("PRAGMA secure_delete=ON")  # removed text is overwritten with zeros and not only marked as free
         self.db.executescript(SCHEMA)
+        if self.db.execute("PRAGMA user_version").fetchone()[0] < IDS:
+            self._new_ids()
+
+    def _new_ids(self):
+        """Gives the groups of an older version the ids of this one, so that each goes on with its model, its trial and its answers.
+
+        When several groups become one, such as one for each day, the one that serves or has the most calls goes on. The others stay in the
+        log as they are and only their imported answers move to it.
+        """
+        self.db.execute("BEGIN")  # all of it or nothing
+        states, same = self.groups(), {}
+        for old, request, _ in self.db.execute("SELECT grp, request, max(id) FROM calls WHERE request IS NOT NULL GROUP BY grp").fetchall():
+            request = json.loads(request)
+            if parts := prompts.split(request):
+                same.setdefault(prompts.group_id(request, parts[0]), []).append(old)
+
+        def rank(old):
+            group = states[old]["group"] if old in states else {}
+            return group.get("phase") == "live", bool(group.get("model")), group.get("calls", 0), old
+        self.db.execute("CREATE INDEX of_group ON calls (grp)")
+        for new, olds in same.items():
+            best = max(olds, key=rank)
+            if olds == [new]:
+                continue
+            for a, b in ((new, "-"), (best, new), ("-", best)) if best != new else ():  # another group may have the new id already
+                for table, column in (("calls", "grp"), ("points", "grp"), ("groups", "id")):
+                    self.db.execute(f"UPDATE {table} SET {column} = ? WHERE {column} = ?", (b, a))
+            self.db.executemany("UPDATE calls SET grp = ? WHERE grp = ? AND served = 'imported'", [(new, old) for old in {*olds, best} - {new}])
+        self.db.execute("DROP INDEX of_group")
+        self.db.execute(f"PRAGMA user_version = {IDS}")
+        self.db.commit()
 
     def call(self, group, key, served, model, status, request, answer, note=None, tokens=(None, None, None), local_seconds=None, cost=None,
              team=None, origin=None, cached=(0, 0)):

@@ -87,6 +87,19 @@ class Prompts(unittest.TestCase):
         b["model"] = "other"
         self.assertNotEqual(group_id(a, split(a)[0]), group_id(b, split(b)[0]))
 
+    def test_a_date_in_words_is_like_a_number(self):
+        def group(text):
+            return group_id({}, f"Sort this. {text} Be short.")
+        for a, b in (("Today is Thursday, December 24, 2026.", "Today is Friday, January 1, 2027."), ("It is Thu Dec 24 09:30:00 2026.", "It is Sat May 2 19:05:11 2026."),
+                     ("Now: Dec 24, 2026, 9:30 AM", "Now: Jan 3, 2027, 11:05 PM"), ("It is the 1st of May 2026.", "It is the 22nd of June 2026."),
+                     ("Date: 24-Dec-2026", "Date: 3-Jan-2027"), ("On December 24, 2026 at 3:45 PM", "On May 1, 2027 at 9:05 a.m"), ("Today is Thursday, 2026-12-24.", "Today is Monday, 2026-12-28.")):
+            with self.subTest(a):
+                self.assertEqual(group(a), group(b))
+        for a, b in (("Closed on Monday.", "Closed on Sunday."), ("You may refund.", "You march on."), ("Pick 1, 2 or 3.", "Pick 1 or 2."), ("Ada", "Bo"),
+                     ("You are the 1st line.", "You are the 2nd line."), ("Open until 5 am.", "Open until 5 pm.")):
+            with self.subTest(a):
+                self.assertNotEqual(group(a), group(b))
+
     def test_a_template_line_in_the_user_message(self):
         self.assertEqual(split(ask(("user", "Sort this message:\nhello"))), ("Sort this message:", "hello"))
         self.assertIsNone(split(ask(("user", "hello"))))
