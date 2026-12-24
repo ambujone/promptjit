@@ -836,6 +836,14 @@ class BigModel(ProxyTest):
         self.assertEqual(without_a_prompt("x bad key")[0], 401)
         self.assertEqual(refused(), "The big model refused the last call with error 401. Check your key.")
 
+    def test_the_terminal_names_a_wrong_key_once_until_a_call_works(self):
+        self.start()
+        for text in ("x bad key", "x bad key", "card", "x bad key"):
+            self.ask(text)
+        self.process.terminate()
+        printed, self.process = self.process.communicate(timeout=15)[0], None
+        self.assertEqual(printed.count("promptjit: The big model refused the last call with error 401. Check your key."), 2)
+
     def test_a_client_that_hangs_up_leaves_no_traceback_and_a_bug_does(self):
         server = LocalServer(("127.0.0.1", 0), None)
         self.addCleanup(server.server_close)
