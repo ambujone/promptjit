@@ -744,8 +744,10 @@ class Proxy:
         self._forward(app, body, None, held, noted)
 
     def _refusal(self, status):
-        """Notes whether the big model refused the last call, for the top of the dashboard. A call that works ends the note."""
-        self.refusal = f"The big model refused the last call with error {status}. {REFUSED[status]}" if status in REFUSED else None
+        """Notes whether the big model refused the last call, for the dashboard and once in the terminal. A call that works ends the note."""
+        before, self.refusal = self.refusal, f"The big model refused the last call with error {status}. {REFUSED[status]}" if status in REFUSED else None
+        if self.refusal and self.refusal != before:
+            print(f"promptjit: {self.refusal}", flush=True)
 
     @staticmethod
     def _ask_small(settings, local, request, shapes, kept=None, hidden=None, within=None):
