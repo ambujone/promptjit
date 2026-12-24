@@ -7,7 +7,7 @@ import ssl
 import time
 from urllib.parse import urlsplit
 
-from . import claude, say
+from . import claude, messages, say
 
 PRIVATE = "x-promptjit-private"  # a call with this header is not logged
 # Headers that belong to one connection, that promptjit sets itself or that are meant for promptjit.
@@ -105,10 +105,19 @@ class Big:
     def ask(self, request, headers):
         """One whole reply as (answer, model, usage, status). The answer is None if there is no usable one."""
         body = {k: v for k, v in request.items() if k not in ("stream", "stream_options")}
+        return self._whole(lambda: self.chat(json.dumps(body).encode(), headers, body), False)
+
+    def ask_native(self, path, body, headers):
+        """As ask() for a call in Anthropic's format, which goes out as the app sent it."""
+        return self._whole(lambda: self.open("POST", path, body, headers), True)
+
+    @staticmethod
+    def _whole(send, native):
         try:
-            reply = self.chat(json.dumps(body).encode(), headers, body)
+            reply = send()
             try:
-                return (*answer_of(reply.read(), False), reply.status) if reply.status == 200 else (None, None, None, reply.status)
+                stream = native and "text/event-stream" in reply.headers.get("Content-Type", "")
+                return (*answer_of(reply.read(), stream, native), reply.status) if reply.status == 200 else (None, None, None, reply.status)
             finally:
                 reply.connection.close()
         except socket.timeout:
@@ -126,14 +135,15 @@ def cut_think(text):
     return None if end < 0 else start[end + len(THINK_CLOSE):].lstrip()
 
 
-def answer_of(data, stream):
+def answer_of(data, stream, native=False):
     """(answer, model, usage) of a reply body. The answer is None if it broke off or is not plain text.
 
     usage is the reply's token count, or None. A stream has it only when the app asked for it with stream_options.
+    native: the reply is in Anthropic's format.
     """
     try:
-        if not stream:
-            reply = json.loads(data)
+        if native or not stream:
+            reply = messages.completion(data, stream) if native else json.loads(data)
             choice = reply["choices"][0]
             whole = choice.get("finish_reason") and choice["finish_reason"] not in CUT
             return cut_think(choice["message"].get("content")) if whole else None, reply.get("model"), reply.get("usage")
