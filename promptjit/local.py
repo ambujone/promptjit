@@ -77,7 +77,7 @@ class Local:
         self.env = {k: v for k, v in os.environ.items() if k not in hide_env}
         self.pid_file = os.path.join(state_dir, "frugl-" + re.sub(r"\W+", "-", self.model).strip("-")[-80:] + ".pid")
         self.port = self.process = None
-        self.last_line = "starting"
+        self.last_line, self.old = "starting", False  # old: it gave an answer without token probabilities
         self.line = collections.deque()  # the calls that wait for the server or that it answers. frugl runs one at a time
         self.turn = threading.Condition()
         self.times = collections.deque(maxlen=TIMES)  # the seconds of its last answers
@@ -119,8 +119,10 @@ class Local:
             if self.stopping.is_set():  # stop() ran while the process started
                 self.process.terminate()
             write_pid(self.pid_file, self.process.pid, self.command)
+            self.old = False  # the user may have put a newer one in its place
             for line in self.process.stdout:
-                self.last_line = line.strip() or self.last_line
+                if not self.old:  # its line for each request must not hide the reason
+                    self.last_line = line.strip() or self.last_line
                 ready = re.search(r"^serving .* at http://127\.0\.0\.1:(\d+)/v1", line)
                 if ready:
                     self.port, wait = int(ready.group(1)), 1
@@ -183,8 +185,10 @@ class Local:
             choice = reply["choices"][0]
             tokens = (choice.get("logprobs") or {}).get("content")
             if tokens is None:
-                self.last_line = "this frugl gives no token probabilities, use a newer one"
-                raise OldFrugl(self.last_line)
+                if not self.old:
+                    self.old, self.last_line = True, "this frugl gives no token probabilities, use a newer one"
+                    print(f"promptjit: the small model in {self.model} cannot answer: {self.last_line}", flush=True)
+                raise OldFrugl("this frugl gives no token probabilities, use a newer one")
             whole = tokens and choice.get("finish_reason") == "stop"
             return choice["message"]["content"] or "", doubt_of(tokens) if whole else math.inf, reply.get("usage")
         except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, IndexError) as e:
