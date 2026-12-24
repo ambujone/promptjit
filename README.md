@@ -194,6 +194,8 @@ promptjit my-config.json --approve manual
 
 **How much could it take?** [`check`](#check-your-old-logs) gives a forecast for each of your own prompts in about a minute. The dashboard then counts what you save.
 
+**Does it answer as well as the big AI alone?** Run [your promptfoo tests](https://github.com/ambujone/promptjit/blob/main/docs/promptfoo.md) on both in five minutes.
+
 **Which prompts fit?** Prompts that answer with one label out of a list, such as the kind of a mail. A word model learns them with no GPU from about ten answers for each label. With frugl and a GPU a tiny AI also learns [other answers](#let-the-tiny-ai-take-over), such as the fields of an invoice as JSON. When no tiny AI gets under your limit the big AI keeps the prompt.
 
 **Who sees my data?** Only your computer and the big AI that you use now. promptjit sends nothing to us. It keeps the calls in `~/.promptjit` on your disk. It takes out the email addresses, phone numbers, card numbers and IBANs that it finds. Names and street addresses stay in. See [What promptjit keeps](#what-promptjit-keeps) and [SECURITY.md](https://github.com/ambujone/promptjit/blob/main/SECURITY.md).
