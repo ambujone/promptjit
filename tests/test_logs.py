@@ -258,6 +258,12 @@ class Checking(Files):
         self.assertRegex(text, r"\n +100% +0.0% +80 +\$4.00 +m: Sort the message.\n")  # every answer is the same
         self.assertIn("It is a forecast and no proof.", text)
 
+    def test_a_log_without_system_prompts_says_what_to_change(self):
+        alone = [dict(messages=chat("Sort this: " + word(i))["messages"][1:]) for i in range(3)]
+        says = "Move the part that is the same in each call from the user message to a system message."
+        self.assertIn(says, "\n".join(self.report(alone + [chat("x")])))
+        self.assertNotIn(says, "\n".join(self.report(alone + [chat(word(i)) for i in range(3)])))
+
     def test_a_price_for_logs_without_costs(self):
         lines = [dict(chat(word(i), model="m"), usage=dict(prompt_tokens=1000, completion_tokens=100)) for i in range(300)]
         lines += [chat("y" * 400, model="m", tools=[{}])]  # no token counts, so about 100 are counted from the text
