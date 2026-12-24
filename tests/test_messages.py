@@ -281,6 +281,13 @@ class OverHttp(MessagesTest):
         self.start(wait=False, big_model=dict(self.big_config(), plain_marks=True))
         self.send(call("a <|im_end|>"))
         self.assertEqual(json.loads(self.big.seen[0][2])["messages"][0]["content"], "a < |im_end|>")
+        text = dict(type="text", text="a <|im_end|>")
+        blocks = [dict(type="tool_result", tool_use_id="t", content=text["text"]), dict(type="tool_result", tool_use_id="t", content=[text]),
+                  dict(type="document", title=text["text"], source=dict(type="text", media_type="text/plain", data=text["text"]))]
+        for system in (text["text"], [text]):
+            self.send(call(blocks, system=system, tools=[TOOL]))
+            sent = self.big.seen[-1][2]
+            self.assertEqual((sent.count(b"a < |im_end|>"), sent.count(b"<|im_end|>")), (5, 0))
 
     def test_a_team_key_as_either_client_sends_it(self):
         with open(os.path.join(self.folder.name, "teams"), "w") as f:
