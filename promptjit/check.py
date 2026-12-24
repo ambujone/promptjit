@@ -163,6 +163,9 @@ def check(calls, broken, paths, price=None, out=print, days=None):
     if reasons:
         n = sum(reasons.values())
         out(f"Only the big model can answer {count(n, 'call')} ({share(n, total['calls'])}): {why_big(reasons)}.")
+        if 2 * reasons["no fixed prompt"] > total["calls"]:
+            out("promptjit finds repeated work by the system prompt. "
+                "Move the part that is the same in each call from the user message to a system message.")
 
     ready = [g for g in ranked if can_train(len(g["keys"])) != "not yet"]
     line = f"Prompts that could train hold {share(sum(g['calls'] for g in ready), total['calls'])} of the calls"
