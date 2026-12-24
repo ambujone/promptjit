@@ -385,10 +385,15 @@ class Proxy:
         return {f for f in found if not os.path.islink(f) and os.path.realpath(f) not in self.named and os.path.getmtime(f) < self._since()}
 
     def _remove(self, folders):
-        """Deletes the folders of models that stopped, after the calls that they are answering."""
+        """Deletes the folders of models that stopped, after the calls that they are answering. What stays is named and tried again the next day."""
         self._drop_unused()
         for folder in folders:
-            shutil.rmtree(folder, ignore_errors=True)
+            shutil.rmtree(folder, ignore_errors=True)  # as much as it can
+            try:
+                if os.path.lexists(folder):
+                    shutil.rmtree(folder)
+            except OSError as e:
+                print(f"promptjit: the model in {folder} has expired but cannot be deleted. Delete this folder yourself: {e.strerror or e}", flush=True)
 
     def _keep(self):
         while not self.closing.wait(DAY):

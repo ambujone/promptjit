@@ -1,4 +1,5 @@
 """Word models: the first small model of a group, made and used without frugl."""
+import io
 import json
 import os
 import random
@@ -260,6 +261,18 @@ class Expiry(unittest.TestCase):
                     self.run_ = Run(self.folder, SYSTEM, 1, [])
                 self.later(5)
                 self.assertEqual(self.models(), [os.path.basename(path)])
+
+    def test_a_folder_that_cannot_be_deleted_is_named_each_day_until_it_is_gone(self):
+        self.send(460)
+        folder = os.path.join(self.folder, "state", "models", self.models()[0])
+        for days in (4.1, 1):
+            with mock.patch("os.rmdir", side_effect=PermissionError(13, "Permission denied")), mock.patch("sys.stdout", io.StringIO()) as out:
+                self.later(days)
+            line, = (line for line in out.getvalue().splitlines() if "cannot be deleted" in line)
+            self.assertIn(f"the model in {folder} has expired but cannot be deleted. Delete this folder yourself: Permission denied", line)
+        with mock.patch("sys.stdout", io.StringIO()) as out:
+            self.later(1)
+        self.assertEqual((self.models(), "deleted" in out.getvalue()), ([], False))
 
     def test_a_training_leaves_out_the_calls_that_expire_first(self):
         self.send(200)
