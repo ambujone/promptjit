@@ -1074,6 +1074,9 @@ class Handler(BaseHTTPRequestHandler):
             if not self.access.local and origin != host:
                 self.close_connection = True
                 return self.error(403, "promptjit answers no web pages of other sites")
+            if self.path.startswith("/v1/") and not self.headers.get("Origin") and self.headers.get("Sec-Fetch-Site") == "cross-site":
+                self.close_connection = True  # an image or a link of a web page sends no Origin
+                return self.error(403, "promptjit answers no web pages of other sites")
         elif (method, path) not in OPEN:
             # A web page cannot send the key without asking first, and promptjit never says yes to that.
             team = self.access.team(self.headers.get("Authorization"))
