@@ -146,7 +146,13 @@ Then change one line in your app. With OpenAI's Python client it is the address:
 client = OpenAI(base_url="http://127.0.0.1:8400/v1", api_key="any")
 ```
 
-Does your app use Anthropic's client? [Read this first](#use-it-with-claude).
+With Anthropic's client no code changes. Start your app with [its address](#use-anthropics-client). `app.py` stands for your app:
+
+```
+ANTHROPIC_BASE_URL=http://127.0.0.1:8400 python3 app.py
+```
+
+For this client make the config with Claude's own address: `promptjit new https://api.anthropic.com/v1 claude-opus-5-5`.
 
 The big AI still answers every call. Open http://127.0.0.1:8400 to see the prompts that repeat. promptjit groups the calls by their system prompt, so send one with each call.
 
@@ -210,7 +216,7 @@ promptjit my-config.json rollback ID --to big
 
 Use this command and not the config: without `train` a tiny AI that serves goes on. One that is [paused](#how-it-decides) at that start stays paused and the start says which command brings it back.
 
-**How do I take promptjit out?** Give your app its old address again. Nothing else in the app changed. Keep the address in the environment and no code changes at all: OpenAI's Python client reads `OPENAI_BASE_URL`. Then stop promptjit and delete everything that it kept:
+**How do I take promptjit out?** Give your app its old address again. Nothing else in the app changed. Keep the address in the environment and no code changes at all: OpenAI's Python client reads `OPENAI_BASE_URL` and Anthropic's reads `ANTHROPIC_BASE_URL`. Then stop promptjit and delete everything that it kept:
 
 ```
 promptjit my-config.json delete --all
@@ -477,19 +483,40 @@ frugl uses the GPU of the Mac or the NVIDIA GPU. To choose yourself put `"--back
               "price": {"input": 4, "output": 20, "cache_read": 0.2, "cache_write": 5}}
 ```
 
-**Your app needs OpenAI's client or format for this.** Claude answers it at the address above. promptjit only passes on the calls of Anthropic's own client. It does not count them and no tiny AI takes them. The address for that client is `http://127.0.0.1:8400` without `/v1`.
+Your app may use [Anthropic's client](#use-anthropics-client) or OpenAI's. Calls of both with the same system prompt and model teach one tiny AI. Calls that ask for a JSON schema do not mix, since the two clients write it in different ways.
 
 These were the prices of Claude Opus 5.5 on 2026-12-21. Take the current ones from [Anthropic's page](https://platform.claude.com/docs/en/about-claude/pricing).
 
-With this address promptjit also turns on Claude's cache for you. Claude then reads the part of your prompt that repeats at a small part of the price. There is nothing to set and your app does not change. [In a live test](https://github.com/ambujone/promptjit/blob/main/docs/results.md#the-same-receipts-with-claudes-cache) 187 receipts cost $0.29 with 168 right. Claude Opus alone without the cache had cost $1.68 with 169 right.
+With OpenAI's client promptjit also turns on Claude's cache for you. Claude then reads the part of your prompt that repeats at a small part of the price. There is nothing to set and your app does not change. [In a live test](https://github.com/ambujone/promptjit/blob/main/docs/results.md#the-same-receipts-with-claudes-cache) 187 receipts cost $0.29 with 168 right. Claude Opus alone without the cache had cost $1.68 with 169 right.
 
-Your app speaks OpenAI's format, which has no way to ask Claude for its cache. So promptjit sends such a call in Anthropic's own format and turns the answer back into OpenAI's format. It does this when all of these hold:
+OpenAI's format has no way to ask Claude for its cache. So promptjit sends such a call in Anthropic's own format and turns the answer back into OpenAI's format. It does this when all of these hold:
 
 - The call has a system prompt that is long enough: 512 tokens for Claude Opus 5.5 and up to 4,096 for some older models.
 - Calls with the same system prompt come often enough. The cache lives 5 minutes after the last use and writing to it costs a quarter more. The calls before it have to show that this pays, so the first call is never cached. A date or a name in the system prompt makes it a new prompt each time it changes.
 - The call sets `max_tokens` and is plain text. Calls with tools, images, `thinking`, several parts in one system message or a cache mark of your own go out as your app sent them. Private calls do too.
 
 If a call does not work in Anthropic's own format promptjit sends it again as your app sent it. Both can cost money when Claude did answer the first. The headers with your rate limits have Anthropic's names on a cached call.
+
+### Use Anthropic's client
+
+Start your app like this. `app.py` stands for your app:
+
+```
+ANTHROPIC_BASE_URL=http://127.0.0.1:8400 python3 app.py
+```
+
+Your app gets a tiny AI for its easy calls and its code stays as it is. The address has no `/v1` at the end. In code it is `Anthropic(base_url="http://127.0.0.1:8400")`. Do not `export` the address in a terminal where you use Claude Code. It reads the same name and would send its own calls through promptjit.
+
+- **Every call to `/v1/messages` counts** toward `spend_per_day`. Calls with a system prompt that ask for text are logged and a tiny AI learns from them.
+- **Easy calls come back as the same message or stream** that the client knows. The `model` starts with `promptjit/` and the `stop_reason` is `end_turn`.
+- **Claude gets each call as your app sent it**, also when promptjit checks the tiny AI. Your cache marks and your beta headers go with it. Only [`plain_marks`](#keep-a-strangers-text-from-posing-as-a-system-message) changes a call.
+- **Errors have Anthropic's shape**, so your `except` lines go on working. When the money of the day is spent the client raises at once.
+
+Claude always answers a call with tools, images, documents, `thinking`, `stop_sequences`, `max_tokens` of 0 or a setting that promptjit does not know. These calls count but are not logged. The same holds for a conversation that sends thinking blocks back. Send only the text of the earlier answers and a tiny AI can take it. `thinking` that is `disabled` is no problem.
+
+Token counts go to Claude too. promptjit does not count them. Send batches to Claude directly: their results come from Claude's own address, where a [team key](#share-it-with-a-team) does not work, and promptjit cannot delete a batch.
+
+`base_url` of `big_model` has to be an API that knows `/messages`, such as Claude or OpenRouter.
 
 ### Use it with OpenRouter
 
@@ -585,12 +612,12 @@ export BIG_MODEL_API_KEY=...
 promptjit my-config.json --host 0.0.0.0
 ```
 
-- Each app sends its team key as its API key, as `Authorization: Bearer KEY`. Every route needs it: calls, `/status`, `/history`, `/metrics`, `/models`, `/train`, `/approve` and `/rollback`. Only two open without one: the dashboard page, which asks for a key, and `/healthz`, which shows no data. The commands `train`, `approve`, `rollback` and `models` take the key from `PROMPTJIT_KEY`.
+- Each app sends its team key as its API key, as `Authorization: Bearer KEY` or as `X-Api-Key: KEY`. Every route needs it: calls, `/status`, `/history`, `/metrics`, `/models`, `/train`, `/approve` and `/rollback`. Only two open without one: the dashboard page, which asks for a key, and `/healthz`, which shows no data. The commands `train`, `approve`, `rollback` and `models` take the key from `PROMPTJIT_KEY`.
 - With team keys the big model needs its own key in `key_env` or `key_file`. A team key never goes on to the big model.
 - The log notes the team of each call.
 - Another team that asks for `/train`, `/approve` or `/rollback` gets error 403 with the code `admin_key_required`. The [audit log](#audit-log) notes who asked and who did it. Every team can still read the numbers of all teams.
 - `calls_per_minute` is the most calls that one team may send in any minute. More get error 429 with `Retry-After`. Without team keys it counts all calls together.
-- `spend_per_day` is the most dollars for the big model in one day (UTC). It needs the `price` of the big model for calls whose API reports no cost. Once it is reached a small model that serves still answers the calls that it is sure of. Every other call gets error 429 with the code `daily_spend_limit` until midnight UTC. Chat calls and their checks count toward it. Those that promptjit does not log, such as private calls and calls with tools, count until promptjit restarts. Other calls to the big model are not counted but stop too. While the big model works on a call the price of its prompt is held, so calls at the same time stop at the limit too. Their answers can pass it by a little.
+- `spend_per_day` is the most dollars for the big model in one day (UTC). It needs the `price` of the big model for calls whose API reports no cost. Once it is reached a small model that serves still answers the calls that it is sure of. Every other call gets error 429 with the code `daily_spend_limit` until midnight UTC. Anthropic's client gets a `rate_limit_error`. Chat calls and their checks count toward it. Those that promptjit does not log, such as private calls and calls with tools, count until promptjit restarts. Other calls to the big model are not counted but stop too. While the big model works on a call the price of its prompt is held, so calls at the same time stop at the limit too. Their answers can pass it by a little.
 - promptjit refuses `--host` beyond this computer without team keys. Add `--no-auth` only if anyone who reaches it may spend your big model.
 - promptjit speaks plain HTTP. Put a server with TLS in front of it, such as [Caddy](https://caddyserver.com) with this Caddyfile:
 
@@ -905,7 +932,7 @@ The dashboard is at http://127.0.0.1:8400. `GET /status` returns the same state 
 |---|---|
 | `time`, `hot_after` | the time now and the calls that make a group hot |
 | `refused` | what to check when the big model refused the last call with error 401 or 404, else null |
-| `ungrouped_calls` | calls since the start that have no fixed prompt or need tools, images or several answers. They always go to the big model |
+| `ungrouped_calls` | calls since the start that have no fixed prompt or need more than one plain text, such as tools, images or several answers. They always go to the big model |
 | `changing_prompts` | `calls` whose system prompt is hardly ever used again and a `note` on what to change, or `null`. It shows when these are more than half of the calls |
 | `private_calls` | calls since the start that were private. They always go to the big model and nothing else of them is kept |
 | `local_servers` | for each model folder: `running` and the `last_line` that frugl printed, or that it is too old |

@@ -9,6 +9,8 @@ You get the most from promptjit when you know where its edges are. This page has
 - The alarm levels were measured with a limit of 5%. The config takes 1% to 20%.
 - The small model always answers with temperature 0.
 - Numbers and dates in a system prompt do not make a new group, so a small model that learned on Friday also answers on Saturday. If the right answer depends on today's date put the date in the user message or make the group [`private`](../README.md#what-promptjit-keeps).
+- Of Anthropic's client only plain text calls can move. [The list](../README.md#use-anthropics-client) says what always goes to the big model.
+- A cache mark of one hour costs more to write than one of 5 minutes. promptjit counts both at the price `cache_write`.
 - An answer of the big model that was cut off by `max_tokens` is not used for training or checks.
 - During a training the calls go on. frugl then needs memory for training and for serving at the same time.
 - Each trained group runs its own `frugl serve`. Many groups need much memory.
