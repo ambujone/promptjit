@@ -340,6 +340,12 @@ class Passing(ProxyTest):
         self.start()
         self.assertEqual(json.loads(self.http("GET", "/v1/models")[2])["data"][0]["id"], "big-1")
         self.assertEqual(self.http("GET", "/nothing")[0], 404)
+        for method in ("DELETE", "PUT", "PATCH"):
+            status, headers, body = self.http(method, "/v1/files/file-1", b"{}")
+            self.assertEqual((status, headers["Allow"]), (405, "GET, POST"))
+            self.assertIn(f"passes on GET and POST and no {method}. Send this call to the address of the big model", json.loads(body)["error"]["message"])
+        self.assertNotIn(b"big model", self.http("DELETE", "/status")[2])
+        self.assertEqual(self.http("DELETE", "/v1/files/file-1", headers={"Host": "evil.example"})[0], 403)
         self.assertEqual(self.http("GET", "/status", headers={"Host": "evil.example"})[0], 403)
         self.assertEqual(self.http("POST", "/v1/chat/completions", b"{}", {"Origin": "https://evil.example"})[0], 403)
         self.assertEqual(self.http("GET", "/v1/models", headers={"Sec-Fetch-Site": "cross-site"})[0], 403)  # an image of a web page

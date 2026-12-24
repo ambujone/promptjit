@@ -1134,6 +1134,15 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         self._handle("POST")
 
+    def do_DELETE(self):
+        self._handle("DELETE")
+
+    def do_PUT(self):
+        self._handle("PUT")
+
+    def do_PATCH(self):
+        self._handle("PATCH")
+
     def _handle(self, method):
         path, team = urlsplit(self.path).path, None
         if self.access.keys is None:
@@ -1169,7 +1178,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.error(411, "send the request with a Content-Length")
         body = self.rfile.read(int(length)) or None
         try:
-            if (method, path) == ("GET", "/"):
+            if method not in ("GET", "POST"):
+                self.error(405, f"promptjit passes on GET and POST and no {method}"
+                           + (". Send this call to the address of the big model itself" if path.startswith("/v1/") else ""),
+                           "invalid_request_error", "method_not_allowed", {"Allow": "GET, POST"})
+            elif (method, path) == ("GET", "/"):
                 self.page()
             elif (method, path) == ("GET", "/status"):
                 self.reply(200, self.proxy.status())
