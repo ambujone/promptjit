@@ -1069,8 +1069,10 @@ class Handler(BaseHTTPRequestHandler):
             host = urlsplit(f"//{self.headers.get('Host', '')}").hostname
             origin = urlsplit(self.headers["Origin"]).hostname if self.headers.get("Origin") else host
             if self.access.local and not {host, origin} <= {"127.0.0.1", "localhost", "::1"}:
+                self.close_connection = True  # or its body is read as the next request
                 return self.error(403, "promptjit answers programs on this computer only")
             if not self.access.local and origin != host:
+                self.close_connection = True
                 return self.error(403, "promptjit answers no web pages of other sites")
         elif (method, path) not in OPEN:
             # A web page cannot send the key without asking first, and promptjit never says yes to that.
