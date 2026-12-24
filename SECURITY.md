@@ -68,7 +68,7 @@ You download frugl and the base model yourself once. See [the offline guide](doc
 
 | route | holds |
 |---|---|
-| `/v1/...` | The answers to your app. |
+| `/v1/...` | The answers to your app. One of the small model has the header `X-Promptjit-Answer: small`. |
 | `/` | The dashboard page. It loads its numbers from `/history`. |
 | `/status`, `/history` | Counts, error rates, spend and the name of each group. A group without a name in the config is named by the first 80 characters of its system prompt. When a message brings its own first line as the prompt that line is shown only once ten different messages began with it. |
 | `/metrics` | Counts, error rates and spend for each group. A group is named by its id and by its name from the config. No prompt text. |
