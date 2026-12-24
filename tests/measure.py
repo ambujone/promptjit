@@ -1,10 +1,7 @@
 """Prints how often each rule does its job.    python3 -m tests.measure [seeds]"""
-import math
-import random
 import sys
 from collections import Counter
 
-from promptjit.engine import Tally
 from . import models as m
 
 
@@ -61,8 +58,6 @@ def recorded(splits):
     data = m.recorded()
     for title, held_out in WAYS:
         recorded_way(title, data, splits, held_out)
-    changes("the first test's way to start, threshold and proof on the same 300 calls",
-            [x for x in (first_way(data["home"], s) for s in range(splits)) if x], data)
 
 
 def recorded_way(title, data, splits, held_out):
@@ -79,19 +74,6 @@ def recorded_way(title, data, splits, held_out):
     print(f"  on the unused calls: {middle(shares):.1%} stay local (median), {middle(errors):.1%} of those differ (median), "
           f"over 5% in {percent(sum(e > 0.05 for e in errors), len(live))}")
     changes("the rules of promptjit", [(s, g, rest) for s, g, _, rest in live], data)
-
-
-def first_way(home, seed):
-    """The start of drift300.py: the widest threshold whose 95% bound on 300 calls is under the limit."""
-    rows = random.Random(seed).sample(home, len(home))
-    shadow, rest = rows[:300], rows[300:]
-    doubts = sorted(d for _, d, _ in shadow if d < math.inf)
-    fits = [d for d in doubts if Tally([(i, w) for i, (_, e, w) in enumerate(shadow) if e <= d]).bound() <= 0.05]
-    if not fits:
-        return None
-    group = m.ready()
-    group.go_live(fits[-1], sum(d > fits[-1] for _, d, _ in shadow) / 300)
-    return seed, group, rest
 
 
 def changes(title, groups, data, orders=4):
