@@ -76,7 +76,7 @@ In this recorded test the tiny AI answered 259 of 300 bank messages after it too
 promptjit demo
 ```
 
-It replays [the test](https://github.com/ambujone/promptjit/blob/main/docs/results.md#result-of-a-real-run) through the real decision code. Ctrl-C stops it.
+It replays [the test](https://github.com/ambujone/promptjit/blob/main/docs/results.md#result-of-a-real-run) through the real decision code. After those 300 messages a new topic comes. The big AI takes the work back until a new tiny AI has learned it. So the last screen shows 62%. Ctrl-C stops it.
 
 ![The dashboard in the middle of the replay](https://raw.githubusercontent.com/ambujone/promptjit/main/docs/dashboard.png)
 
