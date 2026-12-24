@@ -273,6 +273,17 @@ class Passing(ProxyTest):
         self.assertEqual(headers["Authorization"], f"Bearer {KEY}")
         self.assertEqual(json.loads(reply)["extra"], {"kept": 1})
 
+    def test_json_that_nests_too_deep_is_passed_on(self):
+        self.start()
+        for deep in (400, 700, 960, 1500, 5000):  # how much Python can read depends on its version
+            body = b'{"model": "auto", "messages": [{"role": "system", "content": "Other"}, {"role": "user", "content": "hi"}], "metadata": %s}' % (
+                b"[" * deep + b"]" * deep)
+            for path in ("/v1/chat/completions", "/v1/messages"):
+                with self.subTest(deep, path=path):
+                    self.http("POST", path, body)
+                    self.assertEqual(self.big.seen[-1][2], body)
+                    self.big.seen.clear()
+
     def test_the_key_of_the_app_never_reaches_the_big_model(self):
         self.start()
         self.http("POST", "/v1/messages", b"{}", {"X-Api-Key": "app-key", "Api-Key": "app-key", "Authorization": "Bearer app-key"})
