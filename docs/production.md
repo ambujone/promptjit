@@ -91,7 +91,7 @@ A backup holds your prompts and answers. Protect it like the folder. `delete` do
 3. Get the new version with `pip install --upgrade promptjit`, `brew upgrade promptjit`, `uv tool upgrade promptjit`, `git pull` or `docker pull ghcr.io/ambujone/promptjit`.
 4. Start it. `/healthz` must say `"ok": true`. `models` must show the version that served before.
 
-A new version adds what it needs to the log at the first start. To go back stop it, restore the backup and start the old version. Note the version or the commit that you run so that you can.
+To go back stop it, restore the backup and start the old version. Note the version or the commit that you run so that you can.
 
 A stop cuts the calls that are running. See the next part. promptjit was back in under a second with a small log and in 2 seconds with 300,000 calls in it. A small model needs a few seconds more and the big model answers until then.
 
