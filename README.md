@@ -116,6 +116,8 @@ curl http://127.0.0.1:8400/v1/chat/completions -H "Content-Type: application/jso
   {"role": "user", "content": "I lost my card"}]}'
 ```
 
+Error 401 comes from the big AI. It means that your key is missing or wrong, also when OpenRouter says `Missing Authentication header`.
+
 Then change one line in your app. With OpenAI's Python client it is the address:
 
 ```python
