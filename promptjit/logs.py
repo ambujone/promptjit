@@ -23,6 +23,7 @@ import re
 import time
 import zlib
 
+from . import messages
 from .big import answer_of, cut_think
 from .claude import ENDS
 from .prompts import text_of
@@ -245,6 +246,8 @@ def _chat(request, response=None):
     for name in ("system", "instructions"):
         if request.get(name) and isinstance(request.get("messages"), list):
             request["messages"] = [dict(role="system", content=request.pop(name))] + request["messages"]
+    if form := messages.form_of(request):
+        request["response_format"] = form  # as in a call of Anthropic's client, so that both make one group
     return request
 
 
