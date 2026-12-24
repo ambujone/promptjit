@@ -5,7 +5,7 @@ import random
 import tempfile
 import unittest
 
-from promptjit.engine import AIM, BURST, CHECK_RATE, FEW, PAUSE_CALLS, PROVED_RATE, SURE_AIM, Group, Tally, too_many, upper_bound
+from promptjit.engine import AIM, BURST, CHECK_RATE, FEW, FIRST, PAUSE_CALLS, PROVED_RATE, SURE_AIM, Group, Tally, too_many, upper_bound
 from promptjit.replay import play, read
 
 
@@ -245,6 +245,34 @@ class Live(unittest.TestCase):
                 group.check(group.epoch, f"a{i}", i % 25 == 24 and wrong > 0)
             group.burst = 0
             self.assertEqual((group.phase, group.live(group.epoch, 0.1, between)), ("live", how))
+
+    def test_proved_checks_are_spread_evenly(self):
+        group, rng = serving(), random.Random(1)
+        group.proved, group.live_calls = True, FIRST
+        calls = [group.live(group.epoch, 0.1, rng) for _ in range(20000)]
+        at = [i for i, where in enumerate(calls) if where == "check"]
+        gaps = [b - a for a, b in zip(at, at[1:])]
+        self.assertAlmostEqual(len(at) / len(calls), PROVED_RATE, delta=0.001)
+        self.assertEqual((min(gaps), max(gaps)), (17, 50))  # by pure chance some of them are over 100
+
+    def test_calls_that_come_in_a_cycle_cannot_hide_between_the_checks(self):
+        wrong = []
+        for seed in range(100):
+            group, rng, call = serving(), random.Random(seed), seed
+            group.proved, group.live_calls = True, FIRST
+            while group.phase == "live":
+                call += 1
+                if group.live(group.epoch, 0.1, rng) == "check":
+                    group.check(group.epoch, f"m{call}", call % 34 < 7)  # 34 is near the usual gap
+            wrong.append((call - seed) * 7 / 34)
+        self.assertLess(sum(wrong) / len(wrong), 120)  # 70 by pure chance and over 300 when the gaps are nearly the same
+
+    def test_the_first_calls_are_checked_by_chance_even_when_the_error_is_proved(self):
+        group = serving()
+        group.proved = True
+        for call in range(FIRST):
+            rng = Always(PROVED_RATE + 0.001 if call % 40 else 0.0)
+            self.assertEqual(group.live(group.epoch, 0.1, rng), "local" if call % 40 else "check")
 
     def test_a_checked_error_over_the_limit_moves_back(self):
         group = serving()

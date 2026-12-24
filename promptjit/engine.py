@@ -26,6 +26,7 @@ AIM, SURE_AIM = 0.5, 0.3   # the part of the limit that a threshold aims at. The
 MIN_SHARE = 0.2      # a threshold that keeps less than this share of calls is not worth serving
 CHECK_RATE = 0.10    # share of local answers compared with the big model
 PROVED_RATE = 0.03   # the share once the checks themselves prove that the error is under the limit
+FIRST = 300          # calls after a takeover before the checks are spread evenly
 FEW, BURST = 5, 20   # local answers to check after a wrong one, and after two wrong ones close together
 CLOSE = 6            # two wrong ones are close together within this many checks
 CHECK_WAIT = 60      # local answers to wait before the next check after failed checks at most
@@ -108,6 +109,7 @@ class Group:
         self.new, self.new_score = None, 0.0  # the watch on new answers, off until a model goes live
         self.check_fails = self.check_wait = 0  # failed checks in a row and local answers to wait before the next check
         self.proved = False                 # the checks since the takeover prove that the error is under the limit
+        self.due = 0.0                      # once the error is proved a check is due at 1
         self.approval = False               # a model that passes its trial waits for approve()
         self.pending = None                 # [threshold, unsure share, answers] of the model that waits
         self._start_shadow()
@@ -280,6 +282,7 @@ class Group:
         self.checks = []
         self.checked = 0   # checks since the takeover
         self.proved = False
+        self.due = 0.0
         self.live_calls = self.live_unsure = 0
         self._move("live", reason)
 
@@ -310,7 +313,14 @@ class Group:
         if self.burst > 0:
             self.burst -= 1
             return "check"
-        return "check" if rng.random() < (PROVED_RATE if self.proved else CHECK_RATE) else "local"
+        if not self.proved or self.live_calls <= FIRST:
+            return "check" if rng.random() < (PROVED_RATE if self.proved else CHECK_RATE) else "local"
+        self.due += PROVED_RATE
+        if self.due < 1:
+            return "local"
+        # Pure chance leaves long gaps, so each one is 0.5 to 1.5 times the usual. A smaller range gets in step with calls that come in a cycle
+        self.due = 0.5 - rng.random()
+        return "check"
 
     def check(self, epoch, key, wrong):
         """The result of one checked local answer."""
