@@ -418,11 +418,7 @@ class WithoutFrugl(Sorting):
     def test_a_new_topic_goes_back_and_a_new_model_learns_it(self):
         self.serve(train=dict(again_after=250))
         first = self.group()["model"]
-        i = 1000
-        while self.group()["phase"] == "live":
-            self.assertLess(i, 1100)
-            self.send(i, i + 1, lambda i: f"visa {self.word(i)}")
-            i += 1
+        i = self.pause()
         self.assertIn("paused: too many unsure calls", self.group()["moves"][-1]["reason"])
         self.assertEqual(self.send(i, i + 150, lambda i: f"visa {self.word(i)}"), 0)  # compared with the big model
         i += 150
@@ -439,11 +435,7 @@ class WithoutFrugl(Sorting):
     def test_a_few_unsure_calls_pause_and_the_same_model_goes_on(self):
         self.serve()
         before, versions = self.group(), self.cli("models").stdout
-        i = 1000
-        while self.group()["phase"] == "live":
-            self.assertLess(i, 1100)
-            self.send(i, i + 1, lambda i: f"visa {self.word(i)}")
-            i += 1
+        self.pause()
         self.assertEqual((self.group()["phase"], self.group()["moves"][-1]["reason"][:7]), ("shadow", "paused:"))
         self.assertEqual(self.send(2000, 2100), 0)  # the big model answers while they are compared
         self.send(2100, 2180)
@@ -454,11 +446,7 @@ class WithoutFrugl(Sorting):
 
     def test_a_pause_that_a_person_ends_is_a_move_back_by_hand(self):
         self.serve()
-        i = 1000
-        while self.group()["phase"] == "live":
-            self.assertLess(i, 1100)
-            self.send(i, i + 1, lambda i: f"visa {self.word(i)}")
-            i += 1
+        self.pause()
         self.assertEqual(self.cli("rollback", self.group()["id"], "--to", "big").returncode, 0)
         self.assertEqual((self.group()["phase"], self.group()["moves"][-1]["reason"]), ("waiting", "moved back to the big model by hand"))
         self.assertEqual(self.send(2000, 2020), 0)
