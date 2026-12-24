@@ -585,11 +585,11 @@ echo "my-app $APP_KEY" > config/teams.txt
 echo "The key of your app: $APP_KEY"
 ```
 
-2. Let only the user of the container read the files, set the key of your big AI and start it:
+2. Let only the container and you read the files, set the key of your big AI and start it. On Linux the files must belong to the user of the container. On a Mac they stay yours:
 
 ```
 chmod 700 config && chmod 600 config/*
-sudo chown -R 10001 config
+[ "$(uname)" = Darwin ] || sudo chown -R 10001 config
 export BIG_MODEL_API_KEY=...
 docker run -d --name promptjit --restart unless-stopped -p 127.0.0.1:8400:8400 \
   -v "$PWD/config:/config:ro" \
@@ -613,7 +613,8 @@ curl http://127.0.0.1:8400/v1/chat/completions -H "Authorization: Bearer $APP_KE
 - The volume `promptjit-state` keeps the log and the word models when the container is replaced. Docker starts promptjit again after a crash or a restart of the computer.
 - `docker logs promptjit` shows what it says. Docker also asks `/healthz` every 30 seconds.
 - A big AI on this computer has the address `http://host.docker.internal:PORT/v1`. On Linux add `--add-host host.docker.internal:host-gateway` to `docker run`.
-- The files in `config` belong to the user of the container after step 2. Change them with `sudo` and then run `docker restart promptjit`.
+- On Linux the files in `config` belong to the user of the container after step 2. Change them with `sudo`. Then run `docker restart promptjit`.
+- Is the key of your big AI missing or wrong? Run `docker rm -f promptjit` and then the `export` and the `docker run` of step 2 again. A restart does not take a new key. The volume keeps the log.
 - Commands run inside it, for example `docker exec -e PROMPTJIT_KEY="$APP_KEY" promptjit python3 -m promptjit /config/config.json models`.
 - Keep the port 8400. Leave out the `base` of `train` and the `model` of each group, because those need frugl.
 - Take the `train` line out and the big AI answers every call. The dashboard then shows which prompts repeat.
