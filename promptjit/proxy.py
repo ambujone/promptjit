@@ -715,6 +715,7 @@ class Proxy:
                     entry.add_shape(answer, hidden)
                     if small is not None:  # both answers are known, so log them for training and replays
                         self.store.check(call, hidden.text(small), hidden.text(answer), doubt, wrong)
+                        group.passed_on(epoch, wrong)
                     self._answered(name, entry, key)
                 self._save(name, entry)
                 shadow = phase == "shadow" and not group.kept and answer is not None and self.shadow_jobs < MAX_SHADOW_JOBS

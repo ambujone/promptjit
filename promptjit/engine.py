@@ -26,7 +26,7 @@ AIM, SURE_AIM = 0.5, 0.3   # the part of the limit that a threshold aims at. The
 MIN_SHARE = 0.2      # a threshold that keeps less than this share of calls is not worth serving
 CHECK_RATE = 0.10    # share of local answers compared with the big model
 PROVED_RATE = 0.03   # the share once the checks themselves prove that the error is under the limit
-FIRST = 300          # calls after a takeover before the checks are spread evenly
+FIRST = 300          # calls after a takeover before the checks are spread evenly and the unsure calls count, see passed_on()
 FEW, BURST = 5, 20   # local answers to check after a wrong one, and after two wrong ones close together
 CLOSE = 6            # two wrong ones are close together within this many checks
 CHECK_WAIT = 60      # local answers to wait before the next check after failed checks at most
@@ -110,6 +110,7 @@ class Group:
         self.check_fails = self.check_wait = 0  # failed checks in a row and local answers to wait before the next check
         self.proved = False                 # the checks since the takeover prove that the error is under the limit
         self.due = 0.0                      # once the error is proved a check is due at 1
+        self.passed = [0, 0, 0.0]           # unsure calls that taught the usual share, those that differed, the CUSUM. See passed_on()
         self.approval = False               # a model that passes its trial waits for approve()
         self.pending = None                 # [threshold, unsure share, answers] of the model that waits
         self._start_shadow()
@@ -282,7 +283,7 @@ class Group:
         self.checks = []
         self.checked = 0   # checks since the takeover
         self.proved = False
-        self.due = 0.0
+        self.due, self.passed = 0.0, [0, 0, 0.0]
         self.live_calls = self.live_unsure = 0
         self._move("live", reason)
 
@@ -321,6 +322,25 @@ class Group:
         # Pure chance leaves long gaps, so each one is 0.5 to 1.5 times the usual. A smaller range gets in step with calls that come in a cycle
         self.due = 0.5 - rng.random()
         return "check"
+
+    def passed_on(self, epoch, wrong):
+        """The result of an unsure call. The app got the big model's answer, so this comparison costs nothing.
+
+        When these answers differ more often than usual the next FEW sure ones are checked. Only those checks can move
+        the calls back. The usual share is learned from PICK unsure calls and again after each alarm.
+        """
+        if self.phase != "live" or epoch != self.epoch or not self.proved or self.live_calls <= FIRST:
+            return
+        seen, differ, score = self.passed
+        if seen < PICK or differ > 0.98 * seen:  # when nearly all differ, as with free text, a change cannot show
+            self.passed = [seen + 1, differ + wrong, 0.0]
+            return
+        usual = max(0.02, differ / seen)
+        odds = ODDS * usual / (1 - usual)
+        self.passed[2] = cusum(score, wrong, usual, odds / (1 + odds))
+        if self.passed[2] >= ALARM:
+            self.burst = max(self.burst, FEW)
+            self.passed = [0, 0, 0.0]
 
     def check(self, epoch, key, wrong):
         """The result of one checked local answer."""

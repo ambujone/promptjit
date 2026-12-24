@@ -24,6 +24,7 @@ from promptjit import demo
 from promptjit.audit import verify
 from promptjit.__main__ import build, no_frugl, on_gpu, warnings_of, words_only
 from promptjit.big import Big, answer_of
+from promptjit.engine import FIRST
 from promptjit.guard import Guard
 from promptjit.proxy import Entry, Handler, LocalServer, Proxy, Settings, serve
 
@@ -1778,6 +1779,24 @@ class OverTheDailySpend(unittest.TestCase):
         self.assertEqual((group.phase, group.checks, group.checked), ("waiting", [], 0))
         self.assertIn("never gave in its trial", group.moves[-1][2])
         self.assertEqual(app.forward.call_count, 1)  # only the call that made the group
+
+
+class UnsureCalls(unittest.TestCase):
+    def test_the_engine_learns_whether_both_answers_were_the_same(self):
+        small = mock.Mock(model="m", version=lambda: "1", ask=lambda request, within: ("a", 0.9, None))
+        store = mock.Mock(groups=dict, imported_groups=dict, imported=lambda group=None: [])
+        proxy = Proxy(None, store, [], Settings("all", "", 0.05, Guard({"allowed": ["a", "b"]}), "m", None), lambda folder: small, hot_after=0)
+        replies = iter(["a", "a", "b", "a", None])  # the last call gets no answer
+        app = mock.Mock(forward=lambda method, path, body, request=None, noted=None: noted(200, next(replies), "big", None))
+        body = json.dumps(dict(messages=[dict(role="system", content=SYSTEM), dict(role="user", content="a")])).encode()
+        proxy.chat(body, {}, app)  # makes the group
+        proxy.shadows.shutdown(wait=True)
+        group = next(iter(proxy.entries.values())).group
+        group.go_live(0.5, 0.9)
+        group.proved, group.live_calls = True, FIRST
+        for _ in range(4):
+            proxy.chat(body, {}, app)
+        self.assertEqual((group.phase, group.passed, group.checked), ("live", [3, 1, 0.0], 0))
 
 
 class WaitForTheSmallModel(unittest.TestCase):
