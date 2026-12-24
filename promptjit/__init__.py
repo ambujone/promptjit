@@ -2,7 +2,7 @@
 import os
 import sys
 
-__version__ = "0.3.5"  # the same as in pyproject.toml
+__version__ = "0.3.6"  # the same as in pyproject.toml
 
 # How the user started it, for the commands in messages: from a clone or installed.
 COMMAND = "promptjit" if os.path.basename(sys.argv[0]) == "promptjit" else "python3 -m promptjit"
