@@ -150,8 +150,6 @@ class Entry:
         self.unwritten = (state or {}).get("unwritten", [])  # the numbers of the versions whose report is not written yet
         self.reports_due = bool(self.unwritten)
         self.since = (state or {}).get("since")  # the call number and the costs at the last change of phase
-        if self.since and set(self.since["costs"]) != set(savings.EMPTY):  # from an older promptjit, so the count starts again
-            self.since = None
         self.mark_phase()
 
     def load(self, new_local):
