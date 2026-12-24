@@ -43,8 +43,6 @@ class Claude(http.server.BaseHTTPRequestHandler):
         text = request["messages"][-1]["content"]
         text = text if isinstance(text, str) else "".join(p["text"] for p in text)
         if self.path == "/v1/chat/completions":
-            if "limited" in text:
-                return self.send(429, dict(error=dict(message="slow down")))
             usage = dict(prompt_tokens=FIXED + REST, completion_tokens=10, total_tokens=FIXED + REST + 10)
             if request.get("stream"):
                 chunks = [dict(id="msg_o", model=request["model"], choices=[dict(index=0, delta=d, finish_reason=e)])
