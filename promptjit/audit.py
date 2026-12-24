@@ -30,7 +30,7 @@ class Audit:
                 f.write(b"\n")
 
     def write(self, event, **fields):
-        """Adds one line and returns it as a dict. A line that had to wait brings its own `time`."""
+        """Adds one line. A line that had to wait brings its own `time`."""
         with self.lock:
             entry = dict(dict(time=time.time(), event=event), **fields, prev=self.last)
             line = json.dumps(entry)
@@ -44,7 +44,6 @@ class Audit:
                 os.truncate(self.path, size)  # a full disk must not leave half a line
                 raise
             self.last = digest(line)
-            return entry
 
     def last_settings(self):
         """The settings in the latest "settings" line, or None."""
