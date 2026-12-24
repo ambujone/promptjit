@@ -82,8 +82,7 @@ def serve(port):
     return LocalServer(("127.0.0.1", port), Page)
 
 
-def main(args=None):
-    args = sys.argv[1:] if args is None else args
+def main(args):
     if len(args) > 1 or not (args or ["0"])[0].isdigit():
         sys.exit(f"usage: {COMMAND} demo [port]")
     port = int((args or [8401])[0])
@@ -97,7 +96,3 @@ def main(args=None):
         server.serve_forever()
     except KeyboardInterrupt:
         pass
-
-
-if __name__ == "__main__":
-    main()
