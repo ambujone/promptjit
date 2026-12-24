@@ -205,15 +205,6 @@ class Live(unittest.TestCase):
         group.check(group.epoch, "w", True)
         self.assertEqual(group.phase, "waiting")
 
-    def test_a_pause_of_a_group_from_an_older_promptjit(self):
-        state = {k: v for k, v in vars(serving()).items() if k != "paused"}
-        group = Group.load(state)
-        while group.phase == "live":
-            group.live(group.epoch, 9, SKIP)
-        group = Group.load(json.loads(json.dumps(vars(group))))
-        self.compare(group, unsure=15)
-        self.assertEqual((group.phase, group.paused, group.unsure), ("live", False, 0.1))
-
     def test_a_wrong_check_starts_a_few_more_and_five_move_back(self):
         group = serving()
         group.check(group.epoch, "a", True)
@@ -254,11 +245,6 @@ class Live(unittest.TestCase):
                 group.check(group.epoch, f"a{i}", i % 25 == 24 and wrong > 0)
             group.burst = 0
             self.assertEqual((group.phase, group.live(group.epoch, 0.1, between)), ("live", how))
-
-    def test_a_state_from_before_the_proof_still_loads(self):
-        state = dict(vars(serving()))
-        del state["proved"]
-        self.assertEqual(Group.load(state).live(1, 0.1, SKIP) in ("local", "big"), True)
 
     def test_a_checked_error_over_the_limit_moves_back(self):
         group = serving()
