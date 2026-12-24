@@ -1317,9 +1317,11 @@ class Handler(BaseHTTPRequestHandler):
     def over_spend(self):
         spend = self.proxy.spend
         wait = spend.seconds_left()
+        # Anthropic's client sleeps as long as Retry-After says, which is up to a day here, unless it is told not to try again
+        stop = {"x-should-retry": "false"} if self.path.startswith(messages.PATH) else {}
         self.error(429, f"promptjit spent its ${spend.most:,.2f} for the big model today. It calls the big model again at 00:00 UTC "
                         f"in {wait} seconds. Until then only a small model that serves answers the calls that it is sure of",
-                   "insufficient_quota", "daily_spend_limit", {"Retry-After": str(wait)})
+                   "insufficient_quota", "daily_spend_limit", {"Retry-After": str(wait), **stop})
 
     def forward(self, method, path, body, request=None, noted=None):
         """Passes the request to the big model and its reply back unchanged.

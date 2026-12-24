@@ -11,6 +11,7 @@ import subprocess
 import sys
 import time
 import unittest
+from unittest import mock
 
 from promptjit import messages, prompts
 from promptjit.big import answer_of
@@ -305,6 +306,8 @@ class OverHttp(MessagesTest):
         self.assertEqual(self.send(call(tools=[TOOL]))[0], 200)
         status, headers, body = self.send(call())
         self.assertEqual((status, json.loads(body)["error"]["type"], "Retry-After" in headers), (429, "rate_limit_error", True))
+        self.assertEqual(headers["x-should-retry"], "false")
+
     def test_a_check_that_is_cut_off_is_paid_too(self):
         self.start(big_model=dict(self.big_config(), price=dict(input=1, output=1)), spend_per_day=100)
         self.take_over()
@@ -377,6 +380,13 @@ class RealClient(MessagesTest):
                 self.assertEqual((raised.exception.status_code, raised.exception.body["type"]), (status, "error"))
         with self.assertRaises(self.anthropic.APIError):
             self.stream(**call("a breaks"))
+
+    def test_the_client_does_not_sleep_until_midnight(self):
+        self.start(big_model=dict(self.big_config(), price=dict(input=4000, output=20000)), spend_per_day=0.01)
+        self.client.messages.create(**call())
+        with mock.patch("time.sleep") as sleep, self.assertRaises(self.anthropic.RateLimitError):
+            self.client.with_options(max_retries=2).messages.create(**call())
+        sleep.assert_not_called()
 
     def test_tools_and_images_work_as_before(self):
         self.start()
