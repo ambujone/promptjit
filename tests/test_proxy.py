@@ -459,6 +459,19 @@ class Compiling(ProxyTest):
         self.wait(note)  # the call is logged after its answer
         self.assertEqual(note(), "the local server answered 400: the messages take 300 tokens with the chat template, and the model reads at most 255")
 
+    def test_an_old_frugl_with_a_model_from_the_config_is_named(self):
+        self.start()
+        for i in range(12):  # frugl prints a line for each request after its answer
+            self.assertEqual(self.answer(self.word(i) + " old frugl"), (self.word(i).split()[0], False))
+        said = lambda: self.status()["local_servers"][self.model]["last_line"]
+        self.wait(lambda: "use a newer one" in said())
+        self.answer("another old frugl")
+        time.sleep(0.2)
+        self.assertEqual(said(), "this frugl gives no token probabilities, use a newer one")
+        self.process.terminate()
+        printed, self.process = self.process.communicate(timeout=15)[0], None
+        self.assertEqual(printed.count(f"the small model in {self.model} cannot answer: this frugl gives no token probabilities"), 1)
+
     def test_a_slow_local_server(self):
         self.start()
         self.take_over()

@@ -873,7 +873,7 @@ The dashboard is at http://127.0.0.1:8400. `GET /status` returns the same state 
 | `ungrouped_calls` | calls since the start that have no fixed prompt or need tools, images or several answers. They always go to the big model |
 | `changing_prompts` | `calls` whose system prompt is hardly ever used again and a `note` on what to change, or `null`. It shows when these are more than half of the calls |
 | `private_calls` | calls since the start that were private. They always go to the big model and nothing else of them is kept |
-| `local_servers` | for each model folder: `running` and the `last_line` that frugl printed |
+| `local_servers` | for each model folder: `running` and the `last_line` that frugl printed, or that it is too old |
 | `groups` | one entry for each prompt, the busiest at the top |
 | `savings` | the estimate for all groups together, with the `price` and `local_cost_per_hour` from the config. See below |
 

@@ -110,6 +110,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
+        print("request 1: 1 token", flush=True)  # as frugl serve prints one for each
 
 
 class Server(http.server.ThreadingHTTPServer):
