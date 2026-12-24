@@ -186,8 +186,17 @@ def words_only(config):
     return dict(config, train={k: v for k, v in config["train"].items() if k not in ("base", "after", "args")})
 
 
-def build(config, folder, admins=()):
-    """Returns the proxy with its local servers started. Paths in the config are relative to `folder`. admins: for the audit log."""
+def base_of(config, folder):
+    """The full path of the base model that the config names, or None."""
+    base = (config.get("train") or {}).get("base")
+    return base and os.path.realpath(os.path.join(folder, os.path.expanduser(base)))
+
+
+def build(config, folder, admins=(), base=None):
+    """Returns the proxy with its local servers started. Paths in the config are relative to `folder`. admins: for the audit log.
+
+    base: the base model of the config, which stays also when this computer cannot train with it.
+    """
     path = lambda p: os.path.join(folder, os.path.expanduser(p))
     known(config, KEYS, "the config")
     big = config.get("big_model", {})
@@ -259,6 +268,7 @@ def build(config, folder, admins=()):
     proxy = Proxy(upstream, store, settings, Settings(None, "", limit, Guard(), None, None), new_local, config.get("hot_after", 50),
                   big["model"], trainer, None if train is None else (after_of(config), train.get("again_after", 500)), price=price, hourly=hourly,
                   spend_per_day=spend, redactor=redactor, keep_days=keep_days, state_dir=state_dir, manual=manual, own=own,
+                  base=base or base_of(config, folder),
                   word_trainer=None if train is None else WordTrainer(state_dir, [key_env or ""]))
     proxy.note_settings(dict(policy(config, manual, redactor), **({"admins": admins} if admins else {})))
     return proxy
@@ -493,8 +503,8 @@ def delete_person(config, folder, person, sure):
         lost = {path for path in trained_folders(config, models, None, states) if versions.MADE.search(path)}
         lost -= {path for name in states for path in made_for(config, state_dir, name, states)}
         gone |= {path for path in lost if (calls or listed(path, person, holds)) and os.path.realpath(path) not in brought(states)}
-        used = [g["model"] for g in config.get("groups", []) if g.get("model")
-                and os.path.realpath(os.path.join(folder, os.path.expanduser(g["model"]))) in map(os.path.realpath, gone)]
+        used = [model for model in [*(g.get("model") for g in config.get("groups", [])), (config.get("train") or {}).get("base")] if model
+                and os.path.realpath(os.path.join(folder, os.path.expanduser(model))) in map(os.path.realpath, gone)]
         if used:
             raise ValueError(f"the model {used[0]} in your config may have learned from these calls. Take it out of the config and run this again. "
                              "Nothing was deleted")
@@ -808,7 +818,7 @@ def main():
             except json.JSONDecodeError as e:
                 raise ValueError(f"{args[0]} is not JSON: {e}") from None
         folder = os.path.dirname(os.path.abspath(args[0]))
-        why = no_frugl(config)
+        whole, why = config, no_frugl(config)  # whole: with the base model, which stays also when nothing here can train with it
         if why:  # a training with frugl would fail after the calls are collected
             config = words_only(config)
         if command == "import":
@@ -816,7 +826,7 @@ def main():
         if command == "audit":
             return check_audit(config, folder, args[2:])
         if command == "delete":
-            return delete(config, folder, args[2:])
+            return delete(whole, folder, args[2:])
         if command:
             return control(host, config.get("port", 8400), command, args[2:])
         if keep_days is not None:
@@ -824,7 +834,7 @@ def main():
         if mode is not None:
             config["approve"] = mode
         access = access_of(config, folder, host, no_auth)
-        proxy = build(config, folder, access.admins)
+        proxy = build(config, folder, access.admins, base_of(whole, folder))
     except FileNotFoundError as e:
         sys.exit(f"promptjit: there is no file {e.filename}" + (
             f". Go to its folder, name your config before the command or make one with: {COMMAND} new ADDRESS MODEL" if e.filename == CONFIG else ""))

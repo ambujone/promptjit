@@ -26,7 +26,7 @@ class Retention(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
         self.state = os.path.join(self.folder.name, "state")
-        self.groups = [dict(name="sorting", match="Sort the")]
+        self.groups, self.config = [dict(name="sorting", match="Sort the")], {}
 
     def tearDown(self):
         self.folder.cleanup()
@@ -83,7 +83,7 @@ class Retention(unittest.TestCase):
     def delete(self, *args, answer=""):
         config = os.path.join(self.folder.name, "config.json")
         with open(config, "w") as f:
-            json.dump(dict(state_dir="state", groups=self.groups), f)
+            json.dump(dict(state_dir="state", groups=self.groups, **self.config), f)
         done = subprocess.run([sys.executable, "-m", "promptjit", config, "delete", *args], cwd=os.path.dirname(HERE),
                               input=answer, capture_output=True, text=True)
         return done.stdout + done.stderr
@@ -321,6 +321,10 @@ class Retention(unittest.TestCase):
         self.groups = [dict(name="sorting", match="Sort the"), dict(match="Other", model=folder)]
         said = self.delete("--person", "Zoe Quill", "--yes")
         self.assertRegex(said, "Take it out of the config and run this again. Nothing was deleted")
+        self.assertIn(b"Zoe Quill", self.everything())
+        self.assertTrue(os.path.isdir(folder))
+        self.groups, self.config = self.groups[:1], dict(train=dict(base="state/models/sorting-v1-20261201-101010"))
+        self.assertRegex(self.delete("--person", "Zoe Quill", "--yes"), "Take it out of the config and run this again. Nothing was deleted")
         self.assertIn(b"Zoe Quill", self.everything())
         self.assertTrue(os.path.isdir(folder))
 
