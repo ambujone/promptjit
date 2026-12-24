@@ -4,14 +4,13 @@ For the person who has to say yes before a team puts promptjit in front of a pro
 
 ## A config for one prompt
 
-It keeps the calls of one prompt and no other. A person has to approve each tiny AI. Old text and the models that learned from it go after 90 days.
+It keeps the calls of one prompt and no other. A person has to approve each tiny AI.
 
 ```json
 {
   "big_model": {"base_url": "https://api.openai.com/v1", "model": "gpt-4o-mini", "key_env": "BIG_MODEL_API_KEY"},
   "train": {},
   "approve": "manual",
-  "keep_days": 90,
   "team_keys": "teams.txt",
   "groups": [
     {"name": "pilot", "match": "words from the system prompt of the pilot"},
@@ -21,6 +20,8 @@ It keeps the calls of one prompt and no other. A person has to approve each tiny
 ```
 
 The first group that fits counts, so the last one must stay last. Make [`teams.txt`](../README.md#share-it-with-a-team) with one `admin`.
+
+Two things are optional and off until you use them. `"keep_days": 90` in the config removes the text of calls after 90 days with each tiny AI that learned from it, which [costs savings](../README.md#what-promptjit-keeps) because the big AI answers until a new one has passed its trial. `delete --person` removes one person when you type it.
 
 ## Answers
 

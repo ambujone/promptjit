@@ -82,7 +82,7 @@ Then `promptjit my-config.json models` shows which version serves.
 
 We tested both kinds of copy on a Mac with a trained stand-in model: it served again at once, the log was whole and `audit verify` found no gap. We have not tested it on Linux or with a Docker volume.
 
-A backup holds your prompts and answers. Protect it like the folder. `delete` and `keep_days` do not reach it.
+A backup holds your prompts and answers. Protect it like the folder. `delete` does not reach it.
 
 ## Upgrade
 
@@ -197,7 +197,7 @@ No call failed. In this test up to four calls waited for the small model and the
 
 Now a call waits as long as the small model would still answer before the big model usually does, so a slow big model leaves more calls to the small one. With the stand-in small model of the tests at 0.1 s a call and a made-up big model of 1 s all 8 of 8 calls at once got the small model. Before 4 went to the big model. A group with `"no_hurry": true` lets every call wait, for work such as jobs at night.
 
-The log grew by about 1.7 KB for each call with a prompt of 1,200 characters. `keep_days` removes old text.
+The log grew by about 1.7 KB for each call with a prompt of 1,200 characters.
 
 ## What to plan for
 

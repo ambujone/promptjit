@@ -658,7 +658,7 @@ One training runs at a time and the app is served meanwhile. After a move back t
 
 `small_system` is a shorter system prompt for the small model, in training and later. A long list of rules makes each step slower and the small model learns the task from the answers. Without it the small model gets the same text as the big one.
 
-Old model folders stay on the disk unless you set [`keep_days`](#what-promptjit-keeps). Delete them when you do not need them. If you delete the one in use promptjit goes back to `model` from the config at the next start. A [rollback](#control-which-model-serves) needs the folder of the model that it goes back to.
+Old model folders stay on the disk. Delete them when you do not need them. If you delete the one in use promptjit goes back to `model` from the config at the next start. A [rollback](#control-which-model-serves) needs the folder of the model that it goes back to.
 
 ## Control which model serves
 
@@ -779,7 +779,7 @@ If it saves nothing or loses money the dashboard says so. Every number is an est
 
 ## What promptjit keeps
 
-promptjit keeps the calls of each group in `~/.promptjit/calls.db` to train the small model and to show the numbers. By default the text of the calls and the models stay until you delete them and `--keep-days 30` removes the text after 30 days with each model that learned from it. Only your user can read the file. Your API key is never written there.
+promptjit keeps the calls of each group in `~/.promptjit/calls.db` to train the small model and to show the numbers. The text of the calls and the models stay until you delete them. `--keep-days` and `delete --person` below are optional and off until you use them. Only your user can read the file. Your API key is never written there.
 
 **Redaction.** Before a call is written promptjit replaces these with placeholders such as `[EMAIL_1]`. This is on by default.
 
