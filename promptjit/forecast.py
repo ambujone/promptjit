@@ -83,7 +83,7 @@ class Words:
         return self.labels[best], 1 - chances[best]
 
 
-def forecast(answers, limit=LIMIT):
+def forecast(answers):
     """dict(asked, taken, rate) for {key: (message, answer)} of one prompt, or None when old answers cannot tell.
 
     The threshold is picked on one half of the answers kept aside and counted on the other half, and the other way round.
@@ -100,7 +100,7 @@ def forecast(answers, limit=LIMIT):
         samples.append((key, doubt, not same(guess, answer)))
     halves, taken = (samples[::2], samples[1::2]), []
     for pick, count in (halves, halves[::-1]):
-        threshold = Group(limit).pick(pick)
+        threshold = Group(LIMIT).pick(pick)
         if threshold is not None:
             taken += [(key, wrong) for key, doubt, wrong in count if doubt <= threshold]
     return dict(asked=held, taken=len(taken), rate=Tally(taken).rate)
