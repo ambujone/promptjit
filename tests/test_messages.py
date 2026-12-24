@@ -62,7 +62,7 @@ class MessagesHandler(BigHandler):
         blocks = [dict(type="thinking", thinking="", signature="s"), dict(type="text", text=answer[:2]), dict(type="text", text=answer[2:])]
         if request.get("tools"):
             blocks, end = [dict(type="tool_use", id="t1", name="look", input=dict(a=1))], "tool_use"
-        usage = dict(input_tokens=7, cache_read_input_tokens=30, cache_creation_input_tokens=3, output_tokens=4)
+        usage = dict(input_tokens=7, cache_read_input_tokens=30, cache_creation_input_tokens=3, output_tokens=10 ** 9 if "cut" in text else 4)
         head = dict(id="msg_1", type="message", role="assistant", model="claude-real", stop_sequence=None)
         if not request.get("stream"):
             return self.send(200, json.dumps(dict(head, content=blocks, stop_reason=end, usage=usage)).encode(),
@@ -167,6 +167,9 @@ class MessagesTest(ProxyTest):
         super().setUp()
         self.big.RequestHandlerClass = MessagesHandler
 
+    def big_config(self):
+        return dict(base_url=f"http://127.0.0.1:{self.big.server_port}/inference/v1", model="auto", key_env="BIG_KEY", timeout=1)
+
     def send(self, request, path="/v1/messages", **headers):
         body = request if isinstance(request, bytes) else json.dumps(request).encode()
         return self.http("POST", path, body, {"anthropic-version": "2023-06-01", **{k.replace("_", "-"): v for k, v in headers.items()}})
@@ -205,9 +208,6 @@ class OverHttp(MessagesTest):
             self.send(call(system=[dict(type="text", text=SYSTEM, cache_control=MARK)], **more))
         found = self.rows("SELECT served, model, status, answer, prompt_tokens, completion_tokens, guessed FROM calls")
         self.assertEqual(found, [("big", "claude-real", 200, "card", 40, 4, 0)] * 2)
-
-    def big_config(self):
-        return dict(base_url=f"http://127.0.0.1:{self.big.server_port}/inference/v1", model="auto", key_env="BIG_KEY", timeout=1)
 
     def test_takeover_checks_and_move_back(self):
         self.start()
@@ -305,6 +305,12 @@ class OverHttp(MessagesTest):
         self.assertEqual(self.send(call(tools=[TOOL]))[0], 200)
         status, headers, body = self.send(call())
         self.assertEqual((status, json.loads(body)["error"]["type"], "Retry-After" in headers), (429, "rate_limit_error", True))
+    def test_a_check_that_is_cut_off_is_paid_too(self):
+        self.start(big_model=dict(self.big_config(), price=dict(input=1, output=1)), spend_per_day=100)
+        self.take_over()
+        while not any(b"next cut" in sent for _, _, sent in list(self.big.seen)):
+            self.assertTrue(self.answer("next cut")[1])
+        self.wait(lambda: self.send(call(tools=[TOOL]))[0] == 429)
 
     def test_an_app_that_hangs_up_has_made_a_call(self):
         self.start()
