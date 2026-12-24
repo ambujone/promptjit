@@ -1521,10 +1521,9 @@ class Config(unittest.TestCase):
                 self.assertEqual(on_gpu(["--backend", "c"]), ["--backend", "c"])
 
     def test_the_address_of_the_example_is_refused(self):
-        for name in ("train.json", "log-only.json"):
-            with open(os.path.join(os.path.dirname(HERE), "examples", name)) as f:
-                with self.assertRaisesRegex(ValueError, "base_url in the config is still the made-up one"):
-                    build(json.load(f), "")
+        with open(os.path.join(os.path.dirname(HERE), "examples", "train.json")) as f:
+            with self.assertRaisesRegex(ValueError, "base_url in the config is still the made-up one"):
+                build(json.load(f), "")
 
     def test_a_missing_key_and_a_missing_nvcc_are_named_at_the_start(self):
         config = dict(big_model=dict(key_env="NO_SUCH_KEY"), train=dict(base="base"), frugl_args=["--backend", "cuda"])

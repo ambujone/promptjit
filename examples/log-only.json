@@ -1,8 +1,0 @@
-{
-  "port": 8400,
-  "big_model": {
-    "base_url": "https://api.example.com/v1",
-    "model": "the-big-model",
-    "key_env": "BIG_MODEL_API_KEY"
-  }
-}
