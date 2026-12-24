@@ -411,7 +411,8 @@ class Command(Files):
 
     def test_no_file_a_missing_one_and_a_folder(self):
         self.assertIn("give a file with old calls, such as: python3 -m promptjit check calls.jsonl", self.fails())
-        self.assertEqual(self.fails("/no/calls.jsonl"), "promptjit: there is no file /no/calls.jsonl\n")
+        self.assertEqual(self.fails("/no/calls.jsonl"), "promptjit: there is no file /no/calls.jsonl. Give the path of your own log. "
+                                                        "Or try made-up calls: python3 -m promptjit check --sample\n")
         self.assertEqual(self.fails(self.folder.name), f"promptjit: {self.folder.name} is a folder. Give a file in it\n")
 
     def test_the_sample_can_train_and_is_called_made_up(self):
