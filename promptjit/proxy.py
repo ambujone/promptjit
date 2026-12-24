@@ -321,7 +321,7 @@ class Proxy:
         for name, (fixed, state) in found.items():
             answered = {key for key, _, _ in store.answers(name, own, self._since())} if word_trainer else ()
             self.entries[name] = self._entry(name, fixed, state, answered, store.totals(name))
-        for entry in self.entries.values():  # an older promptjit kept the keys and labels as they were
+        for entry in self.entries.values():  # the user may have added a pattern since they were saved
             entry.shapes = list(dict.fromkeys(unnumbered(self.redactor.start().text(s)) for s in entry.shapes))
             labels, entry.group.answers = entry.group.answers, {}
             for old, calls in labels.items():
