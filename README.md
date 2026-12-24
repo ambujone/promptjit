@@ -57,7 +57,7 @@ pip install promptjit
 Or check your old logs with [Docker](#run-it-in-docker) and install nothing:
 
 ```
-docker run --rm --network none -v "$PWD:/logs:ro" ghcr.io/ambujone/promptjit check /logs/calls.jsonl
+docker run --rm --network none -u "$(id -u)" -v "$PWD:/logs:ro" ghcr.io/ambujone/promptjit check /logs/calls.jsonl
 ```
 
 Or use [Homebrew](https://brew.sh). It also works where `pip` is not found or says `externally-managed-environment`:
@@ -621,7 +621,7 @@ curl http://127.0.0.1:8400/v1/chat/completions -H "Authorization: Bearer $APP_KE
 The same image checks old logs with no network:
 
 ```
-docker run --rm --network none -v "$PWD:/logs:ro" ghcr.io/ambujone/promptjit check /logs/calls.jsonl
+docker run --rm --network none -u "$(id -u)" -v "$PWD:/logs:ro" ghcr.io/ambujone/promptjit check /logs/calls.jsonl
 ```
 
 To build the image yourself get this repo and write `promptjit` where the commands above say `ghcr.io/ambujone/promptjit`:
