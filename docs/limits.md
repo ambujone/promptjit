@@ -8,6 +8,7 @@ You get the most from promptjit when you know where its edges are. This page has
 - An error that grows slowly is noticed late. A model that goes from 3% to 10% wrong while sure of itself needs about 330 calls (median) and often more.
 - The alarm levels were measured with a limit of 5%. The config takes 1% to 20%.
 - The small model always answers with temperature 0.
+- Numbers and dates in a system prompt do not make a new group, so a small model that learned on Friday also answers on Saturday. If the right answer depends on today's date put the date in the user message or make the group [`private`](../README.md#what-promptjit-keeps).
 - An answer of the big model that was cut off by `max_tokens` is not used for training or checks.
 - During a training the calls go on. frugl then needs memory for training and for serving at the same time.
 - Each trained group runs its own `frugl serve`. Many groups need much memory.
