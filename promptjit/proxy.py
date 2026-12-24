@@ -835,7 +835,7 @@ class Proxy:
         took = time.monotonic() - started
         unusable = answer is not None and entry.settings.guard.misfit(request["messages"], answer)
         wrong = answer is not None and not entry.settings.guard.same(request["messages"], small, answer)
-        paid = (savings.tokens(usage, request["messages"], answer), savings.cost_of(usage), savings.cached(usage)) if answer is not None else ()
+        paid = (savings.tokens(usage, request["messages"], answer), savings.cost_of(usage), savings.cached(usage)) if status == 200 else ()
         with self.lock:
             self._paid(held, *paid)
             entry.big_reply(status, answer, model, unusable)
