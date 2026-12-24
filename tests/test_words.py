@@ -338,6 +338,38 @@ class WithoutFrugl(Sorting):
         self.assertEqual(self.cli("approve").returncode, 0)
         self.assertGreater(self.send(460, 480), 15)
 
+    def kept(self):
+        """{path: bytes} of every file that promptjit wrote."""
+        found = {}
+        for root, _, names in os.walk(os.path.join(self.folder.name, "state")):
+            for path in (os.path.join(root, name) for name in names):
+                with open(path, "rb") as f:
+                    found[path] = f.read()
+        return found
+
+    def test_a_model_that_learned_from_a_deleted_person_goes_and_a_new_one_learns(self):
+        name = lambda i: f"{self.message(i)}{' for zoe quill' if i in (3, 6, 9) else ''}"
+        self.start()
+        self.send(0, 310, name)
+        self.ends()
+        self.send(310, 460)
+        self.assertEqual(self.group()["phase"], "live")
+        self.stop()
+        self.assertIn(b"zoe", b"".join(self.kept().values()))
+        self.assertIn("Removed the text of 3 calls and 1 tiny AI.", self.cli("delete", "--person", "Zoe Quill", "--yes").stdout)
+        for path, data in self.kept().items():
+            self.assertNotIn(b"zoe", data.lower(), path)
+        self.start()
+        self.assertEqual((self.group()["phase"], self.group()["model"]), ("waiting", None))
+        self.assertEqual(self.send(460, 461), 0)  # the big model answers and enough messages are left
+        self.ends()
+        self.send(461, 615)
+        self.assertEqual((self.group()["phase"], self.group()["version"]), ("live", 2))
+        self.assertIn("no earlier version served", self.cli("rollback").stderr)  # version 1 is deleted
+        self.stop()
+        for path, data in self.kept().items():
+            self.assertNotIn(b"zoe", data.lower(), path)
+
     def import_old(self, answer):
         """2,000 old calls of the app with these answers."""
         self.start()
