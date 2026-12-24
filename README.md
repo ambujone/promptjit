@@ -19,7 +19,7 @@ You have no log at hand? `promptjit check --sample` shows it on made-up calls. T
 
 **[Quickstarts](#quickstarts)** · **[Questions before a pilot](#questions-before-a-pilot)** · **[See what you lose without it](https://ambujone.github.io/promptjit/#bill)** · [Watch the work move](https://ambujone.github.io/promptjit/#demo) · [Try it on Hugging Face](https://huggingface.co/spaces/ambuj1/cut-your-ai-bill) · [Check your old logs](#check-your-old-logs) · [Train it on your own records](#train-it-on-your-own-records) · [Use it with your app](#use-it-with-your-app) · [Run it for your team](https://github.com/ambujone/promptjit/blob/main/docs/production.md)
 
-<img src="https://raw.githubusercontent.com/ambujone/frugl/main/docs/favicon.svg" height="24" align="absmiddle" alt=""> **An add-on for [frugl](https://github.com/ambujone/frugl).** frugl trains the tiny AI and runs it on your computer. promptjit decides which calls it gets.
+<img src="https://raw.githubusercontent.com/ambujone/frugl/main/docs/favicon.svg" height="24" align="absmiddle" alt=""> **promptjit is an add-on for [frugl](https://github.com/ambujone/frugl).** frugl trains your tiny AI and runs it on your computer. It trained all 1.2 billion weights of a Llama on a laptop with no fan. [See what else you can do with it](#meet-frugl).
 
 [![tests](https://github.com/ambujone/promptjit/actions/workflows/tests.yml/badge.svg)](https://github.com/ambujone/promptjit/actions/workflows/tests.yml)
 
@@ -44,7 +44,23 @@ These are examples on real public data and not customers. The bills are one live
 
 The $10,560 is an example: $2,000 a month for 12 months with 80% of it the same type of task and 55% saved on that part as in the receipts test. [Put in your own bill](https://ambujone.github.io/promptjit/#bill).
 
-**On this page:** [Quickstarts](#quickstarts) · [Questions before a pilot](#questions-before-a-pilot) · [How it works](#how-it-works) · [Set it up](#use-it-with-your-app) · [Claude](#use-it-with-claude) · [LiteLLM](#use-it-with-litellm) · [Teams](#share-it-with-a-team) · [Docker](#run-it-in-docker) · [Approve and roll back](#control-which-model-serves) · [Savings](#what-it-saves) · [Privacy](#what-promptjit-keeps) · [Status and metrics](#status) · [Tests](https://github.com/ambujone/promptjit/blob/main/docs/results.md) · [Good to know](#good-to-know)
+### Meet frugl
+
+**Your tiny AI comes from [frugl](https://github.com/ambujone/frugl), a free programming language and compiler for building LLMs.** promptjit decides which calls your tiny AI gets. frugl does the rest and you can use it for much more:
+
+- **Train a Llama on a laptop with no fan.** You can train all 1.2 billion weights of Llama 3.2 1B on a MacBook Air with 16 GB. frugl cut the training step from 15.40 GiB to 8.25 GiB. [The run](https://github.com/ambujone/frugl/blob/main/docs/guide.md#llama-32-1b-from-hugging-face)
+- **Pay $0 a call for a million receipts.** Claude Opus costs about $9,000 for them at list price without discounts. A tiny AI on a laptop got 154 of 187 fully right and Opus got 169. [Check every answer](https://ambujone.github.io/frugl/receipts.html)
+- **Go from 0 to 26 of 31 right in 8 minutes.** You give it a spreadsheet and click. It ran on 8 processor cores with no GPU. [Watch it](https://ambujone.github.io/frugl/app.html)
+- **Teach an 8B model on a free GPU.** You can fine-tune Qwen3-8B on a free 16 GB cloud GPU. [How it fits](https://github.com/ambujone/frugl/blob/main/docs/guide.md#qlora)
+- **Use 26% less GPU memory than PyTorch** for the same GPT-2 training step. [The test](https://github.com/ambujone/frugl/blob/main/docs/benchmarks.md#against-pytorch-on-a-tesla-t4)
+- **Make an AI from nothing in 40 seconds** on a MacBook Air. Or [teach one in your browser now](https://ambujone.github.io/frugl/teach.html) with no login and no install.
+
+```
+brew install ambujone/tap/frugl
+frugl app
+```
+
+**On this page:** [Meet frugl](#meet-frugl) · [Quickstarts](#quickstarts) · [Questions before a pilot](#questions-before-a-pilot) · [How it works](#how-it-works) · [Set it up](#use-it-with-your-app) · [Claude](#use-it-with-claude) · [LiteLLM](#use-it-with-litellm) · [Teams](#share-it-with-a-team) · [Docker](#run-it-in-docker) · [Approve and roll back](#control-which-model-serves) · [Savings](#what-it-saves) · [Privacy](#what-promptjit-keeps) · [Status and metrics](#status) · [Tests](https://github.com/ambujone/promptjit/blob/main/docs/results.md) · [Good to know](#good-to-know)
 
 ## Quickstarts
 
