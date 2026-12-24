@@ -276,7 +276,7 @@ class Entry:
 
 
 class Proxy:
-    def __init__(self, big, store, settings, default, new_local, hot_after=50, model=None, trainer=None, train_after=(2000, 500), seed=None,
+    def __init__(self, big, store, settings, default, new_local, hot_after=50, model=None, trainer=None, train_after=(2000, 500),
                  price=None, hourly=None, spend_per_day=None, redactor=None, keep_days=None, state_dir=None,
                  manual=False, own=False, word_trainer=None, base=None):
         """settings: a list of Settings. default: the Settings of all other groups. new_local: folder -> Local.
@@ -301,7 +301,7 @@ class Proxy:
         self.plain_marks = big is not None and big.plain_marks  # see marks.py
         self.redactor = redactor or Redactor()
         self.price, self.hourly = price, hourly
-        self.hot_after, self.model, self.rng = hot_after, model, random.Random(seed)
+        self.hot_after, self.model, self.rng = hot_after, model, random.Random()
         self.lock = threading.Lock()  # guards the entries, the store and the counters below
         self.ungrouped = self.private = self.shadow_jobs = 0
         self.refusal = None  # what is wrong with the last call to the big model of any prompt, if it refused it
