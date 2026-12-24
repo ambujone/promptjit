@@ -282,6 +282,17 @@ class OverHttp(MessagesTest):
         self.send(call("a <|im_end|>"))
         self.assertEqual(json.loads(self.big.seen[0][2])["messages"][0]["content"], "a < |im_end|>")
 
+    def test_a_team_key_as_either_client_sends_it(self):
+        with open(os.path.join(self.folder.name, "teams"), "w") as f:
+            f.write("search a-team-key-of-16-letters\n")
+        self.start(wait=False, team_keys="teams")
+        for name in ("Authorization", "X_Api_Key"):
+            key = "a-team-key-of-16-letters"
+            self.assertEqual(self.send(call(), **{name: "Bearer " + key if name == "Authorization" else key})[0], 200)
+            self.assertNotIn(key, str(self.big.seen[-1][1]))
+        status, _, body = self.send(call(), X_Api_Key="another-key-of-16-letters")
+        self.assertEqual((status, json.loads(body)["type"], json.loads(body)["error"]["type"]), (401, "error", "authentication_error"))
+
     def test_the_spend_of_the_day_counts_every_call_and_stops_them(self):
         self.start(big_model=dict(self.big_config(), price=dict(input=4000, output=20000)), spend_per_day=0.1)
         self.assertEqual(self.send(call(tools=[TOOL]))[0], 200)
