@@ -9,6 +9,7 @@ import math
 import os
 import random
 import re
+import shutil
 import socket
 import socketserver
 import sqlite3
@@ -135,18 +136,8 @@ class Entry:
         self.trained = (state or {}).get("trained")  # the folder of the model that promptjit trained
         if self.trained and not os.path.isdir(self.trained):
             self.trained = None
-        model = self.trained or settings.model
-        self.local = new_local(model) if model else None
-        self.files = None  # the files of the model when it was loaded, which name its version
         self.group.hot_after, self.group.limit = hot_after, settings.limit
-        try:
-            found = settings.model_id(self.local)
-            self.files = self.local and self.local.version()
-        except OSError as e:  # the folder or the check is gone, and a call must not be lost for that
-            print(f"promptjit: the model in {model} cannot be read, so the big model answers: {e}", flush=True)
-            self.local = found = None
-        if self.group.model != found:
-            self.group.new_model(found)
+        self.load(new_local)
         self.marked = self.group.mark()
         self.costs = dict(costs or savings.EMPTY)
         self.train_seconds = (state or {}).get("train_seconds", 0.0)  # all trainings together
@@ -162,6 +153,20 @@ class Entry:
         if self.since and set(self.since["costs"]) != set(savings.EMPTY):  # from an older promptjit, so the count starts again
             self.since = None
         self.mark_phase()
+
+    def load(self, new_local):
+        """Takes the model that promptjit trained, or else the one from the config. A model that is new to the group has to prove itself."""
+        model = self.trained or self.settings.model
+        self.local = new_local(model) if model else None
+        self.files = None  # the files of the model when it was loaded, which name its version
+        try:
+            found = self.settings.model_id(self.local)
+            self.files = self.local and self.local.version()
+        except OSError as e:  # the folder or the check is gone, and a call must not be lost for that
+            print(f"promptjit: the model in {model} cannot be read, so the big model answers: {e}", flush=True)
+            self.local = found = None
+        if self.group.model != found:
+            self.group.new_model(found)
 
     def mark_phase(self):
         """Notes the costs at a change of phase, so that the cost now counts the calls after it."""
@@ -281,7 +286,8 @@ class Proxy:
         price: the big model's {"input", "output"} dollars for one million tokens, or None. hourly: the dollars that an hour of the small model costs, or None.
         spend_per_day: the most dollars for the big model in one day (UTC), or None. It needs the price.
         redactor: what it takes out of the text that it keeps. The built-in rules by default.
-        keep_days: the text of older calls is removed at the start and once a day. None keeps it.
+        keep_days: the text of older calls is removed at the start and once a day with the models that learned from them. None keeps it.
+            A training then uses the calls of the last half of these days. So its model can serve for the other half at least.
         state_dir: the folder of the audit log and of the reports on models from the config. Without it neither is written.
         manual: a model that passes its trial waits for approve() instead of serving.
         own: models learn from the user's own records only. The big model's answers are then only compared with theirs.
@@ -290,6 +296,7 @@ class Proxy:
         self.audit = Audit(os.path.join(state_dir, "audit.jsonl")) if state_dir else None
         self.audit_fails = False  # the last line could not be written
         self.reports, self.manual = state_dir and os.path.join(state_dir, "reports"), manual
+        self.models_dir = state_dir and os.path.join(state_dir, "models")
         self.big, self.store, self.settings, self.default = big, store, settings, default
         self.plain_marks = big is not None and big.plain_marks  # see marks.py
         self.redactor = redactor or Redactor()
@@ -306,13 +313,13 @@ class Proxy:
         self.closing = threading.Event()
         self.spend = None if spend_per_day is None else Spend(spend_per_day, store.spent_since(Spend.start_of_today(), price))
         self.entries = {}
+        self.keep = keep_days and keep_days * DAY
         if keep_days:
-            store.forget(time.time() - keep_days * DAY)
-            threading.Thread(target=self._keep, args=(keep_days,), daemon=True).start()
+            store.forget(time.time() - self.keep)
         found = {name: (state["fixed"], state) for name, state in store.groups().items()}
         found.update({name: (prompts.split(json.loads(request))[0], None) for name, request in store.imported_groups().items()})
         for name, (fixed, state) in found.items():
-            answered = {key for key, _, _ in store.answers(name, own)} if word_trainer else ()
+            answered = {key for key, _, _ in store.answers(name, own, self._since())} if word_trainer else ()
             self.entries[name] = self._entry(name, fixed, state, answered, store.totals(name))
         for entry in self.entries.values():  # an older promptjit kept the keys and labels as they were
             entry.shapes = list(dict.fromkeys(unnumbered(self.redactor.start().text(s)) for s in entry.shapes))
@@ -330,21 +337,80 @@ class Proxy:
         for s in settings:
             if s.model and self._unused(s):
                 self._local(s.model)
-
-    def _keep(self, days):
-        """Removes the text of the calls older than `days` once a day. Their answers no longer count for the next training."""
-        while not self.closing.wait(DAY):
+        if keep_days:
             with self.lock:
-                if self.closing.is_set():
-                    return
-                try:
-                    self.store.forget(time.time() - days * DAY)
-                except sqlite3.Error:
-                    traceback.print_exc()  # it tries again the next day
-                    continue
-                if self.word_trainer:
-                    for name, entry in self.entries.items():
-                        entry.answered = {key for key, _, _ in self.store.answers(name, self.own)}
+                folders = self._expire(time.time() - self.keep)
+            self._remove(folders)
+            threading.Thread(target=self._keep, daemon=True).start()
+
+    def _since(self):
+        """The time of the first call of the app that a training uses."""
+        return time.time() - self.keep / 2 if self.keep else 0
+
+    def _expire(self, before):
+        """The models that learned from a call before this time stop. Returns their folders for _remove(). Use it under the lock."""
+        gone, named = set(), {s.model for s in self.settings}  # a model that the config names is the user's
+        for name, entry in self.entries.items():
+            for job in (entry.training, entry.word_training):
+                if job["state"] == "refused" and job.get("ended", 0) < self._since():  # the messages that it counted train no model any more
+                    job.pop("messages", None)
+            folders = {f for f in versions.expired(entry.versions, before, self.store.first(name)) if os.path.realpath(f) not in named}
+            if not folders:
+                continue
+            gone |= folders
+            current = entry.current()
+            if versions.retire(entry.versions, entry.group, current and current["folder"], folders, "it learned from a call older than keep_days",
+                               time.time()):
+                self._moved(name, entry, {})  # while the model is still known
+                entry.trained = None
+                entry.load(self._local)
+                self._add_version(name, entry)
+            if entry.trained is None:  # the next training starts with what is left
+                entry.before_wait = 0
+                entry.training, entry.word_training = (job if job["state"] in (*BUSY, "failed") else dict(state="collecting")
+                                                       for job in (entry.training, entry.word_training))
+            self._save(name, entry)
+        return gone | self._lost()
+
+    def _lost(self):
+        """The folders of trainings that were cut off before their model became a version, once the calls in them can have expired."""
+        models, entries = self.models_dir, self.entries.values()
+        if not models or not os.path.isdir(models) or any(entry.busy() for entry in entries):
+            return set()
+        # By name, since the state folder may have moved. A link is of the user.
+        known = {os.path.basename(v["folder"]) for entry in entries for v in entry.versions if v["status"] != "deleted"}
+        found = {os.path.join(models, f) for f in os.listdir(models) if versions.MADE.search(f) and f not in known}
+        mine = {s.model for s in self.settings}
+        return {f for f in found if not os.path.islink(f) and os.path.realpath(f) not in mine and os.path.getmtime(f) < self._since()}
+
+    def _remove(self, folders):
+        """Deletes the folders of models that stopped, after the calls that they are answering."""
+        self._drop_unused()
+        for folder in folders:
+            shutil.rmtree(folder, ignore_errors=True)
+
+    def _keep(self):
+        while not self.closing.wait(DAY):
+            try:
+                self._forget()
+            except sqlite3.Error:
+                traceback.print_exc()  # it tries again the next day
+
+    def _forget(self):
+        """Removes the text of the calls older than keep_days and the models that learned from them.
+
+        Their answers no longer count for the next training.
+        """
+        before = time.time() - self.keep
+        with self.lock:
+            if self.closing.is_set():
+                return
+            self.store.forget(before)
+            if self.word_trainer:
+                for name, entry in self.entries.items():
+                    entry.answered = {key for key, _, _ in self.store.answers(name, self.own, self._since())}
+            folders = self._expire(before)
+        self._remove(folders)
 
     def _settings(self, fixed):
         return next((s for s in self.settings if s.match in fixed), self.default)
@@ -353,13 +419,7 @@ class Proxy:
         """A group as it was saved, or a new one. Its model gets a version if it has none."""
         entry = Entry(self._settings(fixed), fixed, self.hot_after, self._local, state, answered, costs)
         entry.group.approval = self.manual or entry.held
-        if entry.local and not entry.current():
-            number, source = versions.next_number(entry.versions), "trained" if entry.trained else "config"
-            report = os.path.join(entry.local.model, "report") if entry.trained else self.reports and os.path.join(self.reports, f"{name}-v{number}")
-            version = versions.add(entry.versions, number, entry.local.model, entry.files, source, report)
-            if entry.group.phase in ("pending", "live"):  # from a promptjit that kept no versions
-                versions.moved(version, entry.group.phase, "shadow", "it served before promptjit kept versions", entry.group, time.time())
-            self._changed(entry, version)
+        self._add_version(name, entry)
         for version in entry.versions:  # the files in the folder changed while promptjit was stopped
             if version["status"] == "serving" and version is not entry.current():
                 versions.stop(version, "replaced", "another model took its place" if entry.local else "its files cannot be read", entry.group,
@@ -367,6 +427,16 @@ class Proxy:
                 self._changed(entry, version)
         self._note(name, entry)
         return entry
+
+    def _add_version(self, name, entry):
+        """The model of a group gets a version if it has none."""
+        if entry.local and not entry.current():
+            number, source = versions.next_number(entry.versions), "trained" if entry.trained else "config"
+            report = os.path.join(entry.local.model, "report") if entry.trained else self.reports and os.path.join(self.reports, f"{name}-v{number}")
+            version = versions.add(entry.versions, number, entry.local.model, entry.files, source, report)
+            if entry.group.phase in ("pending", "live"):  # from a promptjit that kept no versions
+                versions.moved(version, entry.group.phase, "shadow", "it served before promptjit kept versions", entry.group, time.time())
+            self._changed(entry, version)
 
     def _name(self, entry):
         """What reports and /models call the group. An older promptjit kept the prompt as it was, so it is redacted here too."""
@@ -837,7 +907,7 @@ class Proxy:
                     raise ValueError(f"version {to} {'never served' if target else 'does not exist'}, so there is nothing to go back to")
             if target is current and group.phase == "live":
                 raise ValueError(f"version {target['version']} serves already")
-            if not os.path.isdir(target["folder"]):
+            if target["status"] == "deleted" or not os.path.isdir(target["folder"]):
                 raise ValueError(f"the folder of version {target['version']} is gone: {target['folder']}")
             reason = f"rolled back to version {target['version']} by hand"
             try:
@@ -920,7 +990,9 @@ class Proxy:
         """Trains a new model, tries it on the held-out calls and swaps it in. Returns how it ended."""
         settings = entry.settings
         with self.lock:
-            rows, shapes, messages = list(self.store.answers(name, self.own)), list(entry.shapes), len(entry.answered)
+            since = self._since()
+            rows, shapes, messages = list(self.store.answers(name, self.own, since)), list(entry.shapes), len(entry.answered)
+            oldest = self.store.oldest(name, self.own, since)
             imported = {key for _, key, _ in self.store.imported(name)}
             own = {key for key, _, _ in self.store.answers(name, own=True)}
         report(state="preparing")
@@ -945,7 +1017,7 @@ class Proxy:
                     aim = AIM  # no threshold is that strict. The trial still has to prove this one
                 good = entry.group.pick(results, aim) is not None
                 made.update(held_out=held_out, imported=sum(key in imported for key, _, _ in rows),
-                            own=sum(key in own for key, _, _ in rows), learn_from="own" if self.own else "all")
+                            own=sum(key in own for key, _, _ in rows), learn_from="own" if self.own else "all", oldest_call=oldest)
                 version = versions.add(entry.versions, number, folder, files, "trained", os.path.join(folder, "report"), training=made)
                 if not good:
                     version.update(status="refused", reason="refused: wrong too often on the held-out messages even when it is sure")

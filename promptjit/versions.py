@@ -44,6 +44,8 @@ def trial(group):
 
 def moved(version, phase, before, reason, group, now):
     """Notes one change of phase of the group while this version is its model."""
+    if version["status"] == "deleted":
+        return
     if before == "live" and phase != "live" and version["served"] and version["served"][-1]["stop"] is None:
         stop(version, "moved back", reason, group, now)
     if phase in ("pending", "live") and before == "shadow":
@@ -63,6 +65,15 @@ def stop(version, status, reason, group, now):
     version.update(status=status, reason=reason)
     if version["served"] and version["served"][-1]["stop"] is None:
         version["served"][-1].update(stop=now, stop_reason=reason, checked=group.report()["checked_error"])
+
+
+def expired(versions, before, first):
+    """The folders of the trained models that learned from a call before a time. first: the time of the group's first call.
+
+    A version of an older promptjit does not say how old its calls were, so its oldest one could be the first.
+    """
+    return {v["folder"] for v in versions if v["source"] == "trained" and v["status"] != "deleted"
+            and ((v["training"] or {}).get("oldest_call") or first or before) < before}
 
 
 def retire(versions, group, trained, folders, reason, now):
