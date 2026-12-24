@@ -76,6 +76,8 @@ Or check your old logs with [Docker](#run-it-in-docker) and install nothing:
 docker run --rm --network none -u "$(id -u)" -v "$PWD:/logs:ro" ghcr.io/ambujone/promptjit check /logs/calls.jsonl
 ```
 
+If it prints a command to run again put the words from `check` on in place of those in the `docker` command.
+
 Or use [Homebrew](https://brew.sh). It also works where `pip` is not found or says `externally-managed-environment`:
 
 ```
