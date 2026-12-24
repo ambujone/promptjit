@@ -365,7 +365,7 @@ def import_logs(config, folder, paths):
     """Loads the answers in old logs into the call log, so that the first training can use them."""
     groups = config.get("groups", [])
     group_of = lambda fixed: next((g for g in groups if g.get("match", "") in fixed), {})
-    broken, private, train, redactor = [], [0], config.get("train"), redactor_of(config, folder)
+    broken, private, redactor = [], [0], redactor_of(config, folder)
     store = store_to_import(config, folder)
     try:
         calls = kept(read(paths, broken), redactor, lambda fixed: flag_of(group_of(fixed), "private"), private)
