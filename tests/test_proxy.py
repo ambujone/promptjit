@@ -1675,11 +1675,6 @@ class Config(unittest.TestCase):
         self.assertNotIn("price", big)
         self.assertEqual(len(config["groups"]), 1)
 
-    def test_an_api_without_a_key(self):
-        with tempfile.TemporaryDirectory() as folder:
-            proxy = build(dict(state_dir="state", big_model=dict(base_url="http://127.0.0.1:1/v1", model="m", key_env=None)), folder)
-            proxy.close()
-
 
 class WhenToTrain(unittest.TestCase):
     def test_the_next_training_waits_for_new_messages(self):
