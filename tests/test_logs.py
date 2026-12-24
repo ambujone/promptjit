@@ -388,6 +388,22 @@ class Forecast(unittest.TestCase):
             self.assertNotEqual(answer, guess)
         self.assertEqual(len(found["differ"]), round(found["rate"] * found["taken"]))
 
+    def test_only_a_person_at_a_terminal_sees_messages(self):
+        rows = self.answers(600, wrong=lambda i: i % 60 == 0)
+        calls = [Call(dict(messages=[dict(role="system", content="Sort."), dict(role="user", content=f"{text}\x1b[2J ada@example.com")]), answer, None, None)
+                 for text, answer in rows.values()]
+        for terminal in (True, False):
+            with mock.patch("sys.stdout") as stdout:
+                stdout.isatty.return_value = terminal
+                out = []
+                check(iter(calls), [], ["calls.jsonl"], out=out.append)
+            text = "\n".join(out)
+            self.assertEqual("Who is right here?" in text, terminal)
+            self.assertEqual("[EMAIL_1]" in text, terminal)
+            self.assertEqual("run this in a terminal" in text, not terminal)
+            self.assertNotIn("ada@", text)
+            self.assertNotIn("\x1b", text)
+
     def test_when_it_cannot_tell(self):
         self.assertIsNone(forecast(self.answers(299)))
         self.assertIsNone(forecast({str(i): (word(i), "about " + word(i)) for i in range(600)}))
@@ -440,6 +456,8 @@ class Command(Files):
         self.assertIn('With "train": {} in the config a word model starts to train by itself at 300.', done.stdout)
         self.assertRegex(done.stdout, r"could take +wrong +tried on +prompt\n +\d+% ")
         self.assertIn("All of this was made-up data", done.stdout)
+        self.assertIn("  1 of 22 differ: Is this product review", done.stdout)
+        self.assertRegex(done.stdout, r"negative +positive +No doubt, the desk lamp as a gift: would buy it again\.")
         self.assertNotIn(" import ", done.stdout)  # nobody should train on it
         self.assertIn("--sample takes no file", self.fails("--sample", "calls.jsonl"))
 

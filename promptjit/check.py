@@ -10,10 +10,12 @@ import concurrent.futures
 import hashlib
 import json
 import os
+import sys
 
 from . import COMMAND, prompts, savings
 from .forecast import LIMIT, MOST, REPEATS, answers_needed, forecast
 from .logs import plain
+from .redact import Redactor
 from .train import AFTER, LATEST
 
 SHEETS = (".csv", ".tsv", ".xls", ".xlsx")
@@ -21,6 +23,7 @@ SAMPLE = os.path.join(os.path.dirname(__file__), "sample.jsonl")  # made-up call
 DAY = 24 * 60 * 60
 SHOWN = 15  # prompts in the table
 TRIED = 3   # the busiest prompts that get a forecast
+DIFFER = 3  # messages of each prompt that are shown with both answers
 EXAMPLE = ('{"messages": [{"role": "system", "content": "Sort the message."}, {"role": "user", "content": "I lost my card"}, '
            '{"role": "assistant", "content": "card_lost"}]}')
 WHY = {"tools": ("uses tools", "use tools"), "several answers": ("asks for several answers", "ask for several answers"),
@@ -191,7 +194,7 @@ def check(calls, broken, paths, price=None, out=print, days=None):
         out(f"{count(guessed, 'call')} had no token counts in the log. {'Its' if guessed == 1 else 'Their'} tokens were counted from the text.")
     saved = 0.0
     if ready:
-        saved = show_forecast(ready[:TRIED], models, with_cost, out)
+        saved = show_forecast(ready[:TRIED], models, with_cost, out, made_up=paths == [SAMPLE])
         if paths == [SAMPLE]:
             out(f"All of this was made-up data. To see your own calls: {COMMAND} check calls.jsonl")
         else:
@@ -239,7 +242,7 @@ def show_money(paid, saved, days, uncosted, out):
         out(f"  {count(uncosted, 'call')} had no cost and {'is' if uncosted == 1 else 'are'} not counted.")
 
 
-def show_forecast(groups, models, with_cost, out):
+def show_forecast(groups, models, with_cost, out, made_up=False):
     """Prints how much of the busiest prompts a tiny AI could take, tried on old answers that it had not seen.
 
     Returns the dollars that they cost."""
@@ -257,6 +260,8 @@ def show_forecast(groups, models, with_cost, out):
     if any(found):
         out(f"could take: the share that it was sure about, with at most {LIMIT:.0%} wrong as the goal. The big model answers the rest.")
         out("wrong: how often its answer was not the one in your log.")
+        show_differ([(f"{len(f['differ']):,} of {f['taken']:,} differ: {name(g, models)}", f["differ"])
+                     for g, f in zip(groups, found) if f and f["differ"]], made_up, out)
     if not all(found):
         out("cannot tell: too few of its answers come again. This forecast works for short answers that repeat, such as labels.")
     for g, f in zip(groups, found):
@@ -267,6 +272,29 @@ def show_forecast(groups, models, with_cost, out):
     out("A simple word model learned this on your computer. It is a forecast and no proof. "
         "promptjit tests a tiny AI on new calls and the big model answers every call until it passes.")
     return saved
+
+
+def show_differ(rows, made_up, out):
+    """Prints messages with both answers. rows: (title, differ of the forecast).
+
+    They are texts of customers, so only a terminal gets them and no file or pipe."""
+    if not rows:
+        return
+    if not made_up and not sys.stdout.isatty():
+        return out("To see messages where the two answers differ run this in a terminal. They are left out of files and pipes.")
+    out("")
+    out(f"Who is right here? The tiny AI was sure and your log says something else. The surest first, at most {DIFFER} for each prompt:")
+    for title, differ in rows:
+        out(f"  {title}")
+        table([["  in your log", "tiny AI", "message"]] +
+              [[line(answer, 30), line(guess, 30), line(message, 100)] for message, answer, guess in differ[:DIFFER]], out)
+    out("")
+
+
+def line(text, width):
+    """A text of a call for the terminal: redacted, on one line and with no control characters."""
+    text = " ".join("".join(c if c.isprintable() else " " for c in Redactor().start().text(text)).split())
+    return text if len(text) <= width else text[:width] + "..."
 
 
 def name(group, models):
