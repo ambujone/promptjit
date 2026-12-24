@@ -49,6 +49,7 @@ If you change `docs/index.html` or its scripts, run `python3 -m tests.make_space
 | `audit.py` | the audit log and the check of its chain |
 | `big.py` | calls to the big model |
 | `claude.py` | calls to Claude in Anthropic's own format, so that it caches the prompt |
+| `messages.py` | calls of Anthropic's client, read as OpenAI's format and answered in their own |
 | `local.py` | starts and stops the small model with `frugl serve` |
 | `train.py` | trains a small model with frugl |
 | `words.py`, `forecast.py` | the word model, which needs no frugl, and the forecast from old answers |
