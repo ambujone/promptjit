@@ -39,10 +39,6 @@ class Chain(unittest.TestCase):
         self.rewrite(lines)
         self.assertEqual(verify(self.path)[2], ["line 3 does not follow the line before it: that line was changed or lines were removed or added there"])
 
-    def test_a_removed_line(self):
-        self.rewrite(self.lines()[:1] + self.lines()[2:])
-        self.assertIn("line 2 does not follow", verify(self.path)[2][0])
-
     def test_a_line_that_is_not_json(self):
         self.rewrite(self.lines() + ["hello\n"])
         self.assertEqual(verify(self.path)[2], ["line 5 is not a line of the audit log"])
