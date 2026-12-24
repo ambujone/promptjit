@@ -248,6 +248,12 @@ class Passing(ProxyTest):
         self.assertEqual(headers["Authorization"], f"Bearer {KEY}")
         self.assertEqual(json.loads(reply)["extra"], {"kept": 1})
 
+    def test_the_key_of_the_app_never_reaches_the_big_model(self):
+        self.start()
+        self.http("POST", "/v1/messages", b"{}", {"X-Api-Key": "app-key", "Api-Key": "app-key", "Authorization": "Bearer app-key"})
+        headers = {k.lower(): v for k, v in self.big.seen[-1][1].items()}
+        self.assertEqual((headers["x-api-key"], headers["api-key"], headers["authorization"]), (KEY, KEY, f"Bearer {KEY}"))
+
     def test_errors_keep_their_status_body_and_headers(self):
         self.start()
         for more in ({}, {"stream": True}):

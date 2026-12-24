@@ -54,6 +54,7 @@ class Big:
         sent = {k: v for k, v in headers.items()
                 if k.lower() not in NOT_PASSED | fixed | ({"authorization"} if self._key else set())}
         if self._key:
+            sent = {k: self._key if k.lower() in ("x-api-key", "api-key") else v for k, v in sent.items()}  # Anthropic's client sends its key there
             sent["Authorization"] = f"Bearer {self._key}"
         sent.update(self.headers)
         try:
