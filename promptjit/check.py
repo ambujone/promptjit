@@ -152,6 +152,7 @@ def check(calls, broken, paths, price=None, out=print, days=None):
             out(f"  and {count(len(rest), 'more prompt')} with {count(sum(g['calls'] for g in rest), 'call')}")
         out(f"can train: yes means {AFTER:,} or more separate messages with an answer. Training then starts by itself.")
         out(f"by hand means {LATEST} to {AFTER - 1:,}. That is enough for a training that you start. not yet means fewer.")
+        out(f'With "train": {{}} in the config a word model starts to train by itself at {LATEST}. It fits short answers such as labels.')
     once = len(ranked) - len(repeat)
     if once:
         out(f"{count(once, 'prompt')} came only once.")

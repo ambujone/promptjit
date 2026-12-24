@@ -419,6 +419,7 @@ class Command(Files):
         self.assertEqual((done.returncode, done.stderr), (0, ""))
         self.assertTrue(done.stdout.startswith("You see here how much work a tiny AI could take from a shop. The calls are made up."), done.stdout)
         self.assertEqual(done.stdout.count("by hand  "), 2)
+        self.assertIn('With "train": {} in the config a word model starts to train by itself at 300.', done.stdout)
         self.assertRegex(done.stdout, r"could take +wrong +tried on +prompt\n +\d+% ")
         self.assertIn("All of this was made-up data", done.stdout)
         self.assertNotIn(" import ", done.stdout)  # nobody should train on it

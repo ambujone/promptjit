@@ -64,7 +64,7 @@ If most lines could not be read, the log has another format. Offer to write a sm
 |---|---|
 | calls | all calls with this prompt |
 | messages | separate messages. Near copies count once |
-| can train | `yes`: 2,000 or more separate messages with an answer. `by hand`: 300 to 1,999. `not yet`: fewer |
+| can train | `yes`: 2,000 or more separate messages with an answer. `by hand`: 300 to 1,999. `not yet`: fewer. With `"train": {}` in the config a word model starts to train by itself at 300 |
 
 "Only the big model can answer" counts the calls that use tools or images or have no fixed prompt. promptjit leaves those with the big model.
 
