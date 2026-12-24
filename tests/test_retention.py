@@ -240,6 +240,10 @@ class Retention(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.state, "audit.jsonl")))
         self.assertIn("Removed the text of 1 call", self.delete("--person", "Zoe Quill", answer="y\n"))
         self.assertRegex(self.delete("--person", "  "), "--person needs")
+        self.log("g1", "Zoe Quill")
+        for short in ("Zo", " zo. ", "l"):
+            self.assertIn("needs 3 characters or more", self.delete("--person", short, "--yes"))
+        self.assertIn(b"Zoe Quill", self.disk())
         self.assertRegex(self.delete("--person", "x", "--group", "g1"), "delete needs")
 
     def test_a_model_that_cannot_have_learned_from_the_person_stays(self):
@@ -312,7 +316,7 @@ class Retention(unittest.TestCase):
             f.write('["ann", 1, [0]]\n["ann quill", 1, [0]]\n["8 8", 1, [0]]\n')
         for name in ("Ann", "Zoe Ann Quill"):
             self.assertIn("1 tiny AI may have learned", self.delete("--person", name))
-        for name in ("An Quill", "88", "Ann 88", "1", "0"):
+        for name in ("An Quill", "888", "Ann 88"):
             self.assertNotIn("tiny AI may have learned", self.delete("--person", name))
 
     def test_a_model_that_the_config_names_is_not_deleted_under_it(self):
