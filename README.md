@@ -829,7 +829,7 @@ A tiny AI that promptjit trained goes with the oldest call that it learned from.
 
 This costs savings. In [a simulation](https://github.com/ambujone/promptjit/blob/main/tests/measure_expiry.py) of a very easy prompt over 90 days with 30 days kept a tiny AI answered 93% of 400 calls a day and 65% of 100 calls a day after day 30. With 20 calls a day it was 16%, because a word model needs 300 separate messages from those 15 days. A training with frugl starts at 2,000. For a prompt with few calls keep more days or no expiry.
 
-A model that your config names stays.
+A model that your config names in `groups` or as `train.base` stays.
 
 **Delete.** Stop promptjit first.
 
