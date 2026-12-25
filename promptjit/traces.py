@@ -41,6 +41,7 @@ def run(record):
     elif not {"choices", "stop_reason", "status"} & set(said):  # a function of the app that calls a model by itself
         last = said["messages"][-1] if isinstance(said.get("messages"), list) and said["messages"] else said if "role" in said else said.get("output")
         reply = _reply(_message(last), None)
+    _with_tools(request, reply)
     if record.get("error") or record.get("status") == "error":
         reply = {}
     tokens, details = of(record.get("token_usage")) or record, of(counted.get("input_token_details"))
@@ -100,6 +101,7 @@ def span(record):
     status = record.get("status")
     failed = "error.type" in found or isinstance(status, dict) and status.get("code") in (2, "STATUS_CODE_ERROR")
     response = {} if failed else _reply(message, end)
+    _with_tools(request, response)
     tokens = [next((found[f"gen_ai.usage.{name}"] for name in names if f"gen_ai.usage.{name}" in found), None) for names in (
         ("input_tokens", "prompt_tokens"), ("output_tokens", "completion_tokens"), ("cache_read.input_tokens",),
         ("cache_write.input_tokens", "cache_creation.input_tokens"))]
@@ -151,6 +153,16 @@ def _reply(message, end):
     if isinstance(content, list):  # LangChain keeps the parts of Claude's replies
         content = "".join(p if isinstance(p, str) else str(p.get("text") or "") for p in content if isinstance(p, (str, dict))) or None
     return dict(choices=[dict(message=dict(message, content=None if message.get("tool_calls") else content), finish_reason=ENDED.get(end, end or "stop"))])
+
+
+def _with_tools(request, reply):
+    """Marks a request whose answer calls a tool as one that had tools. Many traces do not hold them."""
+    try:
+        called = reply["choices"][0]["message"].get("tool_calls")
+    except (KeyError, IndexError, TypeError, AttributeError):
+        return
+    if request and called and not request.get("tools"):
+        request["tools"] = called
 
 
 def _usage(prompt, completion, read, written, cost):

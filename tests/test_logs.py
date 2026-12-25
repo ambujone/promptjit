@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from fractions import Fraction
 from unittest import mock
 
 from promptjit import prompts
@@ -168,7 +169,7 @@ class Reading(Files):
             dict(table, id="6", input=None), dict(table, id="7", output='{"output":  [5]}', totalCost=None, usageDetails={})])
         calls, broken = self.read(path)
         self.assertEqual([c.answer for c in calls], ["a", "b", '{"total": 5}', None, None, '{"output":  [5]}'])
-        self.assertEqual({prompts.split(c.request) for c in calls}, {(SYSTEM, "x")})
+        self.assertEqual({prompts.split(c.request) for c in calls}, {(SYSTEM, "x"), None})
         self.assertEqual({c.request["model"] for c in calls}, {"m"})
         self.assertEqual([c.usage for c in calls], [dict(prompt_tokens=10, completion_tokens=2)] * 5 + [None])
         self.assertEqual([c.cost for c in calls], [0.01, 0.02, 0.02, 0.02, 0.02, None])
@@ -321,7 +322,7 @@ class Checking(Files):
         text = "\n".join(self.report(lines, dict(input=2, output=10)))
         self.assertRegex(text, r"\n +300 +300 +330.0K +\$0.90 +by hand +Sort the message.\n")
         self.assertIn("Prompts that could train hold 100% of the calls and 100% of the spend.", text)  # 99.98%
-        self.assertIn("at $2.00 for one million tokens in and $10.00 out.", text)
+        self.assertIn("  price                 yours for 301 calls: $2.00 in and $10.00 out for one million tokens\n", text)
         self.assertIn("1 call had no token counts in the log. Its tokens were counted from the text.", text)
         self.assertIn("Only the big model can answer 1 call (0%): 1 uses tools.", text)
 
@@ -329,21 +330,33 @@ class Checking(Files):
         def calls(days, n=400, **more):
             return [dict(chat(word(i), model="m"), usage=dict(prompt_tokens=10, completion_tokens=2, cost=0.01), created=1766000000 + i * days * 86400 / (n - 1),
                          **more) for i in range(n)]
+        def result(text):
+            text = text[text.index("The result:") + 1:]
+            return text[:text.index("")] if "" in text else text
         text = self.report(calls(20))
-        self.assertEqual(text[-3:], ["You pay about $73.00 a year now. About $73.00 of that could move to a tiny AI of your own.",  # $4 in 20 days
-                                     "  It assumes that every day of the year is like the 20 days in this log.",
-                                     "  Not taken off: your machine and the checks, which send about one in ten of the moved calls to the big model too."])
+        self.assertEqual(result(text), [
+            "  calls                 400 in 20 days",
+            "  a tiny AI could take  400 (100%)",
+            "  bill now              $73.00 a year",  # $4 in 20 days
+            "  bill then             $7.30 a year, 90% less",
+            "  price                 the cost in your log for 400 calls",
+            "  The share is a forecast from your old answers. promptjit tests a tiny AI on new calls before it takes any.",
+            "  The bill then still pays the big model for 10% of the moved calls to check the tiny AI. Your machine is not in it.",
+            "  A year assumes that every day is like the 20 days in this log."])
+        self.assertEqual([line.replace(self.folder.name + os.sep, "") for line in text[-2:]],
+                         ["  python3 -m promptjit new ADDRESS m", "  python3 -m promptjit my-config.json import calls.jsonl"])
         broken = dict(chat("x", model="m"), usage=dict(prompt_tokens=10, completion_tokens=2, cost=0.01), created="1970-01-01T00:00:00")
         text = self.report(calls(20) + [broken])  # one broken time does not spread the log over 56 years
-        self.assertIn("like the 20 days in this log.", text[-2])
+        self.assertIn("like the 20 days in this log.", result(text)[-1])
         text = self.report(calls(0.5) + [chat("x")])  # half a day says little about a year
-        self.assertIn("You paid about $4.00 for the calls in this log. About $4.00 of that", text[-5])
-        self.assertEqual(text[-3], "  1 call had no cost and is not counted.")
-        self.assertEqual(text[-2], "This log holds less than a day, so there is no sum for a year. Run it again with your number of days in place of 30:")
-        self.assertRegex(text[-1], r"^  python3 -m promptjit check --days 30 \S+calls.jsonl$")
+        self.assertEqual(result(text)[2:4], ["  bill now              $4.00 for this log", "  bill then             $0.40 for this log, 90% less"])
+        self.assertEqual(result(text)[-1], "  1 call had no cost and is not in the bill.")
+        at = text.index("This log holds less than a day, so there is no sum for a year. Run it again with your number of days in place of 30:")
+        self.assertRegex(text[at + 1], r"^  python3 -m promptjit check --days 30 \S+calls.jsonl$")
         text = self.report(calls(0.5, tools=[{}]), days=2)
-        self.assertEqual(text[-2:], ["You pay about $730 a year now. This check found nothing that could move yet.",
-                                     "  It assumes that every day of the year is like the 2 days in this log."])
+        self.assertEqual(result(text), ["  calls                 400 in 2 days", "  a tiny AI could take  none that this check could find yet",
+                                        "  bill now              $730 a year", "  price                 the cost in your log for 400 calls",
+                                        "  A year assumes that every day is like the 2 days in this log."])
 
     def test_tokens_from_the_cache_are_named(self):
         openai = dict(prompt_tokens=1000, completion_tokens=2, prompt_tokens_details=dict(cached_tokens=750))
@@ -355,11 +368,36 @@ class Checking(Files):
         for usage in (dict(openai, cost=0.01), dict(openai, prompt_tokens_details=None)):  # such a cost has the discount
             self.assertNotIn("cache", "\n".join(self.report([dict(chat(word(i)), usage=usage) for i in range(20)], dict(input=2, output=10), 30)))
 
+    def test_the_bill_is_the_sum_of_all_calls(self):
+        """The bill of a mixed log, added up here call by call with exact fractions."""
+        rng, lines, now, moved = random.Random(5), [], Fraction(0), Fraction(0)
+        prices = {"gpt-4o-mini": ("0.15", "0.075", "0.60"), "gpt-4o": ("2.50", "1.25", "10")}
+        for i in range(700):
+            model, asked, said = "gpt-4o" if i % 7 == 0 else "gpt-4o-mini", rng.randint(500, 3000), rng.randint(1, 90)
+            read = 256 * rng.randint(0, 1)
+            cost = sum(n * Fraction(p) for n, p in zip((asked - read, read, said), prices[model])) / 10**6
+            usage = dict(prompt_tokens=asked, completion_tokens=said, prompt_tokens_details=dict(cached_tokens=read))
+            if i % 3 == 0:  # this log says what the call cost
+                cost = Fraction(rng.randint(1, 900), 10**5)
+                usage["cost"] = float(cost)
+            now += cost
+            moved += cost if model == "gpt-4o-mini" else 0  # the same answer to all 600 calls, so all could move. The others are too few
+            lines.append(dict(chat(word(i), model=model + "-2024-07-18" * (i % 2)), usage=usage, created=1766000000 + i * 10 * 86400 / 699))
+        with mock.patch("promptjit.prompts.group_id", lambda request, fixed: request["model"][:11]):  # both names of a model
+            text = "\n".join(self.report(lines))
+        a_year = Fraction(365, 10)
+        less = moved * Fraction(9, 10)
+        self.assertIn(f"  a tiny AI could take  600 (86%)\n  bill now              ${float(now * a_year):,.2f} a year\n"
+                      f"  bill then             ${float((now - less) * a_year):,.2f} a year, {float(100 * less / now):.0f}% less\n", text)
+        listed = sum(i % 3 > 0 and i % 7 > 0 for i in range(700))
+        self.assertIn(f"list price of gpt-4o-mini for {listed} calls: $0.15 in, $0.075 from the cache and $0.60 out", text)
+
     def test_the_command_that_gives_the_year(self):
         def last(price=None, **more):
             text = self.report([dict(chat(word(i)), **{k: v(i) for k, v in more.items()}) for i in range(400)], price)
-            self.assertNotIn("a year now", "\n".join(text))
-            return text[-2], text[-1].replace(self.folder.name + os.sep, "").strip()
+            self.assertNotIn(" a year\n", "\n".join(text))
+            at = next(i for i, line in enumerate(text) if line.startswith("  python3 -m promptjit check"))
+            return text[at - 1], text[at].replace(self.folder.name + os.sep, "").strip()
         days = dict(time=lambda i: 1766000000 + i * 3600)
         says, again = last()
         self.assertIn("in place of 2.50 and 10 and your number of days in place of 30:", says)
@@ -586,13 +624,13 @@ class Command(Files):
             self.assertIn("such as --days 30", self.fails(*args))
         done = subprocess.run([sys.executable, "-m", "promptjit", "check", "--price", "2.50", "10", "--sample", "--days", "30"], cwd=HERE,
                               capture_output=True, text=True)
-        self.assertRegex(done.stdout, r"\nYou pay about \$1.39 a year now. About \$0.\d\d of that could move", done.stderr)
+        self.assertRegex(done.stdout, r"\n  bill now +\$1.39 a year\n  bill then +\$0.\d\d a year, \d\d% less\n", done.stderr)
 
     def test_the_price_may_come_after_the_file(self):
         path = self.write("calls.jsonl", [EXAMPLE + "\n"] * 2)
         before, after = (subprocess.run([sys.executable, "-m", "promptjit", "check", *args], cwd=HERE, capture_output=True, text=True).stdout
                          for args in (["--price", "2.50", "10", path], [path, "--price", "2.50", "10"]))
-        self.assertIn("$2.50 for one million tokens in", before)
+        self.assertIn("$2.50 in and $10.00 out for one million tokens", before)
         self.assertEqual(before, after)
         self.assertEqual(self.fails(path, "--prise", "1"), "promptjit: check does not know --prise\n")
 
