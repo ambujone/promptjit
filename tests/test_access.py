@@ -8,9 +8,11 @@ import sys
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from unittest import mock
 
 from promptjit.__main__ import access_of, build
 from promptjit.access import DAY, Access, Rate, Spend, digest, loopback, read_keys
+from promptjit.big import read_key
 
 from .test_proxy import HERE, KEY, ProxyTest
 
@@ -91,6 +93,15 @@ class Limits(unittest.TestCase):
         spend.add(0.25, call)
         spend.add(0.0, call)  # once only
         self.assertEqual((spend.over(), spend.spent, spend.held), (False, 0.75, {}))
+
+    def test_a_key_that_no_header_can_hold_stops_the_start_and_is_not_shown(self):
+        for key in ("secret-one\nsecret-two", "secret\u2013one"):
+            with self.subTest(key), mock.patch.dict(os.environ, BIG_KEY=key), self.assertRaises(ValueError) as error:
+                read_key("BIG_KEY", None)
+            self.assertIn("in BIG_KEY holds a line break", str(error.exception))
+            self.assertNotIn("secret", str(error.exception))
+        with mock.patch.dict(os.environ, BIG_KEY=" good-key\n"):
+            self.assertEqual(read_key("BIG_KEY", None), "good-key")
 
     def test_loopback_addresses(self):
         self.assertEqual([loopback(h) for h in ("127.0.0.1", "127.0.0.2", "::1", "localhost", "0.0.0.0", "::", "10.0.0.5", "example.com")],
