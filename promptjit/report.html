@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>What the tiny AI did, $when</title>
+<style>
+/* Blue is the big AI, orange the tiny one and purple the error, as on the dashboard. */
+:root {
+  color-scheme: light dark;
+  --fg: #18181b; --muted: #5b5b64; --bg: #ffffff; --line: #e2e2e7; --track: #d5e5f8;
+  --small: #f47230; --small-text: #b8460e; --error: #7c6ae6; --error-track: #ebe8fb;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --fg: #f4f4f5; --muted: #a9a9b0; --bg: #0f0f11; --line: #2e2e34; --track: #24466c; --small-text: #f58a52; --error: #a796ff; --error-track: #2c2847; }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+main { max-width: 720px; margin: 0 auto; padding: 56px 24px 48px; }
+h1 { font-size: clamp(30px, 6vw, 42px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; margin: 0 0 8px; text-wrap: balance; }
+h2 { font-size: 17px; font-weight: 600; margin: 0; }
+p { margin: 0; }
+.soft { color: var(--muted); font-size: 15px; }
+.lead { margin: 24px 0 0; }
+section { border-top: 1px solid var(--line); margin-top: 32px; padding-top: 24px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+.value { font-size: clamp(38px, 8vw, 54px); font-weight: 800; letter-spacing: -0.035em; line-height: 1.1; margin: 6px 0 12px; overflow-wrap: anywhere; }
+.small { color: var(--small-text); }
+.meter { height: 10px; border-radius: 5px; background: var(--track); position: relative; overflow: hidden; margin: 0 0 12px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.meter i { position: absolute; inset: 0 auto 0 0; background: var(--small); }
+.error { background: var(--error-track); margin: 8px 0; }
+.error i { background: var(--error); }
+.error u { position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; background: var(--fg); }
+.row { margin-top: 22px; break-inside: avoid; }
+.row > p:first-child { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; overflow-wrap: anywhere; }
+ul { list-style: none; margin: 0; padding: 0; }
+li { margin-top: 14px; break-inside: avoid; overflow-wrap: anywhere; }
+li b { display: block; }
+footer { border-top: 1px solid var(--line); margin-top: 32px; padding-top: 20px; }
+a { color: inherit; }
+@media (max-width: 560px) { main { padding: 32px 18px; } .pair { grid-template-columns: 1fr; } }
+@media print {
+  @page { margin: 16mm; }
+  :root { color-scheme: light; --fg: #18181b; --muted: #5b5b64; --bg: #ffffff; --line: #e2e2e7; --track: #d5e5f8; --small-text: #b8460e; --error: #7c6ae6; --error-track: #ebe8fb; }
+  body { font-size: 11pt; }
+  main { max-width: none; padding: 0; }
+  .soft { font-size: 9.5pt; }
+  .value { font-size: 30pt; }
+  .pair { grid-template-columns: 1fr 1fr; }
+  section, footer { margin-top: 18px; padding-top: 14px; }
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>What the tiny AI did</h1>
+  <p class="soft">$when. $days</p>
+  <p class="lead">Many calls to a big AI repeat the same type of task. promptjit teaches a tiny AI on our own computer to answer the easy ones. The big AI still answers the rest.</p>
+  <section class="pair">
+    <div><h2>$saved</h2><p class="value">$money</p><p class="soft">$money_more</p></div>
+    <div><h2>Calls that the tiny AI took</h2><p class="value small">$share</p><div class="meter"><i style="width:$width%"></i></div><p class="soft">$share_more</p></div>
+  </section>
+  <section>
+    <h2>Checked answers that differed from the big AI</h2>
+    <p class="value">$error</p>
+    <p class="soft">$error_more</p>
+    $rows
+  </section>
+  <section>
+    <h2>What it could take next</h2>
+    <ul>$next</ul>
+  </section>
+  <footer class="soft">
+    <p>$notes For some of the calls that the tiny AI answers promptjit asks the big AI too and compares the two. The big AI can be wrong as well. Calls with tools or images, calls without a fixed prompt and private calls are not on this page.</p>
+    <p>Made with <a href="https://github.com/ambujone/promptjit">promptjit</a>. This page holds no prompts and no answers.</p>
+  </footer>
+</main>
+</body>
+</html>

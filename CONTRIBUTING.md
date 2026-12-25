@@ -58,6 +58,7 @@ If you change `docs/index.html` or its scripts, run `python3 -m tests.make_space
 | `savings.py` | tokens and the estimate of the money |
 | `ops.py` | `/healthz` and `/metrics` |
 | `dashboard.html` | the dashboard |
+| `report.py`, `report.html` | the page on the last 30 days that you can send to others |
 | `replay.py`, `demo.py` | run the rules on recorded calls |
 
 ## What a good pull request looks like
