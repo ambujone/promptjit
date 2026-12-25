@@ -500,7 +500,7 @@ class Forecast(unittest.TestCase):
         for message, answer, guess in found["differ"]:
             self.assertIn(self.KINDS[guess], message)
             self.assertNotEqual(answer, guess)
-        self.assertEqual(len(found["differ"]), round(found["rate"] * found["taken"]))
+        self.assertEqual(len(set(found["differ"])), len(found["differ"]))
 
     def test_only_a_person_at_a_terminal_sees_messages(self):
         rows = self.answers(600, wrong=lambda i: i % 60 == 0)
@@ -517,6 +517,14 @@ class Forecast(unittest.TestCase):
             self.assertEqual("run this in a terminal" in text, not terminal)
             self.assertNotIn("ada@", text)
             self.assertNotIn("\x1b", text)
+
+    def test_work_that_often_fails_its_trial_counts_less(self):
+        """It is sure of a third of the messages and 2.5% of those are wrong. The proof for so few calls often fails."""
+        rows = {str(i): (f"{'easy' if i % 3 == 0 else 'hard'} {i}", "card" if i % 3 or i % 120 else "refund") for i in range(5000)}
+        with mock.patch("promptjit.forecast.Words") as words:
+            words.return_value.answer = lambda text: ("card", 0.0) if text.startswith("easy") else ("login", 0.9)
+            found = forecast(rows)
+        self.assertLessEqual(found["taken"] / found["asked"], 0.05)
 
     def test_when_it_cannot_tell(self):
         self.assertIsNone(forecast(self.answers(299)))
@@ -569,7 +577,7 @@ class Command(Files):
         self.assertIn('With "train": {} in the config a word model starts to train by itself at 300.', done.stdout)
         self.assertRegex(done.stdout, r"could take +wrong +tried on +prompt\n +\d+% ")
         self.assertIn("All of this was made-up data", done.stdout)
-        self.assertIn("  1 of 22 differ: Is this product review", done.stdout)
+        self.assertIn(" of 64: Is this product review", done.stdout)
         self.assertRegex(done.stdout, r"negative +positive +No doubt, the desk lamp as a gift: would buy it again\.")
         self.assertNotIn(" import ", done.stdout)  # nobody should train on it
         self.assertIn("--sample takes no file", self.fails("--sample", "calls.jsonl"))

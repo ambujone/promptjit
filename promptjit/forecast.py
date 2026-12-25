@@ -10,12 +10,15 @@ import math
 import random
 import re
 
-from .engine import Group, Tally
+from .engine import AIM, CONFIRM, SURE_AIM, Group
 from .guard import same
+from .replay import play
+from .train import LATEST, held_of
 
 LIMIT = 0.05              # share of wrong answers to stay under
 LEAST, MOST = 300, 5000   # separate messages: fewer say too little and more take too long
 HELD = 1000               # answers kept aside at most, one in five
+TRIALS = 20               # times that the trial is played with the answers kept aside
 REPEATS = 10              # a label comes this often on average, or the answers are no labels
 LABELS = 0.95             # share of the answers that must be labels
 WORDS = 600               # words read of a message
@@ -86,13 +89,15 @@ class Words:
 def forecast(answers):
     """dict(asked, taken, rate, differ) for {key: (message, answer)} of one prompt, or None when old answers cannot tell.
 
-    The threshold is picked on one half of the answers kept aside and counted on the other half, and the other way round.
-    differ: (message, answer, guess) where it was sure and the old answer is another one, the surest first.
+    It plays the trial of the proxy with the answers kept aside: some pick the threshold and the real rules test it on the others. How a
+    single trial ends is often luck, so there are TRIALS of them in other orders. One that fails takes nothing.
+    differ: (message, answer, guess) where it was sure in such a trial and the old answer is another one, the surest first.
     """
     rows = list(answers.items())[-MOST:]
     if len(rows) < LEAST or len({answer.strip().lower() for _, (_, answer) in rows}) > len(rows) / REPEATS:
         return None
-    random.Random(1).shuffle(rows)
+    rng = random.Random(1)
+    rng.shuffle(rows)
     held = min(HELD, len(rows) // 5)
     model = Words([(message, answer.strip()) for _, (message, answer) in rows[held:]])
     samples, guesses = [], {}
@@ -100,10 +105,18 @@ def forecast(answers):
         guess, doubt = model.answer(message)
         samples.append((key, doubt, not same(guess, answer)))
         guesses[key] = message, answer, guess
-    halves, taken = (samples[::2], samples[1::2]), []
-    for pick, count in (halves, halves[::-1]):
-        threshold = Group(LIMIT).pick(pick)
-        if threshold is not None:
-            taken += [sample for sample in count if sample[1] <= threshold]
-    differ = [guesses[key] for key, _, wrong in sorted(taken, key=lambda sample: sample[1]) if wrong]
-    return dict(asked=held, taken=len(taken), rate=Tally([(key, wrong) for key, _, wrong in taken]).rate, differ=differ)
+    picks, asked, sure, differ = min(held_of(len(rows)), held // 2), 0, [], {}
+    for _ in range(TRIALS):
+        rng.shuffle(samples)
+        pick, rest = samples[:picks], samples[picks:]
+        group = Group(LIMIT, 0)
+        strict = picks > LATEST // 2 and group.pick(pick, SURE_AIM) is not None
+        group.new_model("tried", pick, aim=SURE_AIM if strict else AIM)
+        # The trial needs more new messages than there are, so some come again and count as new
+        play(group, ((n, doubt, wrong) for n, (_, doubt, wrong) in enumerate(rng.choices(rest, k=CONFIRM[-1]))), rng, ("live", "waiting"))
+        asked += len(rest)
+        if group.phase == "live":
+            sure += [wrong for _, doubt, wrong in rest if doubt <= group.threshold]
+            differ.update({key: doubt for key, doubt, wrong in rest if wrong and doubt <= group.threshold})
+    differ = [guesses[key] for key in sorted(differ, key=differ.get)]
+    return dict(asked=held, taken=round(held * len(sure) / asked), rate=sum(sure) / max(1, len(sure)), differ=differ)
