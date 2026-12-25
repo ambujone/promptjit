@@ -844,7 +844,9 @@ class Tokens(ProxyTest):
         def counted():
             big = self.group()["big_model"]
             return sum(big["models"].values()) + sum(big["errors"].values())
-        self.wait(lambda: counted() == len(self.big.seen))  # a check that still runs would change the numbers between two looks
+        # A check that still runs would change the numbers between two looks. It is counted as a call first and written down after that
+        self.wait(lambda: counted() == len(self.big.seen) and
+                  abs(self.group()["savings"]["money"]["checks"] - self.group()["checked_error"]["calls"] * 8 / 1e6) < 1e-9)
         found = self.group()["savings"]
         money = found["money"]
         self.assertEqual((found["moved"], money["now_since"]), (self.group()["local"], self.group()["moves"][-1]["call"]))
