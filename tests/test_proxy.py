@@ -147,6 +147,12 @@ class ProxyTest(unittest.TestCase):
         if wait:
             self.wait(self.small_runs)
 
+    def raw(self, data):
+        """Everything that comes back for these bytes until promptjit closes the connection."""
+        with socket.create_connection(("127.0.0.1", self.port), 3) as s:
+            s.sendall(data)
+            return b"".join(iter(lambda: s.recv(65536), b""))
+
     def small_runs(self):
         return all(s["running"] for s in self.status()["local_servers"].values())
 
@@ -240,6 +246,18 @@ class ProxyTest(unittest.TestCase):
 
 
 class Passing(ProxyTest):
+    def test_a_request_with_an_unclear_end_is_refused_and_not_read_as_two(self):
+        self.start()
+        second = b"GET /status HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n"
+        length = b"Content-Length: %d\r\n" % len(second)
+        for lines in (b"no colon\r\n" + length, length.replace(b":", b" :"), b"Content-Length: 0\r\n" + length):
+            with self.subTest(lines):
+                found = self.raw(b"POST /v1/chat/completions HTTP/1.1\r\nHost: 127.0.0.1\r\n" + lines + b"\r\n" + second)
+                self.assertEqual((found.count(b"HTTP/1.1 "), found[:12]), (1, b"HTTP/1.1 411"))
+        self.assertEqual(self.big.seen, [])
+        body = json.dumps(dict(messages=[dict(role="user", content="a file")]))  # Python finds fault with the headers of an upload too
+        self.assertEqual(self.http("POST", "/v1/files", body, {"Content-Type": "multipart/form-data; boundary=x"})[0], 200)
+
     def test_request_and_reply_are_unchanged(self):
         self.start()
         body = b'{"model":"auto",  "messages":[{"role":"system","content":"Other"},{"role":"user","content":"hi"}],"new_field":{"x":[1]}}'

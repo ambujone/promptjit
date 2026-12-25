@@ -1215,8 +1215,9 @@ class Handler(BaseHTTPRequestHandler):
                 who = f"team {team}" if team else "promptjit"
                 return self.error(429, f"{who} sent {self.access.rate.most} calls in the last minute, the most it may. Try again in {wait} seconds",
                                   "requests", "rate_limit_exceeded", {"Retry-After": str(wait)})
-        length = self.headers.get("Content-Length", "0")
-        if self.headers.get("Transfer-Encoding") or not length.isdigit():
+        length, *more = self.headers.get_all("Content-Length", ["0"])
+        # With two lengths or header lines that Python could not read, its payload here, nobody knows where the request ends
+        if self.headers.get_payload() or more or self.headers.get("Transfer-Encoding") or not length.isdigit():
             self.close_connection = True
             return self.error(411, "send the request with a Content-Length")
         body = self.rfile.read(int(length)) or None
