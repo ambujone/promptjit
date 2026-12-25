@@ -21,6 +21,7 @@ import collections
 import csv
 import datetime
 import gzip
+import hashlib
 import json
 import os
 import re
@@ -89,10 +90,10 @@ def read(paths, broken, left=None):
         return True
 
     for path in paths:
-        if os.path.realpath(path) in files:
+        if (same := _same(path) if len(paths) > 1 else path) in files:
             left[FILE] += 1
             continue
-        files.add(os.path.realpath(path))
+        files.add(same)
         opener = gzip.open if path.endswith(".gz") else open
         with opener(path, "rt", encoding="utf-8-sig", errors="replace") as f:  # Windows tools put a mark at the start
             for where, record in _until_cut(_records(f, path, broken), path, broken):
@@ -145,6 +146,15 @@ def read(paths, broken, left=None):
             yield call._replace(kind=kind, time=_time(body))
     for _, where in answers.values():
         broken.append(f"{where}: a batch answer without its request. Give the batch input file too")
+
+
+def _same(path):
+    """A hash of what a file holds. A copy under another name has the same one."""
+    found = hashlib.sha256()
+    with open(path, "rb") as f:
+        while part := f.read(CHUNK):
+            found.update(part)
+    return found.digest()
 
 
 def plain(path):

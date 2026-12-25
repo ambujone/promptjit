@@ -6,6 +6,7 @@ import io
 import json
 import os
 import random
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -196,6 +197,9 @@ class Reading(Files):
         other = self.write("lite.jsonl", lite + [dict(lite[0], id="1_cache_hit", cache_hit=True, response_cost=0)])
         calls, _ = self.read(own, own, os.path.join(self.folder.name, ".", "own.jsonl"))
         self.assertEqual((len(calls), self.left), (3, {COPY: 1, FILE: 2}))
+        shutil.copy(own, os.path.join(self.folder.name, "copy.jsonl"))
+        calls, _ = self.read(own, os.path.join(self.folder.name, "copy.jsonl"))
+        self.assertEqual((len(calls), self.left), (3, {COPY: 1, FILE: 1}))
         calls, _ = self.read(own, other)
         self.assertEqual((len(calls), self.left), (4, {COPY: 4}))  # an answer from the cache of LiteLLM is a call of its own
         calls, _ = self.read(self.write("a.jsonl", [dict(request=dict(messages=messages), response=dict(completion("a"), id="chatcmpl-7"))] * 2))
