@@ -6,6 +6,7 @@ import os
 import re
 import sqlite3
 import time
+from urllib.parse import quote
 
 from . import prompts
 from .erase import text_of
@@ -89,6 +90,16 @@ class Store:
         self.db.execute(f"PRAGMA user_version = {IDS}")
         self.db.commit()
 
+    @classmethod
+    def reading(cls, folder):
+        """The log for reading alone, also while promptjit runs. All reads until close() see the same calls."""
+        store, path = cls.__new__(cls), os.path.join(folder, "calls.db")
+        if not os.path.isfile(path):
+            raise ValueError(f"there is no log in {folder}. Start promptjit and send it calls first")
+        store.db, store.lock_file = sqlite3.connect(f"file:{quote(path)}?mode=ro", uri=True), None
+        store.db.execute("BEGIN")
+        return store
+
     def call(self, group, key, served, model, status, request, answer, note=None, tokens=(None, None, None), local_seconds=None, cost=None,
              team=None, origin=None, cached=(0, 0)):
         """tokens: (prompt, completion, guessed) of the model that answered. cost: the dollars that its API reported, or None.
@@ -132,6 +143,21 @@ class Store:
             for group, *values in rows:
                 found.setdefault(group, dict(EMPTY)).update(zip(names, values))
         return found
+
+    def days(self, since):
+        """(time of the first call, days with calls, {group: (calls, local ones)}) of the app's calls from a time on. The days are those of this computer."""
+        rows = self.db.execute("SELECT grp, date(time, 'unixepoch', 'localtime'), min(time), count(*), sum(served = 'local') FROM calls "
+                               "WHERE time >= ? AND served IN ('big', 'local') GROUP BY 1, 2", (since,)).fetchall()
+        calls = {}
+        for group, _, _, n, local in rows:
+            before = calls.get(group, (0, 0))
+            calls[group] = before[0] + n, before[1] + local
+        return min((row[2] for row in rows), default=None), len({row[1] for row in rows}), calls
+
+    def checked(self, since):
+        """(group, key, wrong) of each check of a local answer to a call from a time on. A call without its key counts as a message of its own."""
+        return self.db.execute("SELECT grp, coalesce(key, calls.id), wrong FROM checks JOIN calls ON calls.id = checks.call "
+                               "WHERE calls.time >= ? AND served = 'local'", (since,)).fetchall()
 
     def spent_since(self, since, price):
         """The dollars paid to the big model since a time: the cost that its API reported, or else the tokens at the price."""
@@ -297,4 +323,5 @@ class Store:
     def close(self):
         self.db.commit()
         self.db.close()
-        self.lock_file.close()
+        if self.lock_file:
+            self.lock_file.close()
