@@ -197,10 +197,16 @@ class OverHttp(ProxyTest):
         # A big model that ignores an id would answer without the text before it, so a call with an unknown one of promptjit does not go out
         seen = len(self.big.seen)
         for lost in (dict(previous_response_id="resp_promptjit-1"), dict(input=[dict(REFERENCE, id="msg_promptjit-1"), dict(role="user", content="more")]),
-                     dict(previous_response_id="resp_promptjit-1", stream=True)):
+                     dict(previous_response_id="resp_promptjit-1", stream=True), dict(input=[dict(id="msg_promptjit-1"), dict(role="user", content="more")]),
+                     dict(previous_response_id=replies[0]["id"].upper())):
             status, _, body = self.send(call(**lost))
             self.assertEqual((status, json.loads(body)["error"]["code"]), (400, "previous_response_not_found"))
+        for path in ("/v1/responses/", "/v1/responses/compact", "/v1/%72esponses"):
+            status, _, body = self.http("POST", path, json.dumps(call(previous_response_id="resp_promptjit-1")))
+            self.assertEqual((status, json.loads(body)["error"]["code"]), (400, "previous_response_not_found"))
         self.assertEqual(len(self.big.seen), seen)
+        self.send(call(previous_response_id=replies[0]["id"], input=dict(role="user", content="more")))  # no list, so the big model says what is wrong
+        self.assertEqual(json.loads(self.big.seen[-1][2])["input"][-1], dict(role="user", content="more"))
 
     def test_a_team_cannot_name_an_answer_of_another_team(self):
         with open(os.path.join(self.folder.name, "teams.txt"), "w") as f:
@@ -217,6 +223,19 @@ class OverHttp(ProxyTest):
             self.assertNotIn(b"next", body)
             self.assertEqual(self.send(call(**names))[0], 200)
             self.assertIn(b"next", self.big.seen[-1][2])
+        self.assertEqual(self.status()["linked"]["teams"], ["sales", "support"])
+
+    def test_a_team_that_goes_on_from_earlier_answers_changes_nothing_for_another_team(self):
+        with open(os.path.join(self.folder.name, "teams.txt"), "w") as f:
+            f.write("sales sales-team-key-0001 admin\nsupport support-team-key-0002\n")
+        self.key = "sales-team-key-0001"
+        self.start(team_keys="teams.txt")
+        self.take_over()
+        self.http("GET", "/v1/responses/resp_1", headers=dict(Authorization="Bearer support-team-key-0002"))
+        self.assertEqual(self.status()["linked"]["teams"], ["support"])
+        self.assertTrue(self.answer("next please")[1])
+        reply = self.send(call("next please"), Authorization="Bearer support-team-key-0002")[2]
+        self.assertFalse(json.loads(reply)["model"].startswith("promptjit/"))
 
     def test_an_app_that_reads_an_earlier_response(self):
         self.names_an_earlier_answer(lambda: self.http("GET", "/v1/responses/resp_1"))
