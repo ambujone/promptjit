@@ -6,7 +6,6 @@
 Calls are grouped as the proxy groups them. See logs.py for the kinds of file.
 """
 import collections
-import concurrent.futures
 import hashlib
 import json
 import os
@@ -15,7 +14,7 @@ import sys
 
 from . import COMMAND, prices, prompts, savings
 from .engine import CHECK_RATE
-from .forecast import LIMIT, MOST, REPEATS, answers_needed, forecast
+from .forecast import LIMIT, MOST, REPEATS, answers_needed, forecasts
 from .logs import ANTHROPIC_BATCH, OPENAI_BATCH, plain
 from .redact import Redactor
 from .train import AFTER, LATEST
@@ -339,8 +338,7 @@ def show_forecast(groups, models, with_cost, out, made_up=False):
     Returns the calls and the dollars that they cost, each as (mean, low, high)."""
     out("")
     out("How much of it could a tiny AI take? Trying it on your old answers. This can take a minute or two.")
-    with concurrent.futures.ProcessPoolExecutor(TRIED) as pool:
-        found = list(pool.map(forecast, [g["answers"] for g in groups]))
+    found = forecasts([g["answers"] for g in groups])
     rows, saved = [["could take", "range", "wrong", "tried on"] + ["moves"] * with_cost + ["prompt"]], [[0.0] * 3, [0.0] * 3]
     for g, f in zip(groups, found):
         part = f["taken"] / f["asked"] if f else 0

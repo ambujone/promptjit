@@ -601,7 +601,7 @@ class Command(Files):
         self.assertRegex(done.stdout, r"could take +range +wrong +tried on +prompt\n +\d+% +\d+% to \d+% ")
         self.assertIn("All of this was made-up data", done.stdout)
         self.assertRegex(done.stdout, r"\n  \d+ messages of 320: Is this product review")
-        self.assertRegex(done.stdout, r"mixed +positive +To be fair, the backpack as a gift: better than i hoped\.")
+        self.assertRegex(done.stdout, r"positive +negative +No doubt, the travel mug as a gift: a waste of money\.")
         self.assertNotIn(" import ", done.stdout)  # nobody should train on it
         self.assertIn("--sample takes no file", self.fails("--sample", "calls.jsonl"))
 
