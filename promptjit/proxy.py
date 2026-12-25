@@ -39,6 +39,8 @@ MAX_SHAPES = 20
 MAX_POINTS = 1000  # about the most that one chart of the dashboard gets
 PAGE = os.path.join(os.path.dirname(__file__), "dashboard.html")
 CHAT = "/v1/chat/completions"
+LINKED = ("An app goes on from earlier answers that OpenAI keeps. So the big model answers the calls of its team to /v1/responses. "
+          'A tiny AI can take those with "store": false')
 KEPT = 1000  # the local answers of the Responses API whose text stays in memory
 FORMATS = {f.PATH: f for f in (messages, responses)}  # the other formats that promptjit reads
 START_TIMEOUT = 600  # seconds for a new model's server to start
@@ -160,7 +162,7 @@ class Entry:
         self.big_model = dict(models={}, cut_off=0, errors={}, failed_checks=0, failed_in_a_row=0, unusable=0, refused=0, recent=[], recent_unusable=[])
         self.big_model.update((state or {}).get("big_model") or {})  # what the big model did for this group
         self.lines = (state or {}).get("lines", [])  # for the audit log, until they are written there
-        self.linked = (state or {}).get("linked", False)  # see Proxy.linked()
+        self.linked = set()  # the teams of Proxy.link(), the same set in every entry
         self.unwritten = (state or {}).get("unwritten", [])  # the numbers of the versions whose report is not written yet
         self.reports_due = bool(self.unwritten)
         self.since = (state or {}).get("since")  # the call number and the costs at the last change of phase
@@ -202,7 +204,7 @@ class Entry:
         return dict(fixed=self.fixed, shapes=self.shapes, group=vars(self.group), trained=self.trained, training=self.training,
                     word_training=self.word_training, before_wait=self.before_wait, train_seconds=self.train_seconds, since=self.since,
                     versions=self.versions, held=self.held, audited=self.audited, big_model=self.big_model, lines=self.lines,
-                    unwritten=self.unwritten, linked=self.linked, cacheable=self.cacheable, no_line=True)  # see _saved_fixed()
+                    unwritten=self.unwritten, linked=list(self.linked), cacheable=self.cacheable, no_line=True)  # see _saved_fixed()
 
     def within(self):
         """The seconds in which the small model should answer: the big model's usual time. None when the group is in no hurry."""
@@ -318,7 +320,7 @@ class Proxy:
         self.hot_after, self.model, self.rng = hot_after, model, random.Random()
         self.lock = threading.Lock()  # guards the entries, the store and the counters below
         self.ungrouped = self.private = self.shadow_jobs = 0
-        self.told = False  # whether the terminal named linked calls
+        self.linked = {team for state in store.groups().values() for team in state.get("linked") or []}  # see link(). Every group saves it
         self.remembered = collections.OrderedDict()  # (team, end of the id): (call, answer) of the last KEPT local answers that a later call may name
         self.refusal = None  # what is wrong with the last call to the big model of any prompt, if it refused it
         self.shadows, self.checks, self.trainings = ThreadPoolExecutor(1), ThreadPoolExecutor(4), ThreadPoolExecutor(1)
@@ -461,6 +463,7 @@ class Proxy:
     def _entry(self, name, fixed, state=None, answered=(), costs=None):
         """A group as it was saved, or a new one. Its model gets a version if it has none."""
         entry = Entry(self._settings(fixed), fixed, self.hot_after, self._local, state, answered, costs)
+        entry.linked = self.linked
         entry.group.approval = self.manual or entry.held
         self._add_version(name, entry)
         for version in entry.versions:  # the files in the folder changed while promptjit was stopped
@@ -714,7 +717,7 @@ class Proxy:
         if not isinstance(request, dict):  # the big model's API explains what is wrong
             return app.over_spend() if self.over_spend() else app.forward("POST", path, body)
         if native is responses and responses.goes_on(asked):
-            self.linked()
+            self.link(team)
             try:
                 with self.lock:
                     full = responses.told(asked, lambda end: self.remembered.get((team, end)))
@@ -765,7 +768,7 @@ class Proxy:
 
         small = note = seconds = None
         where = "big"
-        if phase == "live" and not (entry.linked and native is responses and responses.stored(asked)):
+        if phase == "live" and not (team in self.linked and native is responses and responses.stored(asked)):
             try:
                 small, doubt, usage, seconds = ask_small()
                 with self.lock:
@@ -858,19 +861,17 @@ class Proxy:
                 if len(self.remembered) > KEPT:
                     self.remembered.popitem(last=False)
 
-    def linked(self):
-        """Notes that the app names earlier answers that OpenAI keeps. OpenAI does not know those of the small model, so from
-        now on the big model gives each answer of the Responses API that a later call may name.
+    def link(self, team):
+        """Notes that the apps of a team name earlier answers that OpenAI keeps. OpenAI does not know those of the small model, so from
+        now on the big model gives this team each answer of the Responses API that a later call may name.
         """
         with self.lock:
+            if team in self.linked:
+                return
+            self.linked.add(team)
             for name, entry in self.entries.items():
-                if not entry.linked:
-                    entry.linked = True
-                    self.store.save(name, entry.state())
-            first, self.told = not self.told, True
-        if first:
-            say(f"promptjit: Your app goes on from earlier answers that OpenAI keeps. So the big model answers its calls to {responses.PATH}. "
-                'A tiny AI can take those with "store": false')
+                self.store.save(name, entry.state())
+        say(f"promptjit: {f'Team {team}: ' if team else ''}{LINKED}")
 
     def _refusal(self, status):
         """Notes whether the big model refused the last call, for the dashboard and once in the terminal. A call that works ends the note."""
@@ -1232,6 +1233,7 @@ class Proxy:
             changing = prompts.changing([g["calls"] for g in groups])
             return dict(time=time.time(), hot_after=self.hot_after, ungrouped_calls=self.ungrouped, private_calls=self.private,
                         refused=self.refusal,
+                        linked=dict(teams=sorted(team for team in self.linked if team), note=LINKED) if self.linked else None,
                         changing_prompts=dict(calls=changing, note=prompts.CHANGING) if changing else None,
                         local_servers=servers, groups=groups,
                         savings=savings.total([g["savings"] for g in groups], self.price, self.hourly))
@@ -1350,9 +1352,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.error(400, "a path under /v1 may not hold ..", "invalid_request_error")
             elif self.path.startswith("/v1/") and method == "POST" and self.proxy.over_spend():
                 self.over_spend()
+            elif unquote(path).startswith(responses.PATH) and method == "POST" and responses.named(body or b""):
+                self.error(400, responses.LOST, "invalid_request_error", "previous_response_not_found")
             elif self.path.startswith("/v1/"):
                 if method == "GET" and path.startswith(responses.PATH + "/"):
-                    self.proxy.linked()
+                    self.proxy.link(team)
                 self.forward(method, self.path[3:], body)
             else:
                 self.error(404, f"no such path {path}" + (". The address for an app ends with /v1" if "/v1" + path == CHAT else

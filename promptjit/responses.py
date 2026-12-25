@@ -6,6 +6,7 @@ The format: https://platform.openai.com/docs/api-reference/responses/create
 Its streams: https://platform.openai.com/docs/api-reference/responses-streaming
 """
 import json
+import re
 import secrets
 import time
 
@@ -67,11 +68,22 @@ def stored(call):
 def goes_on(call):
     """Whether a call names an earlier answer that OpenAI keeps."""
     said = call.get("input")
-    return bool(call.get("previous_response_id") or call.get("conversation")
-                or isinstance(said, list) and any(isinstance(item, dict) and item.get("type") == "item_reference" for item in said))
+    return bool(call.get("previous_response_id") or call.get("conversation") or isinstance(said, list) and any(_refers(item) for item in said))
+
+
+def _refers(item):
+    """Whether an item of the input stands for an earlier one. Its type may be left out."""
+    return isinstance(item, dict) and (item.get("type") == "item_reference" or bool(item.get("id")) and not set(item) - {"id", "type"} and not item.get("type"))
+
+
+def named(body):
+    """Whether a body for another address of the API, such as /v1/responses/compact, holds the id of an answer of the small model."""
+    return re.search(rb'"(resp|msg)_promptjit-[^"]*"', body, re.IGNORECASE) is not None
 
 
 OWN = "promptjit-"  # starts the end of each id that message() gives
+LOST = ("promptjit does not know this answer of the tiny AI. It keeps the last answers in memory until it stops. "
+        "Send the text of the conversation in input")
 
 
 def told(call, known):
@@ -81,20 +93,17 @@ def told(call, known):
     A LookupError for an answer of the small model that is not known. A big model that ignores the id would answer without the text before it.
     """
     def items(said):
-        return [dict(role="user", content=said)] if isinstance(said, str) else said if isinstance(said, list) else []
+        return [dict(role="user", content=said)] if isinstance(said, str) else said if isinstance(said, list) else [] if said is None else [said]
 
     def find(name):
-        end = name.split("_", 1)[-1] if isinstance(name, str) else ""
-        if not end.startswith(OWN):
+        if not isinstance(name, str) or OWN not in name.lower():
             return None
-        if found := known(end):
+        if found := known(name.split("_", 1)[-1]):
             return found
-        raise LookupError(f"promptjit does not know the answer {name[:80]} of the tiny AI. It keeps the last answers in memory until it stops. "
-                          "Send the text of the conversation in input")
+        raise LookupError(LOST)
 
     said = items(call.get("input"))
-    new = [dict(role="assistant", content=found[1]) if isinstance(item, dict) and item.get("type") == "item_reference"
-           and (found := find(item.get("id"))) else item for item in said]
+    new = [dict(role="assistant", content=found[1]) if _refers(item) and (found := find(item.get("id"))) else item for item in said]
     if earlier := find(call.get("previous_response_id")):
         call = {k: v for k, v in call.items() if k != "previous_response_id"}
         new = items(earlier[0]["input"]) + [dict(role="assistant", content=earlier[1])] + new
