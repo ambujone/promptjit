@@ -256,6 +256,12 @@ If you keep logs of your calls to a big model you can see what promptjit would m
 {"messages": [{"role": "system", "content": "Sort the message."}, {"role": "user", "content": "I lost my card"}, {"role": "assistant", "content": "card_lost"}]}
 ```
 
+To see what you pay add the model, the time and the tokens of each call:
+
+```
+{"model": "gpt-4o", "created": 1764547200, "usage": {"prompt_tokens": 420, "completion_tokens": 6}, "messages": [{"role": "system", "content": "Sort the message."}, {"role": "user", "content": "I lost my card"}, {"role": "assistant", "content": "card_lost"}]}
+```
+
 ```
 promptjit check calls.jsonl
 ```
@@ -263,7 +269,7 @@ promptjit check calls.jsonl
 ```
 Read 2,910 calls from 1 file: a log of requests and replies.
 
-Prompts that repeat with the busiest first. A message counts once with its near copies.
+Prompts that repeat with the busiest first. Messages that differ only in numbers or names count once.
   calls  messages  tokens   spend  can train  prompt
   2,300     2,300    4.6M  $11.60        yes  You sort messages from bank customers into one intent. Rules...
     400       400    1.2M   $3.13    by hand  Pull the total and the date out of this receipt as JSON.
