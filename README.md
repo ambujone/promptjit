@@ -279,7 +279,7 @@ Only the big model can answer 210 calls (7%): 150 use tools and 60 have no fixed
 Prompts that could train hold 93% of the calls and 96% of the spend.
 
 How much of it could a tiny AI take? Trying it on your old answers. This can take a minute.
-   could take       range  wrong  tried on  spend  prompt
+   could take       range  wrong  tried on  moves  prompt
           67%  61% to 72%   2.3%     2,300  $7.81  You sort messages from bank customers into one intent. Rules...
   cannot tell                                      Pull the total and the date out of this receipt as JSON.
 ...
@@ -290,8 +290,8 @@ The result:
   bill now              $186 a year
   bill then             $101 a year, 46% less, range 42% to 49%
   price                 list price of gpt-4o for 2,910 calls: $2.50 in, $1.25 from the cache and $10.00 out for one million tokens
-                        The list prices are of 2026-12-25. A batch costs half.
-  The share is a forecast from your old answers. promptjit tests a tiny AI on new calls before it takes any.
+                        The list prices are of 2026-12-25. Calls that came in a batch count half.
+  The share is a forecast for the prompts tried above and all others count as zero. promptjit tests a tiny AI on new calls before it takes any.
   The bill then still pays the big model for 10% of the moved calls to check the tiny AI. Your machine is not in it.
   A year assumes that every day is like the 30 days in this log.
 
@@ -333,9 +333,10 @@ It groups the calls as the proxy does. For each prompt that repeats it shows the
 
 A call counts once. If two of your files hold the same call or two layers of a trace logged it `check` leaves the copy out. It says what kind of log it read and what it left out. Not every tool keeps the id of a reply. Then two tools logged the same call if its text, its answer and its tokens are the same.
 
-A call without a cost counts at the list price of [OpenAI](https://developers.openai.com/api/docs/pricing) or [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing). The result names each price that it used and its date. Tokens from the cache count at their own price and a batch counts at half. A call with more than 100,000 tokens in has no list price here, because some models cost more then. If a model is not in the list `check` names it and leaves its calls out of the bill. Do you pay another price or use another model? Give the price in dollars for one million tokens in and out. It then takes the place of the list price:
+A call without a cost counts at the list price of [OpenAI](https://developers.openai.com/api/docs/pricing) or [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing). The result names each price that it used and its date. Tokens from the cache count at their own price and a batch counts at half. A call with more than 100,000 tokens in has no list price here, because some models cost more then. If a model is not in the list `check` names it and leaves its calls out of the bill. Do you pay another price or use another model? Give the price in dollars for one million tokens in and out. With a name in front it counts for that model only and without one it takes the place of all list prices:
 
 ```
+promptjit check --price my-model 0.20 0.80 calls.jsonl
 promptjit check --price 2.50 10 calls.jsonl
 ```
 
