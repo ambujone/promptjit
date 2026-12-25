@@ -28,7 +28,13 @@ Marks:
 5. A change of the forecast that is made after a look at orders 1 to 3 counts only if it also holds on orders 4 to 6.
 
 Added after a look at orders 1 to 3: the runs with a limit of twice the errors of the big AI, the table of the yes or no jobs and the
-forecast that plays the trial. The results are in docs/results.md under "Twelve kinds of everyday work".
+forecast that plays the trial.
+
+The rule for the range of `check`, written when the final forecast was measured on orders 1 to 6 and only the runs of spam, moderation
+and the assistant had been seen: a miss is the distance in points between the share that `check` said and the share that a word model then
+took. The usual miss is the upper quarter of the misses (three of four are smaller) of all runs in which `check` said 1% or more. The
+range never is narrower than the share plus and minus the usual miss. If the usual miss is more than 25 points `check` prints no range but
+the share and how far off it was here. The results are in docs/results.md under "Twelve kinds of everyday work".
 """
 import argparse
 import collections
