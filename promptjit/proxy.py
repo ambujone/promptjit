@@ -22,7 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote, urlsplit
 
-from . import COMMAND, marks, messages, ops, prompts, savings, say, versions
+from . import COMMAND, marks, messages, ops, prompts, responses, savings, say, versions
 from .access import Access, Spend
 from .audit import Audit
 from .big import NOT_PASSED, PRIVATE, answer_of
@@ -39,9 +39,7 @@ MAX_SHAPES = 20
 MAX_POINTS = 1000  # about the most that one chart of the dashboard gets
 PAGE = os.path.join(os.path.dirname(__file__), "dashboard.html")
 CHAT = "/v1/chat/completions"
-RESPONSES = "/v1/responses"  # OpenAI's newer format. Its calls are passed on and not learned
-OTHER_FORMAT = (f"The big model answers these calls. A tiny AI can take them once your app sends them to {CHAT}. "
-                "The lines to change: https://github.com/ambujone/promptjit/blob/main/docs/connect.md")
+FORMATS = {f.PATH: f for f in (messages, responses)}  # the other formats that promptjit reads
 START_TIMEOUT = 600  # seconds for a new model's server to start
 BUSY = ("queued", "preparing", "training", "testing")  # the states of a training that has not ended
 DAY = 24 * 3600
@@ -161,6 +159,7 @@ class Entry:
         self.big_model = dict(models={}, cut_off=0, errors={}, failed_checks=0, failed_in_a_row=0, unusable=0, refused=0, recent=[], recent_unusable=[])
         self.big_model.update((state or {}).get("big_model") or {})  # what the big model did for this group
         self.lines = (state or {}).get("lines", [])  # for the audit log, until they are written there
+        self.linked = (state or {}).get("linked", False)  # see Proxy.linked()
         self.unwritten = (state or {}).get("unwritten", [])  # the numbers of the versions whose report is not written yet
         self.reports_due = bool(self.unwritten)
         self.since = (state or {}).get("since")  # the call number and the costs at the last change of phase
@@ -202,7 +201,7 @@ class Entry:
         return dict(fixed=self.fixed, shapes=self.shapes, group=vars(self.group), trained=self.trained, training=self.training,
                     word_training=self.word_training, before_wait=self.before_wait, train_seconds=self.train_seconds, since=self.since,
                     versions=self.versions, held=self.held, audited=self.audited, big_model=self.big_model, lines=self.lines,
-                    unwritten=self.unwritten, cacheable=self.cacheable, no_line=True)  # see _saved_fixed()
+                    unwritten=self.unwritten, linked=self.linked, cacheable=self.cacheable, no_line=True)  # see _saved_fixed()
 
     def within(self):
         """The seconds in which the small model should answer: the big model's usual time. None when the group is in no hurry."""
@@ -318,7 +317,7 @@ class Proxy:
         self.hot_after, self.model, self.rng = hot_after, model, random.Random()
         self.lock = threading.Lock()  # guards the entries, the store and the counters below
         self.ungrouped = self.private = self.shadow_jobs = 0
-        self.other_format = 0  # the calls to RESPONSES
+        self.told = False  # whether the terminal named linked calls
         self.refusal = None  # what is wrong with the last call to the big model of any prompt, if it refused it
         self.shadows, self.checks, self.trainings = ThreadPoolExecutor(1), ThreadPoolExecutor(4), ThreadPoolExecutor(1)
         self.word_trainings = ThreadPoolExecutor(1)  # a word model takes seconds and does not wait for the training of another group
@@ -691,9 +690,9 @@ class Proxy:
     def chat(self, body, headers, app, team=None, path=CHAT[3:]):
         """Answers one chat call. `app` has answer(), forward() and over_spend(). team: the team whose key the call carried.
 
-        path: where the call goes at the big model. Another one than usual is that of a call in Anthropic's format, see messages.py.
+        path: where the call goes at the big model. Another one than usual is that of a call in one of FORMATS.
         """
-        native, whole, kept = path != CHAT[3:], True, None
+        native, whole, kept = FORMATS.get("/v1" + urlsplit(path).path), True, None
         hidden = self.redactor.start()
         try:
             request = json.loads(body)
@@ -703,14 +702,17 @@ class Proxy:
                     body = json.dumps(request).encode()
                 if self.plain_marks and (safe := marks.plain(request)) is not request:
                     request, body = safe, json.dumps(safe).encode()
+                asked = request
                 if native:
-                    request, whole = messages.read(request)
+                    request, whole = native.read(request)
                 # The big model gets the request as it is. All that promptjit keeps and the small model see are redacted.
                 kept = hidden.request(request) if whole and not private(headers) else None
         except (ValueError, RecursionError):  # no JSON, or it nests too deep to be read
             request = None
         if not isinstance(request, dict):  # the big model's API explains what is wrong
             return app.over_spend() if self.over_spend() else app.forward("POST", path, body)
+        if native is responses and responses.goes_on(asked):
+            self.linked()
         if private(headers):
             return self._private(app, path, request, body)
         parts = prompts.split(kept) if whole else None
@@ -745,7 +747,7 @@ class Proxy:
             return app.over_spend()
 
         def ask_big():
-            return self.big.ask_native(path, body, headers) if native else self.big.ask(request, headers)
+            return self.big.ask_native(path, body, headers, native) if native else self.big.ask(request, headers)
 
         def ask_small():
             """(answer, doubt, usage, seconds). The seconds are those that the small model worked."""
@@ -754,7 +756,7 @@ class Proxy:
 
         small = note = seconds = None
         where = "big"
-        if phase == "live":
+        if phase == "live" and not (entry.linked and native is responses and responses.stored(asked)):
             try:
                 small, doubt, usage, seconds = ask_small()
                 with self.lock:
@@ -778,7 +780,7 @@ class Proxy:
             except (LocalError, sqlite3.Error) as e:
                 where, note = "big", hidden.text(str(e))
         if where != "big":
-            return (app.answer_message if native else app.answer)(request, call, small, usage)
+            return app.answer_native(native, asked, call, small, usage) if native else app.answer(request, call, small, usage)
 
         with self.lock:
             held = self._hold(request)
@@ -839,14 +841,19 @@ class Proxy:
                 self._paid(held, *paid)
         self._forward(app, path, body, None, held, noted)
 
-    def pass_on(self, app, body):
-        """Passes on a call to RESPONSES. The terminal says once how a tiny AI can take such calls."""
+    def linked(self):
+        """Notes that the app names earlier answers that OpenAI keeps. OpenAI does not know those of the small model, so from
+        now on the big model gives each answer of the Responses API that a later call may name.
+        """
         with self.lock:
-            self.other_format += 1
-            first = self.other_format == 1
+            for name, entry in self.entries.items():
+                if not entry.linked:
+                    entry.linked = True
+                    self.store.save(name, entry.state())
+            first, self.told = not self.told, True
         if first:
-            say(f"promptjit: Your app calls {RESPONSES}. {OTHER_FORMAT}")
-        app.forward("POST", app.path[3:], body, noted=lambda status, *_: self._refusal(status))
+            say(f"promptjit: Your app goes on from earlier answers that OpenAI keeps. So the big model answers its calls to {responses.PATH}. "
+                'A tiny AI can take those with "store": false')
 
     def _refusal(self, status):
         """Notes whether the big model refused the last call, for the dashboard and once in the terminal. A call that works ends the note."""
@@ -1208,7 +1215,6 @@ class Proxy:
             changing = prompts.changing([g["calls"] for g in groups])
             return dict(time=time.time(), hot_after=self.hot_after, ungrouped_calls=self.ungrouped, private_calls=self.private,
                         refused=self.refusal,
-                        other_format=dict(calls=self.other_format, note=OTHER_FORMAT) if self.other_format else None,
                         changing_prompts=dict(calls=changing, note=prompts.CHANGING) if changing else None,
                         local_servers=servers, groups=groups,
                         savings=savings.total([g["savings"] for g in groups], self.price, self.hourly))
@@ -1315,7 +1321,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(200, ops.KIND, self.ops.metrics().encode())
             elif (method, path) == ("POST", CHAT):
                 self.proxy.chat(body or b"", dict(self.headers), self, team)
-            elif (method, path) == ("POST", messages.PATH):
+            elif method == "POST" and path in FORMATS:
                 self.proxy.chat(body or b"", dict(self.headers), self, team, self.path[3:])
             elif path == "/v1" + messages.PATH:
                 self.error(404, "the address for Anthropic's client has no /v1 at its end. The client adds it")
@@ -1327,9 +1333,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.error(400, "a path under /v1 may not hold ..", "invalid_request_error")
             elif self.path.startswith("/v1/") and method == "POST" and self.proxy.over_spend():
                 self.over_spend()
-            elif (method, path) == ("POST", RESPONSES):
-                self.proxy.pass_on(self, body)
             elif self.path.startswith("/v1/"):
+                if method == "GET" and path.startswith(responses.PATH + "/"):
+                    self.proxy.linked()
                 self.forward(method, self.path[3:], body)
             else:
                 self.error(404, f"no such path {path}" + (". The address for an app ends with /v1" if "/v1" + path == CHAT else
@@ -1395,7 +1401,7 @@ class Handler(BaseHTTPRequestHandler):
         noted(status, answer, model, usage) runs once the whole reply is read and before the app has its end, so that the app
         never has an answer that promptjit has not counted. An error of noted comes after the app got the reply.
         """
-        big, headers, native = self.proxy.big, dict(self.headers), path.startswith(messages.PATH[3:])
+        big, headers, native = self.proxy.big, dict(self.headers), FORMATS.get("/v1" + urlsplit(path).path)
         try:
             reply = big.chat(body, headers, request) if request else big.open(method, path, body, headers)
         except socket.timeout:
@@ -1468,13 +1474,13 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(b"data: " + json.dumps(dict(head, object="chat.completion.chunk", **chunk)).encode() + b"\n\n")
         self.wfile.write(b"data: [DONE]\n\n")
 
-    def answer_message(self, request, call, text, usage):
-        """Sends a local answer in Anthropic's format."""
-        found = messages.message(request, call, text, usage)
-        headers = {"request-id": found["id"], **SMALL}
+    def answer_native(self, native, request, call, text, usage):
+        """Sends a local answer in the format of the call. native: the format, one of FORMATS. request: the call as the app sent it."""
+        found = native.message(request, call, text, usage)
+        headers = {"request-id" if native is messages else "x-request-id": found["id"], **SMALL}
         if not request.get("stream"):
             return self.reply(200, found, headers)
-        self.send(200, "text/event-stream", messages.events(found), headers)
+        self.send(200, "text/event-stream", native.events(found), headers)
 
 
 class LocalServer(ThreadingHTTPServer):
