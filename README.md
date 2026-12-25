@@ -932,6 +932,7 @@ The dashboard is at http://127.0.0.1:8400. `GET /status` returns the same state 
 |---|---|
 | `time`, `hot_after` | the time now and the calls that make a group hot |
 | `refused` | what to check when the big model refused the last call with error 401 or 404, else null |
+| `other_format` | `calls` since the start to `/v1/responses` and a `note` on how a tiny AI can take them, or null |
 | `ungrouped_calls` | calls since the start that have no fixed prompt or need more than one plain text, such as tools, images or several answers. They always go to the big model |
 | `changing_prompts` | `calls` whose system prompt is hardly ever used again and a `note` on what to change, or `null`. It shows when these are more than half of the calls |
 | `private_calls` | calls since the start that were private. They always go to the big model and nothing else of them is kept |
