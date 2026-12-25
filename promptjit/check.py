@@ -341,6 +341,11 @@ def show_forecast(groups, models, with_cost, out, made_up=False):
         out("wrong: how often its answer was not the one in your log.")
         show_differ([(f"{count(len(f['differ']), 'message')} of {f['asked']:,}: {name(g, models)}", f["differ"])
                      for g, f in zip(groups, found) if f and f["differ"]], made_up, out)
+    for g, f in zip(groups, found):
+        if f and f["missed"]:
+            missed = " and ".join(f'{part:.0%} of those with the answer "{answer[:60]}"' for answer, part in f["missed"][:3])
+            out(f'"{name(g, models)}": of the calls that it took it got {missed} wrong. The error of all calls hides that. If these calls matter leave this '
+                "prompt to the big model.")
     if not all(found):
         out("cannot tell: too few of its answers come again. This forecast works for short answers that repeat, such as labels.")
     for g, f in zip(groups, found):
