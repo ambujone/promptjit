@@ -5,6 +5,7 @@ import re
 
 # With any of these the request needs more than one plain text answer, so only the big model gets it.
 TOOLS = {"tools", "functions", "web_search_options", "plugins"}  # OpenAI and OpenRouter search the web with the last two
+SEARCHES = re.compile(r"-search-(preview|api)|:online$")  # models that search the web without being asked, of OpenAI and OpenRouter
 BIG_ONLY = (*sorted(TOOLS), "logprobs", "top_logprobs", "audio", "modalities")
 ROLES = ("system", "developer", "user", "assistant")
 FEW = 5  # a group with fewer calls is one whose prompt probably changes with each customer or document
@@ -61,6 +62,8 @@ def _parts(request):
     if not isinstance(messages, list) or not messages or not all(isinstance(m, dict) for m in messages):
         return "not a chat"
     texts, big = [text_of(m) for m in messages], [k for k in BIG_ONLY if request.get(k) or request.get(k) == {}]  # {} turns the search on
+    if isinstance(request.get("model"), str) and SEARCHES.search(request["model"]):
+        big.append("plugins")
     if request.get("n") not in (None, 1) or big or None in texts or any(m.get("role") not in ROLES for m in messages):
         return _reason(request, messages, texts, big)
     system = [t for m, t in zip(messages, texts) if m["role"] in ("system", "developer")]
