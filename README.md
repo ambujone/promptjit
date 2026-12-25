@@ -1041,7 +1041,7 @@ The recorded answers come from a Qwen3-0.6B that was trained with frugl to sort 
 
 - The log in `~/.promptjit/calls.db` holds your prompts and answers after redaction. See [What promptjit keeps](#what-promptjit-keeps). Your API key is never sent to the small model.
 - Without team keys every program on your computer can use promptjit. See [Share it with a team](#share-it-with-a-team).
-- For work where a mistake is costly set a low `limit` and look at the dashboard.
+- Does a missed rare case do harm, such as one fraud among a thousand payments? Put `"private": true` in the group of that prompt and the big AI answers every call. The limit counts all answers of a prompt together, so [a rare label can be wrong more often](https://github.com/ambujone/promptjit/blob/main/docs/results.md#errors-for-each-label).
 
 [All limits](https://github.com/ambujone/promptjit/blob/main/docs/limits.md) has the details for planning.
 
