@@ -278,7 +278,7 @@ Only the big model can answer 210 calls (7%): 150 use tools and 60 have no fixed
 
 Prompts that could train hold 93% of the calls and 96% of the spend.
 
-How much of it could a tiny AI take? Trying it on your old answers. This can take a minute.
+How much of it could a tiny AI take? Trying it on your old answers. This can take a minute or two.
    could take       range  wrong  tried on  moves  prompt
           67%  61% to 72%   2.3%     2,300  $7.81  You sort messages from bank customers into one intent. Rules...
   cannot tell                                      Pull the total and the date out of this receipt as JSON.
