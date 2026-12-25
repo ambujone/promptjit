@@ -12,9 +12,10 @@ import json
 import os
 import sys
 
-from . import COMMAND, prompts, savings
+from . import COMMAND, prices, prompts, savings
+from .engine import CHECK_RATE
 from .forecast import LIMIT, MOST, REPEATS, answers_needed, forecast
-from .logs import plain
+from .logs import ANTHROPIC_BATCH, OPENAI_BATCH, plain
 from .redact import Redactor
 from .train import AFTER, LATEST
 
@@ -76,33 +77,40 @@ def why_big(reasons):
 
 
 def priced(call, price):
-    """(dollars, guessed) of one call. The cost in the log comes first, then its tokens at the price.
+    """(dollars, the price, guessed) of one call. The price is "log" for the cost in the log, "yours" for the price that the user gave or the
+    name of the model in the list prices.
 
-    A call without token counts is counted from its text and is guessed.
+    A call without token counts is counted from its text and is guessed. One that has no answer either probably failed and has no price.
     """
-    messages = call.request.get("messages")
-    if call.cost is not None or price is None or not isinstance(messages, list) or not all(isinstance(m, dict) for m in messages):
-        return call.cost, False
-    tokens = savings.tokens(call.usage, messages, call.answer)
-    return (tokens[0] * price["input"] + tokens[1] * price["output"]) / 1e6, bool(tokens[2])
+    messages, name = call.request.get("messages"), prices.name_of(call.request.get("model"))
+    if call.cost is not None:
+        return call.cost, "log", False
+    if not price and not name or call.usage is None and call.answer is None or \
+            not isinstance(messages, list) or not all(isinstance(m, dict) for m in messages):
+        return None, None, False
+    *tokens, guessed = savings.tokens(call.usage, messages, call.answer)
+    if price:
+        return savings.price_of(price, tokens), "yours", bool(guessed)
+    cost = prices.cost(name, tokens, call.cached, call.kind in (OPENAI_BATCH, ANTHROPIC_BATCH))
+    return cost, name if cost is not None else None, bool(guessed) and cost is not None
 
 
 def check(calls, broken, paths, price=None, out=print, days=None, left=None):
     """Prints which prompts in old calls repeat and if they have enough answers to train.
 
-    price: {"input", "output"} dollars for one million tokens, for calls whose log has no cost. Or None.
+    price: {"input", "output"} dollars for one million tokens, for calls whose log has no cost. Or None for the list price.
     days: the days that the log holds, or None to take them from the times in it.
     left: what the reading of the calls left out, as logs.read() counts it.
     It is an error when no call could be read.
     """
     groups, reasons, total = {}, collections.Counter(), dict(calls=0, tokens=0, cost=0.0)
     with_tokens = with_cost = False
-    guessed, uncosted, times = 0, 0, []
+    guessed, first, last, timed, used = 0, None, None, 0, collections.Counter()  # used: the calls of each price
     tokens_in = cached = 0  # of the calls that count at the price
     kinds, unknown_reply = collections.Counter(), 0
     for call, request, group, fixed, key in grouped(calls):
         tokens = sum(call.usage.values()) if call.usage else 0
-        cost, guess = priced(call, price)
+        cost, source, guess = priced(call, price)
         total["calls"] += 1
         kinds[call.kind] += 1
         unknown_reply += call.reply is None
@@ -111,24 +119,25 @@ def check(calls, broken, paths, price=None, out=print, days=None, left=None):
         with_tokens |= call.usage is not None
         with_cost |= cost is not None
         guessed += guess
-        uncosted += cost is None
+        used[source] += 1
         if price and call.cost is None and call.usage:
             tokens_in += call.usage["prompt_tokens"]
-            cached += call.cached
+            cached += call.cached[0]
         if call.time is not None:
-            times.append(call.time)
+            first, last, timed = min(call.time, first or call.time), max(call.time, last or call.time), timed + 1
         if group is None:
             reasons[fixed] += 1
             continue
         model = request.get("model")
         g = groups.setdefault(group, dict(fixed=fixed, model=model if isinstance(model, str) else None, calls=0, keys=set(), tokens=0, cost=0.0, missing=0,
-                                          answers={}))
+                                          answered=0.0, answers={}))
         g["calls"] += 1
         g["tokens"] += tokens
         g["cost"] += cost or 0
         if call.answer is None:
             g["missing"] += 1
         else:
+            g["answered"] += cost or 0
             g["keys"].add(key)
             g["answers"].pop(key, None)  # the latest answer counts and goes last
             g["answers"][key] = (prompts.split(request)[1], call.answer)
@@ -186,7 +195,7 @@ def check(calls, broken, paths, price=None, out=print, days=None, left=None):
     missing = sum(g["missing"] for g in ranked)
     if missing:
         out(f"{count(missing, 'call')} in these prompts {'has' if missing == 1 else 'have'} no whole answer in the log. "
-            "The answer was cut off or the call failed.")
+            "The answer was cut off, it called a tool or the call failed.")
     if reasons:
         n = sum(reasons.values())
         out(f"Only the big model can answer {count(n, 'call')} ({share(n, total['calls'])}): {why_big(reasons)}.")
@@ -211,39 +220,50 @@ def check(calls, broken, paths, price=None, out=print, days=None, left=None):
     if ranked and not ready and not changing:
         most = max(ranked, key=lambda g: len(g["keys"]))
         out(f'To train a tiny AI on "{name(most, models)}" promptjit needs {LATEST - len(most["keys"]):,} more calls with new messages.')
-    if price is not None:
-        out(f"Where the log has no cost the spend is an estimate at {price_text(price['input'])} for one million tokens in "
-            f"and {price_text(price['output'])} out.")
     if guessed:
         out(f"{count(guessed, 'call')} had no token counts in the log. {'Its' if guessed == 1 else 'Their'} tokens were counted from the text.")
-    saved = 0.0
+    moved = saved = 0.0
     if ready:
-        saved = show_forecast(ready[:TRIED], models, with_cost, out, made_up=paths == [SAMPLE])
-        if paths == [SAMPLE]:
-            out(f"All of this was made-up data. To see your own calls: {COMMAND} check calls.jsonl")
-        else:
-            out(f"To train on these answers: {COMMAND} my-config.json import " + files(paths))
+        moved, saved = show_forecast(ready[:TRIED], models, with_cost, out, made_up=paths == [SAMPLE])
     asked, unknown = days, "This log does not say how many days it holds"
-    if days is None and len(times) >= 0.9 * total["calls"]:
-        days = (max(times) - min(times)) / DAY
+    if days is None and timed >= 0.9 * total["calls"]:
+        days = (last - first) / DAY
         if days < 1:
             days, unknown = None, "This log holds less than a day"
     again = f"{COMMAND} check " + (f"--price {price['input']:g} {price['output']:g} " if price else "" if with_cost else "--price 2.50 10 ") + \
         (f"--days {asked:g} " if asked else "" if days else "--days 30 ") + files(paths)
-    if total["cost"] >= 0.005:
-        show_money(total["cost"], saved, days, uncosted, out)
+    out("")
+    show_result(total["calls"], moved, total["cost"] if with_cost else None, saved, days, used, price, out)
+    if with_cost:
         if tokens_in and cached / tokens_in >= 0.01:
             out(f"  The big model read {share(cached, tokens_in)} of the tokens in from its cache, which costs less. "
                 "They count at the full price here, so you pay less than this.")
         if not days:
+            out("")
             out(f"{unknown}, so there is no sum for a year. Run it again with your number of days in place of 30:")
             out(f"  {again}")
-    elif not with_cost and price is None:
+    elif price is None:
         out("")
         out("This log does not say what the calls cost. To see what you pay in a year and what could move, run it again with")
         out("the price of your big model in dollars for one million tokens in and out in place of 2.50 and 10" +
             ("" if days else " and your number of days in place of 30") + ":")
         out(f"  {again}")
+    if paths == [SAMPLE]:
+        out("")
+        out(f"All of this was made-up data. To see your own calls: {COMMAND} check calls.jsonl")
+    elif ready:
+        out("")
+        out("Next put promptjit in front of your app and train on these answers. The big model answers every call until a tiny AI has passed its test:")
+        out(f"  {COMMAND} new {address_of(ready[0]['model'])}")
+        out(f"  {COMMAND} my-config.json import {files(paths)}")
+
+
+def address_of(model):
+    """The address and the name of the big model as `new` takes them. Capitals stand for what the log does not say."""
+    model = model or "MODEL"
+    start = "https://openrouter.ai/api" if "/" in model else "https://api.anthropic.com" if model.startswith("claude") else \
+        "https://api.openai.com" if model.startswith("gpt-") else None
+    return f"{start}/v1 {model}" if start else f"ADDRESS {model}"
 
 
 def files(paths):
@@ -251,35 +271,67 @@ def files(paths):
     return "--sample" if paths == [SAMPLE] else " ".join(f'"{path}"' if " " in path else path for path in paths)
 
 
-def show_money(paid, saved, days, uncosted, out):
-    """Prints what the calls cost now and what could move. For a year if it is known how many days the log holds."""
-    times, moves = 365 / days if days else 1, saved >= 0.005
-    paid, saved = (savings.dollars(x) if x < 100 else f"${x:,.0f}" for x in (paid * times, saved * times))
-    could = f"About {saved} of that could move to a tiny AI of your own." if moves else "This check found nothing that could move yet."
-    out("")
-    out((f"You pay about {paid} a year now. " if days else f"You paid about {paid} for the calls in this log. ") + could)
-    if days:
-        out(f"  It assumes that every day of the year is like the {f'{days:,.0f} days' if days >= 1.5 else 'day'} in this log.")
-    if moves:
-        out("  Not taken off: your machine and the checks, which send about one in ten of the moved calls to the big model too.")
-    if uncosted:
-        out(f"  {count(uncosted, 'call')} had no cost and {'is' if uncosted == 1 else 'are'} not counted.")
+def show_result(calls, moved, paid, saved, days, used, price, out):
+    """Prints the figures that someone who pays the bill wants to see.
+
+    moved and saved: the calls that a tiny AI could take and their dollars. paid: the dollars of all calls or None if no cost is known.
+    days: the days that the log holds or None. used: how many calls had which price, as priced() names it. price: the one that the user gave.
+    """
+    def money(value):
+        value = value * 365 / days if days else value
+        return (savings.dollars(value) if value < 100 else f"${value:,.0f}") + (" a year" if days else " for this log")
+    time = "day" if days and days < 1.5 else f"{days:,.0f} days" if days else ""
+    rows = [("calls", f"{calls:,}" + (f" in {time.replace('day', '1 day') if time == 'day' else time}" if days else "")),
+            ("a tiny AI could take", f"{moved:,.0f} ({share(moved, calls)})" if moved else "none that this check could find yet")]
+    if paid is not None:
+        rows.append(("bill now", money(paid)))
+        less = saved * (1 - CHECK_RATE)
+        if less:
+            rows.append(("bill then", f"{money(paid - less)}, {share(less, paid)} less"))
+        rows += [("price" if i == 0 else "", text) for i, text in enumerate(price_lines(used, price))]
+    out("The result:")
+    for name, text in rows:
+        out(f"  {name:<22}{text}")
+    if moved:
+        out("  The share is a forecast from your old answers. promptjit tests a tiny AI on new calls before it takes any.")
+    if paid is not None and saved:
+        out(f"  The bill then still pays the big model for {CHECK_RATE:.0%} of the moved calls to check the tiny AI. Your machine is not in it.")
+    if paid is not None and days:
+        out(f"  A year assumes that every day is like the {time} in this log.")
+    if paid is not None and used[None]:
+        out(f"  {count(used[None], 'call')} had no cost and {'is' if used[None] == 1 else 'are'} not in the bill.")
+
+
+def price_lines(used, price):
+    """Where the dollars come from, one text for each price that was used."""
+    listed = [(name, n) for name, n in used.most_common() if name not in ("log", "yours", None)]
+    lines = [f"the cost in your log for {count(used['log'], 'call')}"] * bool(used["log"])
+    if used["yours"]:
+        lines.append(f"yours for {count(used['yours'], 'call')}: {price_text(price['input'])} in and {price_text(price['output'])} out for one million tokens")
+    for name, n in listed[:SHOWN]:
+        asked, said, read = (price_text(x) for x in prices.PRICES[name])
+        lines.append(f"list price of {name} for {count(n, 'call')}: {asked} in, {read} from the cache and {said} out for one million tokens")
+    if len(listed) > SHOWN:
+        lines.append(f"list price of {count(len(listed) - SHOWN, 'more model')} for {count(sum(n for _, n in listed[SHOWN:]), 'call')}")
+    if listed:
+        lines.append(f"The list prices are of {prices.DATE}. A batch costs half.")
+    return lines
 
 
 def show_forecast(groups, models, with_cost, out, made_up=False):
     """Prints how much of the busiest prompts a tiny AI could take, tried on old answers that it had not seen.
 
-    Returns the dollars that they cost."""
+    Returns (the calls, the dollars that they cost)."""
     out("")
     out("How much of it could a tiny AI take? Trying it on your old answers. This can take a minute.")
     with concurrent.futures.ProcessPoolExecutor(TRIED) as pool:
         found = list(pool.map(forecast, [g["answers"] for g in groups]))
-    rows, saved = [["could take", "wrong", "tried on"] + ["spend"] * with_cost + ["prompt"]], 0.0
+    rows, saved = [["could take", "wrong", "tried on"] + ["spend"] * with_cost + ["prompt"]], [0.0, 0.0]
     for g, f in zip(groups, found):
         part = f["taken"] / f["asked"] if f else 0
-        saved += part * g["cost"]
+        saved = [saved[0] + part * (g["calls"] - g["missing"]), saved[1] + part * g["answered"]]
         rows.append([share(f["taken"], f["asked"]) if f else "cannot tell", f"{100 * f['rate']:.1f}%" if part else "", f"{f['asked']:,}" if f else ""] +
-                    [savings.dollars(part * g["cost"]) if f else ""] * with_cost + [name(g, models)])
+                    [savings.dollars(part * g["answered"]) if f else ""] * with_cost + [name(g, models)])
     table(rows, out)
     if any(found):
         out(f"could take: the share that it was sure about, with at most {LIMIT:.0%} wrong as the goal. The big model answers the rest.")

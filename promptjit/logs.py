@@ -35,9 +35,9 @@ from .savings import cached, cost_of
 
 # request: the call as the app sent it. answer: the whole text answer or None.
 # usage: {"prompt_tokens", "completion_tokens"} and cost: dollars. time: seconds since 1970. Each is None if the log has none.
-# cached: how many of the prompt tokens the big model read from its cache. reply: the id that the big model gave its reply.
+# cached: (read, written), the prompt tokens that came from the cache of the big model and that went into it. reply: the id that the big model gave its reply.
 # kind: the name of what wrote the log.
-Call = collections.namedtuple("Call", "request answer usage cost time cached reply kind", defaults=[None, 0, None, ""])
+Call = collections.namedtuple("Call", "request answer usage cost time cached reply kind", defaults=[None, (0, 0), None, ""])
 OWN, LANGFUSE, LITELLM, HELICONE, OPENROUTER = "a log of requests and replies", "Langfuse", "LiteLLM", "Helicone", "OpenRouter"
 LANGSMITH, OPENTELEMETRY = "LangSmith", "OpenTelemetry"
 OPENAI_BATCH, ANTHROPIC_BATCH = "an OpenAI batch", "an Anthropic batch"
@@ -334,7 +334,7 @@ def _call(record):
         cost = _dollars(record["response_cost"])
         answer = _answer(record.get("response")) if record.get("status", "success") == "success" else None
         reply = _reply(record.get("response")) if record.get("cache_hit") is not True else None  # its own cache gives a reply again
-        return Call(request, answer, _usage(dict(usage=record)), cost, reply=reply)  # its token counts are at the top
+        return Call(request, answer, _usage(dict(usage=record)), cost, cached=_cached(record.get("response")), reply=reply)  # its token counts are at the top
     if _of_langfuse(record):
         return _generation(record)
     if "run_type" in record or traces.is_span(record):
@@ -379,14 +379,18 @@ def _generation(record):
         request = dict(messages=asked if isinstance(asked, list) else [dict(role="user", content=asked)])
     else:
         return None
-    counts, usage = _json(field("usage_details")), None
+    counts, usage, from_cache = _json(field("usage_details")), None, (0, 0)
     if isinstance(counts, dict):  # such as input, input_cached_tokens and output. Langfuse adds them up in the same way
         counts = {k: v for k, v in counts.items() if type(v) is int}
         usage = _usage(dict(usage={f"{to}_tokens": sum(v for k, v in counts.items() if name in k) or None
                                    for to, name in (("prompt", "input"), ("completion", "output"))}))
+        from_cache = tuple(sum(v for k, v in counts.items() if "input" in k and re.search(name, k)) for name in ("cached|cache_read", "cache_creation"))
+    said = _json(record.get("output"))
+    if isinstance(said, dict) and said.get("tool_calls") and not request.get("tools"):
+        request = dict(request, tools=said["tool_calls"])  # the request does not hold them
     model = field("provided_model_name") or record.get("model") or request.get("model")
     answer = _text(record.get("output")) if record.get("level") != "ERROR" else None
-    return Call(_chat(dict(request, model=model)), answer, usage, _dollars(field("total_cost")))
+    return Call(_chat(dict(request, model=model)), answer, usage, _dollars(field("total_cost")), cached=from_cache)
 
 
 def _json(value):
@@ -512,4 +516,4 @@ def _usage(response):
 
 
 def _cached(response):
-    return cached(_counts(response))[0]
+    return cached(_counts(response))
