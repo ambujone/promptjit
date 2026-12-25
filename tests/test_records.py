@@ -100,7 +100,7 @@ class Checking(Files):
         self.assertIn("600 separate questions", printed[0])
         self.assertEqual(printed[1], "Left out 1 row: no answer (row 602).")
         self.assertEqual(printed[2], "The most common answer is refund with 34% of them.")
-        self.assertRegex("\n".join(printed), r"could take  wrong  tried on  prompt\n +(9\d|100)% +\d\.\d% +120  records\.csv")
+        self.assertRegex("\n".join(printed), r"could take  wrong  tried on  prompt\n +(9\d|100)% +\d\.\d% +600  records\.csv")
 
     def test_too_few_rows_and_answers_that_are_no_labels(self):
         self.assertEqual(self.report([(word(i), "a") for i in range(299)])[-1], "The forecast needs 300 separate questions with an answer, so 1 more.")

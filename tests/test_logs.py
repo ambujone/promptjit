@@ -324,7 +324,7 @@ class Checking(Files):
         self.assertRegex(text, r"\n +60 +5 +0 +\$0.00 +not yet +n: Sort the message.\n")  # another model, so another group
         self.assertIn("Only the big model can answer 40 calls (8%): 30 use tools and 10 have no fixed prompt.", text)
         self.assertIn("Prompts that could train hold 80% of the calls and 93% of the spend.", text)
-        self.assertRegex(text, r"\n +100% +0.0% +80 +\$4.00 +m: Sort the message.\n")  # every answer is the same
+        self.assertRegex(text, r"\n +100% +0.0% +400 +\$4.00 +m: Sort the message.\n")  # every answer is the same
         self.assertIn("It is a forecast and no proof.", text)
 
     def test_a_log_without_system_prompts_says_what_to_change(self):
@@ -477,8 +477,8 @@ class Forecast(unittest.TestCase):
 
     def test_a_job_it_can_learn(self):
         found = forecast(self.answers(600))
-        self.assertEqual((found["asked"], found["rate"]), (120, 0))
-        self.assertGreaterEqual(found["taken"], 115)
+        self.assertEqual((found["asked"], found["rate"]), (600, 0))  # each answer was kept aside once
+        self.assertGreaterEqual(found["taken"], 575)
 
     def test_answers_that_nobody_can_learn_are_not_promised(self):
         rng = random.Random(3)
@@ -588,8 +588,8 @@ class Command(Files):
         self.assertIn('With "train": {} in the config a word model starts to train by itself at 300.', done.stdout)
         self.assertRegex(done.stdout, r"could take +wrong +tried on +prompt\n +\d+% ")
         self.assertIn("All of this was made-up data", done.stdout)
-        self.assertIn(" of 64: Is this product review", done.stdout)
-        self.assertRegex(done.stdout, r"negative +positive +No doubt, the desk lamp as a gift: would buy it again\.")
+        self.assertRegex(done.stdout, r"\n\d+ messages of 32\d: Is this product review")
+        self.assertRegex(done.stdout, r"mixed +positive +To be fair, the backpack as a gift: better than i hoped\.")
         self.assertNotIn(" import ", done.stdout)  # nobody should train on it
         self.assertIn("--sample takes no file", self.fails("--sample", "calls.jsonl"))
 
