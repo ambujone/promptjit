@@ -184,7 +184,7 @@ This adds a [skill](https://github.com/ambujone/promptjit/blob/main/skills/find-
 npx skills add ambujone/promptjit
 ```
 
-Then ask: "Which of my LLM calls repeat? The log is calls.jsonl." The agent runs the same check and explains the result. The check sends nothing anywhere but the company behind your agent gets what the agent reads. That is [this table](#check-your-old-logs) with the first 60 characters of each prompt. The skill leaves out the messages.
+Then ask: "Which of my LLM calls repeat? The log is calls.jsonl." The agent runs the same check and explains the result. The check sends nothing anywhere but the company behind your agent gets what the agent reads. That is [this table](#check-your-old-logs) with the first 60 characters of each prompt and sometimes a few of its answers. The skill leaves out the messages.
 
 ## Questions before a pilot
 
@@ -204,7 +204,7 @@ promptjit my-config.json --approve manual
 
 **Does it answer as well as the big AI alone?** Run [your promptfoo tests](https://github.com/ambujone/promptjit/blob/main/docs/promptfoo.md) on both in five minutes.
 
-**Which prompts fit?** Prompts that answer with one label out of a list, such as the kind of a mail. A word model learns them with no GPU from about ten answers for each label. With frugl and a GPU a tiny AI also learns [other answers](#let-the-tiny-ai-take-over), such as the fields of an invoice as JSON. When no tiny AI gets under your limit the big AI keeps the prompt.
+**Which prompts fit?** Prompts that answer with one label out of a list, such as the kind of a mail. [This table](https://github.com/ambujone/promptjit/blob/main/docs/results.md#twelve-kinds-of-everyday-work) has twelve kinds of work and shows where it pays and where it does not. A word model learns them with no GPU from about ten answers for each label. With frugl and a GPU a tiny AI also learns [other answers](#let-the-tiny-ai-take-over), such as the fields of an invoice as JSON. When no tiny AI gets under your limit the big AI keeps the prompt.
 
 **Who sees my data?** Only your computer and the big AI that you use now. promptjit sends nothing to us. It keeps the calls in `~/.promptjit` on your disk. It takes out the email addresses, phone numbers, card numbers and IBANs that it finds. Names and street addresses stay in. See [What promptjit keeps](#what-promptjit-keeps) and [SECURITY.md](https://github.com/ambujone/promptjit/blob/main/SECURITY.md).
 
@@ -312,7 +312,9 @@ That is a made-up log to show the output.
 
 It takes out what the [redaction](#what-promptjit-keeps) finds, but names stay in. When you save the output to a file or pipe it these messages are left out, so you can send the file to a colleague. It still holds the first 60 characters of each prompt. With Docker add `-t` after `docker run` to see the messages.
 
-**The forecast** comes from a small word model in plain Python. It learns from most of your old answers and is tested on the ones it has not seen. That takes seconds on a normal computer with no GPU and no download. It counts only the messages it is sure about and it aims at 5% wrong at most. The big model keeps the rest. It works for short answers that repeat, such as labels. For free text and JSON it says that it cannot tell.
+**The forecast** comes from a small word model in plain Python. It learns from most of your old answers and is tested on the ones it has not seen. That takes seconds on a normal computer with no GPU and no download. `check` then plays the trial of promptjit 20 times on those answers. A trial must prove that at most 5% are wrong and one that fails counts as 0%. It works for short answers that repeat, such as labels. For free text and JSON it says that it cannot tell.
+
+On ten public jobs it missed the share that a word model then took by 11 points on average. [The test](https://github.com/ambujone/promptjit/blob/main/docs/results.md#what-check-says-and-what-came) has each job. When one of your answers is rare, such as `urgent`, a small error can hide that the tiny AI misses it. `check` then prints a line about it.
 
 `check` reads these logs and finds out the kind by itself. A file can be JSON or JSONL and may end with `.gz`:
 
@@ -361,7 +363,7 @@ Do you have a spreadsheet with texts and their right labels? See how much of it 
 promptjit check records.csv --question text --answer label
 ```
 
-It needs 300 different texts or more and takes the [same files](#train-it-on-your-own-records) as `import`. On the 10,003 training rows of the public Banking77 data it said 87% of the messages with 2.5% wrong. That took 6 seconds on a normal processor.
+It needs 300 different texts or more and takes the [same files](#train-it-on-your-own-records) as `import`. On the 10,003 training rows of the public Banking77 data it said 81% of the messages with 1.7% wrong.
 
 ## Train it on your own records
 
@@ -821,7 +823,7 @@ If the line of an approval, a rollback, a training started by hand or a delete c
 
 The Python file may define `check(messages, answer)` and `same(messages, small, big)`. The schema check knows `type`, `enum`, `required`, `properties`, `additionalProperties` and `items`. It stops at the start if the schema uses anything else. Without a check the answer must have a shape that the big model has used, such as the same JSON keys.
 
-**What counts as wrong.** An answer is wrong when it differs from the big model's answer. Your `same` function can decide that instead. The big model can be wrong too. This number does not tell you how often the small model is right.
+**What counts as wrong.** An answer is wrong when it differs from the big model's answer. Your `same` function can decide that instead. The big model can be wrong too. This number does not tell you how often the small model is right. Set `limit` to about twice the share of calls on which your big model errs by chance. With a limit of that share itself [no small model passed in our test](https://github.com/ambujone/promptjit/blob/main/docs/results.md#when-the-big-ai-is-wrong-too).
 
 **Shadow phase.** The app still gets the big model's answers and the small model answers next to it.
 
