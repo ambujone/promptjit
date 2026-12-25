@@ -33,6 +33,7 @@ from .savings import cached, cost_of
 # usage: {"prompt_tokens", "completion_tokens"} and cost: dollars. time: seconds since 1970. Each is None if the log has none.
 # cached: how many of the prompt tokens the big model read from its cache.
 Call = collections.namedtuple("Call", "request answer usage cost time cached", defaults=[None, 0])
+CHUNK = 1 << 20  # characters read at once of a file that is one long list
 OLDEST = 1577836800  # 2020-01-01: no log of these APIs is older, so an older time is a broken one
 TIMES = ("startTime", "start_time", "request_created_at", "created_at", "created", "timestamp", "time")  # their names in the logs
 
@@ -100,19 +101,21 @@ def _until_cut(records, path, broken):
 
 
 def _records(f, path, broken):
-    """Yields (where it is, the JSON value) of each line, or of each item when the whole file is one list or one object."""
-    first = next((line.strip() for line in f if line.strip()), "")
+    """Yields (where it is, the JSON value) of each line, or of each value in a file that is one list or has no value on a line of its own."""
+    head = _part(f, CHUNK).lstrip()
     f.seek(0)
-    if first.startswith("[") or first == "{":
+    if head.startswith("[") or re.match(r"\{\s*\n", head) or _joined(head):
+        number = 0
         try:
-            whole = json.load(f)
-        except (ValueError, RecursionError):  # lines, and the first one is a list
-            whole = None
-            f.seek(0)
-        if whole is not None:
-            for number, record in enumerate(whole if isinstance(whole, list) else _inside(whole) or [whole], 1):
-                yield f"{path} item {number}", record
+            for number, record in enumerate(_values(f), 1):
+                for item in _inside(record) or [record]:
+                    yield f"{path} item {number}", item
             return
+        except (ValueError, RecursionError):
+            if number:
+                broken.append(f"{path}: not JSON after item {number:,}, so the rest of it is missing")
+                return
+            f.seek(0)  # lines, and the first one is no JSON
     for number, line in enumerate(f, 1):
         if line.strip():
             try:
@@ -122,6 +125,56 @@ def _records(f, path, broken):
                 continue
             for item in _inside(record) or [record]:
                 yield f"{path} line {number}", item
+
+
+def _part(f, size):
+    """The next characters of a file. Of a .gz file that broke off those before the break come first and the error comes at the next call."""
+    parts = []
+    try:
+        while size > 0:
+            parts.append(f.read(min(size, 1 << 13)))
+            size = size - len(parts[-1]) if parts[-1] else 0
+    except (EOFError, zlib.error):
+        if not any(parts):
+            raise
+    return "".join(parts)
+
+
+def _joined(head):
+    """Whether another object follows the first one on its line. `cat` does this to files that do not end with a new line."""
+    try:
+        return head[json.JSONDecoder().raw_decode(head)[1]:].lstrip(" ").startswith("{")
+    except (ValueError, RecursionError):
+        return False
+
+
+def _values(f):
+    """Yields the items of a JSON list, or the values that follow each other, and never holds the whole file."""
+    decode, text, at, more = json.JSONDecoder().raw_decode, "", 0, True
+    skip, end = re.compile(r"[\s,]*"), re.compile(r"\s*\[")
+    while more:
+        part = _part(f, max(CHUNK, len(text) - at))  # twice as much for a value that did not fit
+        text, at, more = text[at:] + part, 0, bool(part)
+        if end is not None and text.strip():
+            opened = end.match(text)
+            at, end = opened.end() if opened else 0, None
+        while end is None:
+            at = skip.match(text, at).end()
+            if at == len(text):
+                break
+            if text[at] == "]":  # the end of the list. Lines may follow it
+                at += 1
+                continue
+            try:
+                value, stop = decode(text, at)
+            except ValueError:
+                if more:
+                    break
+                raise
+            if stop == len(text) and more:  # the rest of a number may follow
+                break
+            at = stop
+            yield value
 
 
 def _inside(record):

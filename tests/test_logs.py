@@ -212,7 +212,25 @@ class Reading(Files):
             calls, broken = self.read(self.write(name, lines))
             self.assertEqual((broken, calls[0].answer), ([], "a"))
         calls, broken = self.read(self.write("calls.jsonl", ["[1, 2]\n", chat("x")]))  # lines whose first one is a list
-        self.assertEqual((len(calls), len(broken)), (1, 1))
+        self.assertEqual((len(calls), len(broken)), (1, 2))
+
+    def test_a_long_list_is_read_piece_by_piece(self):
+        """As the table of Langfuse exports it: one line without spaces. Every size of a piece gives the same calls."""
+        rows = [chat("x" * i, str(i)) for i in range(40)]
+        text = json.dumps(rows, separators=(",", ":"))
+        path, cut = self.write("calls.json", [text]), self.write("cut.json", [text[:-300]])
+        for size in (1, 7, 100, 5000):
+            with mock.patch("promptjit.logs.CHUNK", size):
+                calls, broken = self.read(path)
+                self.assertEqual(([c.answer for c in calls], broken), ([str(i) for i in range(40)], []))
+                calls, broken = self.read(cut)
+                self.assertEqual((len(calls), broken), (38, [f"{cut}: not JSON after item 38, so the rest of it is missing"]))
+
+    def test_objects_that_follow_each_other_without_a_new_line(self):
+        """LiteLLM writes one object into each file of a bucket and `cat` puts them on one line."""
+        for text in ("".join(json.dumps(chat("x", str(i))) for i in range(3)), "\n".join(json.dumps(chat("x", str(i)), indent=2) for i in range(3))):
+            calls, broken = self.read(self.write("calls.json", [text]))
+            self.assertEqual(([c.answer for c in calls], broken), (["0", "1", "2"], []))
 
     def test_a_file_from_windows_starts_with_a_mark(self):
         for lines in ([chat("x"), chat("y")], [[chat("x"), chat("y")]]):
