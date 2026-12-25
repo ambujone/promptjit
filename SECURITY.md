@@ -64,6 +64,8 @@ A text under 3 characters is refused. The command does not reach:
 
 Nothing else. promptjit sends no usage data and does not look for updates. The small model runs on this machine through `frugl serve`, which listens on 127.0.0.1 only. A word model runs inside promptjit. Its training gets the messages through a pipe and writes no copy of them to the disk. Training runs on this machine too. Without a `train` part in the config promptjit trains nothing. A small model that it trained before goes on until you [stop it](README.md#questions-before-a-pilot). The dashboard links to the promptjit and frugl web pages but loads nothing from them.
 
+The web page in `docs/check/` does the check of `promptjit check` in a browser tab. Your browser gets the page from the web server, which sees that visit as any other. After that the page sends nothing and stores nothing, and a rule in it makes the browser block its requests. Your calls and the prices that you type are in the memory of the tab until you close it.
+
 You download frugl and the base model yourself once. See [the offline guide](docs/offline.md) for a machine with no internet.
 
 ## What the routes show
