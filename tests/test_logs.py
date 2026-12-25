@@ -226,6 +226,13 @@ class Reading(Files):
                         ([dict(outer, parentObservationId="0"), dict(inner, parentObservationId="0")], 2)):
             self.assertEqual(len(self.read(self.write("a.jsonl", rows))[0]), n, rows)
 
+    def test_a_list_as_an_id_does_not_stop_the_reading(self):
+        messages = chat("x")["messages"][:2]
+        lite = dict(id=[1], response_cost=1, messages=messages, response=completion("a"))
+        fuse = dict(id="1", traceId="t", type="GENERATION", input=messages, output="b", parentObservationId=[1])
+        calls, broken = self.read(self.write("a.jsonl", [lite, lite, dict(lite, id=[2]), fuse]))
+        self.assertEqual((len(calls), broken, self.left), (3, [], {COPY: 1}))
+
     def test_two_batches_that_use_the_same_ids(self):
         def batch(name, *texts):
             ask = [dict(custom_id=f"r{i}", body=dict(model="m", messages=[dict(role="user", content=t)])) for i, t in enumerate(texts)]
