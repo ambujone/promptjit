@@ -1,12 +1,8 @@
 # <img src="https://raw.githubusercontent.com/ambujone/promptjit/main/docs/favicon.svg" height="48" align="absmiddle" alt=""> promptjit
 
-### You could be losing $10,560 every year
+### Build a tiny AI that you own
 
-Do you send the same type of task to a big AI all day? With a bill of $2,000 a month that is what you could lose without promptjit.
-
-[![Save 55% of the AI bill. Own the tiny AI. Rent the big one only for the hard work. promptjit is an add-on for frugl](https://raw.githubusercontent.com/ambujone/promptjit/main/docs/og.png)](https://ambujone.github.io/promptjit/)
-
-**Put promptjit in between.** The easy tasks go to a tiny AI on your computer and the hard ones to the big AI that you already use. You own the tiny AI and rent the big one only for the hard work.
+It learns from the work that you repeat and runs on your computer with no bill for each call. The hard tasks can still go to the big AI that you already use.
 
 **See how much of your work a tiny AI could take.** This reads [your old logs](#check-your-old-logs) on your computer and sends nothing anywhere. It takes about a minute and needs no GPU:
 
@@ -16,6 +12,12 @@ promptjit check calls.jsonl
 ```
 
 You have no log at hand? `promptjit check --sample` shows it on made-up calls. There are [other ways to install it](#quickstarts).
+
+[![Save 55% of the AI bill. Own the tiny AI. Rent the big one only for the hard work. promptjit is an add-on for frugl](https://raw.githubusercontent.com/ambujone/promptjit/main/docs/og.png)](https://ambujone.github.io/promptjit/)
+
+**You could be losing $10,560 every year.** Do you send the same type of task to a big AI all day? With a bill of $2,000 a month that is what you could lose without promptjit.
+
+**Put promptjit in between.** The easy tasks go to a tiny AI on your computer and the hard ones to the big AI that you already use. You own the tiny AI and rent the big one only for the hard work.
 
 **[Quickstarts](#quickstarts)** · **[Questions before a pilot](#questions-before-a-pilot)** · **[See what you lose without it](https://ambujone.github.io/promptjit/#bill)** · [Watch the work move](https://ambujone.github.io/promptjit/#demo) · [Try it on Hugging Face](https://huggingface.co/spaces/ambuj1/cut-your-ai-bill) · [Check your old logs](#check-your-old-logs) · [Train it on your own records](#train-it-on-your-own-records) · [Use it with your app](#use-it-with-your-app) · [Run it for your team](https://github.com/ambujone/promptjit/blob/main/docs/production.md)
 
