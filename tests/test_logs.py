@@ -343,6 +343,14 @@ class Checking(Files):
         self.assertIn("1 call had no token counts in the log. Its tokens were counted from the text.", text)
         self.assertIn("Only the big model can answer 1 call (0%): 1 uses tools.", text)
 
+    def test_a_model_without_a_list_price_is_named(self):
+        usage = dict(prompt_tokens=1_000_000, completion_tokens=0)
+        rows = [dict(chat("x", model=model), usage=usage) for model in ("llama-9", "llama-9", "my-model")]
+        text = self.report(rows + [dict(chat("x", model="gpt-4o"), usage=dict(prompt_tokens=100_000, completion_tokens=0))])
+        self.assertIn("  bill now              $0.25 for this log", text)  # of gpt-4o alone
+        self.assertIn("  promptjit knows no list price for llama-9 (2 calls) and my-model (1 call) and does not guess one. Give your own with --price.", text)
+        self.assertNotIn("knows no list price", "".join(self.report(rows, price=dict(input=1, output=1))))
+
     def test_the_last_lines_say_what_moves_in_a_year(self):
         def calls(days, n=400, **more):
             return [dict(chat(word(i), model="m"), usage=dict(prompt_tokens=10, completion_tokens=2, cost=0.01), created=1766000000 + i * days * 86400 / (n - 1),

@@ -107,7 +107,7 @@ def check(calls, broken, paths, price=None, out=print, days=None, left=None):
     with_tokens = with_cost = False
     guessed, first, last, timed, used = 0, None, None, 0, collections.Counter()  # used: the calls of each price
     tokens_in = cached = 0  # of the calls that count at the price
-    kinds = collections.Counter()
+    kinds, unlisted = collections.Counter(), collections.Counter()  # unlisted: the calls of each model without a list price
     for call, request, group, fixed, key in grouped(calls):
         tokens = sum(call.usage.values()) if call.usage else 0
         cost, source, guess = priced(call, price)
@@ -119,6 +119,8 @@ def check(calls, broken, paths, price=None, out=print, days=None, left=None):
         with_cost |= cost is not None
         guessed += guess
         used[source] += 1
+        if source is None and not price and isinstance(model := call.request.get("model"), str) and model and not prices.name_of(model):
+            unlisted[" ".join(model.split())[:60]] += 1
         if price and call.cost is None and call.usage:
             tokens_in += call.usage["prompt_tokens"]
             cached += call.cached[0]
@@ -230,6 +232,10 @@ def check(calls, broken, paths, price=None, out=print, days=None, left=None):
         (f"--days {asked:g} " if asked else "" if days else "--days 30 ") + files(paths)
     out("")
     show_result(total["calls"], moved, total["cost"] if with_cost else None, saved, days, used, price, out)
+    if unlisted:
+        names = [f"{model} ({count(n, 'call')})" for model, n in unlisted.most_common(TRIED)]
+        more = [count(len(unlisted) - TRIED, "more model")] if len(unlisted) > TRIED else []
+        out(f"  promptjit knows no list price for {joined(names + more)} and does not guess one. Give your own with --price.")
     if with_cost:
         if tokens_in and cached / tokens_in >= 0.01:
             out(f"  The big model read {share(cached, tokens_in)} of the tokens in from its cache, which costs less. "
