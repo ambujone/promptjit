@@ -106,7 +106,7 @@ It replays [the test](https://github.com/ambujone/promptjit/blob/main/docs/resul
 
 **The bill fell by 79% for medical papers and by 55% for receipts** in our tests. What about your calls? This takes about a minute.
 
-Do you keep logs of your calls? Your file needs [one call on each line](#check-your-old-logs). Exports of Langfuse, Helicone and LiteLLM and batch files of OpenAI and Anthropic work too:
+Do you keep logs of your calls? Your file needs [one call on each line](#check-your-old-logs). Exports of Langfuse, LangSmith, OpenTelemetry and LiteLLM and batch files of OpenAI and Anthropic work too:
 
 ```
 promptjit check calls.jsonl
@@ -297,7 +297,7 @@ It takes out what the [redaction](#what-promptjit-keeps) finds, but names stay i
 
 **The forecast** comes from a small word model in plain Python. It learns from most of your old answers and is tested on the ones it has not seen. That takes seconds on a normal computer with no GPU and no download. It counts only the messages it is sure about and it aims at 5% wrong at most. The big model keeps the rest. It works for short answers that repeat, such as labels. For free text and JSON it says that it cannot tell.
 
-`check` reads these logs. A file can be JSON or JSONL and may end with `.gz`:
+`check` reads these logs and finds out the kind by itself. A file can be JSON or JSONL and may end with `.gz`:
 
 | where your calls are | what to give |
 |---|---|
@@ -305,10 +305,14 @@ It takes out what the [redaction](#what-promptjit-keeps) finds, but names stay i
 | Anthropic | your own log of requests and replies, or the requests and the results of a batch |
 | OpenRouter | your own log of requests and replies. It has the cost of each call |
 | LiteLLM | the standard logging payload, as its S3 and GCS logs write it |
-| Langfuse | an export of the observations as JSONL or JSON, from their table or to a bucket |
+| Langfuse | an [export of the observations](https://langfuse.com/docs/api-and-data-platform/features/export-from-ui) as CSV, JSON or JSONL, from their table or [to a bucket](https://langfuse.com/docs/api-and-data-platform/features/export-to-blob-storage). Not the traces and not Parquet |
+| LangSmith | the file that `langsmith run export calls.jsonl --project NAME --run-type llm --full` [writes](https://docs.langchain.com/langsmith/langsmith-cli) |
+| OpenTelemetry | the file of a [collector](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/exporter/fileexporter) with spans or events that follow the [GenAI names](https://github.com/open-telemetry/semantic-conventions-genai). Your app has to record the messages: `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=span_only` turns that on in the newer libraries |
 | Helicone | the file that `npx @helicone/export --include-body` writes, or a dataset as JSONL |
 
-It groups the calls as the proxy does. For each prompt that repeats it shows the calls, the separate messages and whether there are enough answers to train. Tokens and spend are shown when the log has them. The spend is the cost that LiteLLM, Langfuse or Helicone counted or the `usage.cost` that OpenRouter puts in each reply. It also counts the calls that only the big model can answer because they use tools or images.
+It groups the calls as the proxy does. For each prompt that repeats it shows the calls, the separate messages and whether there are enough answers to train. Tokens and spend are shown when the log has them. The spend is the cost that your tool counted or the `usage.cost` that OpenRouter puts in each reply. It also counts the calls that only the big model can answer because they use tools or images.
+
+A call counts once. If two of your files hold the same call or two layers of a trace logged it `check` leaves the copy out. It says what kind of log it read and what it left out. Langfuse does not keep the id of a reply, so check it apart from the log of another tool.
 
 If the log has token counts but no costs give the price of your big model in dollars for one million tokens in and out:
 
