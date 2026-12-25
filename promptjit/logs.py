@@ -65,6 +65,7 @@ def read(paths, broken, left=None):
     """
     left = collections.Counter() if left is None else left
     batch, answers, twice, seen, files, bare = {}, {}, collections.Counter(), set(), set(), set()
+    alike = collections.defaultdict(collections.Counter)  # for each tool how often it logged the same text, answer and tokens
 
     def new(kind, call, own=None, around=None):
         """Whether the call was not read before. own and around: the ids of its step and of the step around it."""
@@ -79,6 +80,12 @@ def read(paths, broken, left=None):
             seen.add(hash((kind, own, call.answer)))
         if around:
             seen.add(hash((kind, around, "around", call.answer)))
+        # Not every tool keeps the id of a reply. Of the calls that look the same in two tools those of one tool count
+        same = hash(_text_and_tokens(call))
+        alike[kind][same] += 1
+        if any(alike[kind][same] <= other[same] for name, other in alike.items() if name != kind):
+            left[COPY] += 1
+            return False
         return True
 
     for path in paths:
@@ -278,6 +285,12 @@ def _inside(record):
 def _items(record):
     items = _inside(record)
     return [record] if items is None else items
+
+
+def _text_and_tokens(call):
+    messages = call.request.get("messages")
+    texts = tuple(text_of(m) for m in messages if isinstance(m, dict)) if isinstance(messages, list) else None
+    return texts, call.answer, tuple((call.usage or {}).values())
 
 
 def _kind(record):
