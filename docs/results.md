@@ -28,7 +28,7 @@ Find your own job in this table. A word model on a normal processor took five of
 | was there a crash, a fire or an injury | 2 | 431 | 0% | 10% (7 to 29) | 41% (33 to 66) | 1.9% (1.5 to 2.3) | 0% | yes by the mark, but [11% of the urgent ones got a wrong no](#a-rare-yes-is-missed) |
 | is a comment toxic, yes or no | 2 | 206 | 0% | 0% | 16% (0 to 20) | 2.7% (1.8 to 3.8) | 0% | a little, but [nearly every toxic one that it took got a wrong no](#a-rare-yes-is-missed) |
 | which part a complaint is about | 36 | 450 | 0% | 0% | 0% | none taken | 0% | no |
-| what a user wants from an assistant | 60 | 32 | 0% | 0% | 0% | none taken | 0% | no from zero, 36% [with old answers](#what-check-says-and-what-came) |
+| what a user wants from an assistant | 60 | 32 | 0% | 0% | 0% | none taken | 0% | no from zero, 38% [with old answers](#what-check-says-and-what-came) |
 | the stars of a review, 1 to 5 | 5 | 302 | 0% | 0% | 0% | none taken | 0% | no |
 | the kind of a clause in a contract | 100 | 524 | 0% | 0% | 0% (0 to 14) | 6.2% (4.2 to 8.7) | 0% | no |
 | fill a form as JSON | 4,199 | 106 | 0% | 0% | 0% | none taken | 1% | no |
@@ -67,11 +67,11 @@ The number of labels and the length of the text say little. 180 dates went well 
 | fill a form as JSON | no labels | cannot tell | 0%, 0%, 0% | none taken |
 | write an answer in free text | no labels | cannot tell | 0%, 0%, 0% | none taken |
 
-- **Old answers help a lot.** On the assistant a word model took 0% of 10,000 calls from zero and 32% to 39% of the calls after an import of 5,000.
+- **Old answers help a lot.** On the assistant a word model took 0% of 10,000 calls from zero and 32% to 39% of the calls after an import of 5,000. In three more orders it was 23%, 0% and 37%.
 - `check` was wrong before this test. It said 9% to 35% for the complaints and the clauses and nothing moved in these orders. It counted the calls that a word model was sure of but not the proof that the trial wants. Now it plays the trial 20 times for each of 5 word models or more.
 - In six orders on the ten jobs with labels the share was 10.5 points off on average. It was too high more often than too low.
-- **So `check` prints a range.** It is the share plus and minus 16 points or wider. In 38 of 50 runs in which `check` said 1% or more the word model then took a share inside it. The 16 points come from these same runs: three of four were less far off. [The rule](../tests/measure_jobs.py) was written before the last results were read.
-- The mark was missed: a gap of at most 10 points on 10 of the 12 jobs, as the mean of three orders. It was 5 jobs in the first three orders and 6 in the other three. A word model gets its threshold once from up to 400 answers and keeps it. That is the main reason why the share on the urgent complaints was 26% in one order and 80% in another.
+- **So `check` prints a range.** It goes from 16 points under the share to 16 points over it, or to the lowest and the highest word model if they are further apart. In 38 of 50 runs in which `check` said 1% or more the word model then took a share inside it. The 16 points come from these same runs: three of four were less far off. The furthest was 55 points off: `check` said 81% for the urgent complaints and a word model took 26%. [The rule](../tests/measure_jobs.py) was written before the last results were read.
+- The mark was missed: a gap of at most 10 points on 10 of the 12 jobs, as the mean of three orders. `check` gives a share for 10 of them. It was that close on 5 in the first three orders and on 6 in the other three. A word model gets its threshold once from up to 400 answers and keeps it. That is the main reason why the share on the urgent complaints was 26% in one order and 80% in another.
 
 ### A rare yes is missed
 
