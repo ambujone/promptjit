@@ -273,8 +273,6 @@ That is a made-up log to show the output.
 
 **The forecast** comes from a small word model in plain Python. It learns from most of your old answers and is tested on the ones it has not seen. That takes seconds on a normal computer with no GPU and no download. It counts only the messages it is sure about and it aims at 5% wrong at most. The big model keeps the rest. It works for short answers that repeat, such as labels. For free text and JSON it says that it cannot tell.
 
-On three public jobs with fixed settings it said yes to 53% of new bank messages, 31% of complaints and 89% of research papers. Its error on those was 1.5%, 0% and 4.3%. Each is one run.
-
 `check` reads these logs. A file can be JSON or JSONL and may end with `.gz`:
 
 | where your calls are | what to give |
