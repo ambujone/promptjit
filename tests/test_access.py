@@ -304,6 +304,13 @@ class Shared(ProxyTest):
         ask("Dear Ada Lovelace:\nhello again")
         self.assertEqual([(g["name"], g["calls"]) for g in json.loads(self.http("GET", "/status")[2])["groups"]], [("letters", 2)])
 
+    def test_a_path_stays_under_the_address_of_the_big_model(self):
+        self.start()
+        self.key = SEARCH
+        for path in ("/v1/../keys", "/v1/%2e%2E/keys", "/v1/files/..%2f../keys", "/v1/.."):
+            self.assertEqual(self.http("GET", path)[0], 400, path)
+        self.assertEqual(self.http("GET", "/v1/files/a..b?after=..")[0], 200)
+
     def test_an_unknown_path_needs_a_key(self):
         status, _ = self.needs_key("GET", "/nothing")
         self.assertEqual(status, 404)

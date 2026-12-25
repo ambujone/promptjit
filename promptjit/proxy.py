@@ -20,7 +20,7 @@ import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from . import COMMAND, marks, ops, prompts, savings, say, versions
 from .access import Access, Spend
@@ -1242,6 +1242,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, self.proxy.models())
             elif method == "POST" and path in ADMIN:
                 self.admin(path, body, team)
+            elif path.startswith("/v1/") and ".." in unquote(path).split("/"):
+                self.error(400, "a path under /v1 may not hold ..", "invalid_request_error")
             elif self.path.startswith("/v1/") and method == "POST" and self.proxy.over_spend():
                 self.over_spend()
             elif self.path.startswith("/v1/"):
