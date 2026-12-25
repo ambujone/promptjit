@@ -2,7 +2,7 @@
 
 https://developers.openai.com/api/docs/pricing
 https://platform.claude.com/docs/en/about-claude/pricing
-To update them change the table and DATE together.
+Compare them with the two pages before each release and change the table and DATE together.
 """
 import re
 

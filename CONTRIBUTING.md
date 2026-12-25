@@ -90,6 +90,10 @@ I try to reply to issues and pull requests within a few days. If there is no rep
 
 A pull request is merged only when the tests have passed on its last commit. If a change on `main` breaks the tests it is reverted first and comes back later with a fix.
 
+## Release
+
+Before each release compare the table in `promptjit/prices.py` with the two pages named at its top. Correct the prices, add new models and set `DATE` to that day, also when no price changed. `check` prints this date next to the bill.
+
 ## License
 
 promptjit is licensed under the [MIT license](LICENSE). Unless you say otherwise, any contribution you submit is licensed the same way with no additional terms.
