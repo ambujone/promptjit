@@ -15,6 +15,7 @@ It needs Python 3.9 or newer. For short answers such as labels it trains a word 
 - [Result of a real run](https://github.com/ambujone/promptjit/blob/main/docs/results.md#result-of-a-real-run): one run on bank messages, step by step
 - [Two more tests](https://github.com/ambujone/promptjit/blob/main/docs/more-tests.md): a tiny AI sorted 304 of 600 complaints and none of its answers differed from the big model. An early receipts run is there too
 - [Use it with your app](https://github.com/ambujone/promptjit#use-it-with-your-app): install frugl, download the base model and set up the config
+- [Connect your app](https://github.com/ambujone/promptjit/blob/main/docs/connect.md): the lines to paste for OpenAI, Anthropic, the Vercel AI SDK, LiteLLM, LangChain, LlamaIndex, n8n and curl
 - [Limits](https://github.com/ambujone/promptjit/blob/main/docs/limits.md): what to plan for
 - [Skill for coding agents](https://github.com/ambujone/promptjit/blob/main/skills/find-repeated-llm-calls/SKILL.md): how an agent checks old logs of LLM calls and says which prompts repeat. It needs no GPU and no API key
 
