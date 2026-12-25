@@ -238,7 +238,7 @@ The Vercel AI SDK and the **OpenAI Chat Model** node of n8n call `/v1/responses`
 
 The big AI always answers calls with tools, pictures, several messages, `previous_response_id`, a `conversation` or `"store": true`. These calls count but are not logged.
 
-**Does your app go on from an earlier answer by its id?** OpenAI knows only its own answers. So after the first such call the big AI answers every call to `/v1/responses` that does not say `"store": false`. The terminal says so. If the tiny AI answered just before that first call then OpenAI does not know the id and gives an error once.
+**Does your app go on from an earlier answer by its id?** OpenAI knows only its own answers. So after the first such call the big AI answers every call to `/v1/responses` that does not say `"store": false`. The terminal says so. When a call names an answer that the tiny AI gave before, promptjit sends the text of that answer in place of its id. It keeps the last 1,000 of them in memory until it stops. OpenAI gives an error for an older one.
 
 ## What happens next
 
