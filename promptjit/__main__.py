@@ -130,6 +130,14 @@ def redactor_of(config, folder):
     return Redactor(patterns, bool(value.get("built_in", True)))
 
 
+def check_match(config, redactor):
+    """Stops when redaction would hide the `match` of a group. No call would fit it, so those of a private group would be stored."""
+    for group in config.get("groups", []):
+        if redactor.start().text(group.get("match", "")) != group.get("match", ""):
+            raise ValueError(f"the match {group['match']!r} of a group holds a value that promptjit takes out of each prompt before it looks. "
+                             "Use other words of the system prompt")
+
+
 def approve_of(config):
     """True when a model that passed its trial waits for `approve`."""
     mode = config.get("approve", "auto")
@@ -224,6 +232,7 @@ def build(config, folder, admins=(), base=None):
         raise ValueError("spend_per_day needs big_model.price for the calls whose API reports no cost. Add the dollars for one million tokens "
                          'to big_model, such as "price": {"input": 2.5, "output": 10}')
     redactor, keep_days = redactor_of(config, folder), config.get("keep_days")
+    check_match(config, redactor)
     keep_days = keep_days if keep_days is None else days_of(keep_days)
     state_dir, limit, manual = state_dir_of(config, folder), limit_of(config.get("limit", 0.05)), approve_of(config)
     frugl, settings, own = config.get("frugl", "frugl"), [], own_only(config)
@@ -346,6 +355,7 @@ def import_records(config, folder, path, asked):
         group = next((g for g in config.get("groups", []) if g.get("match", "") in fixed), {})
         return group.get("name"), Guard(check_of(group, folder)), flag_of(group, "private")
     own, after, redactor = own_only(config), after_of(config), redactor_of(config, folder)
+    check_match(config, redactor)
     store = store_to_import(config, folder)
     try:
         added = records.load(store, path, asked["question"], asked["answer"], system, asked.get("group"), config.get("big_model", {}).get("model"),
@@ -368,6 +378,7 @@ def import_logs(config, folder, paths):
     groups = config.get("groups", [])
     group_of = lambda fixed: next((g for g in groups if g.get("match", "") in fixed), {})
     broken, private, redactor = [], [0], redactor_of(config, folder)
+    check_match(config, redactor)
     store = store_to_import(config, folder)
     try:
         say_if_large(paths)

@@ -10,7 +10,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from unittest import mock
 
-from promptjit.__main__ import access_of, build
+from promptjit.__main__ import access_of, build, import_logs
 from promptjit.access import DAY, Access, Rate, Spend, digest, loopback, read_keys
 from promptjit.big import read_key
 
@@ -129,6 +129,16 @@ class Config(unittest.TestCase):
         for rate in (0, 1.5, "5"):
             with self.subTest(rate), self.assertRaisesRegex(ValueError, "calls_per_minute must be a whole number"):
                 access_of(dict(calls_per_minute=rate), self.folder.name, "127.0.0.1", False)
+
+    def test_a_match_that_redaction_hides_stops_the_start_and_an_import(self):
+        config = dict(state_dir="state", big_model=dict(base_url="http://127.0.0.1:1/v1", model="m", key_env=None),
+                      groups=[dict(match="Questions go to hr@example.com", private=True)])
+        log = os.path.join(self.folder.name, "calls.jsonl")
+        with open(log, "w") as f:
+            f.write('{"messages": [{"role": "user", "content": "a"}, {"role": "assistant", "content": "b"}]}')
+        for start in (lambda: build(config, self.folder.name).close(), lambda: import_logs(config, self.folder.name, [log])):
+            with self.assertRaisesRegex(ValueError, "Use other words of the system prompt"):
+                start()
 
     def test_team_keys_need_the_big_models_own_key_and_a_spend_cap_needs_a_price(self):
         big = dict(base_url="http://127.0.0.1:1/v1", model="m", key_env=None)
