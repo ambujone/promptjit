@@ -4,7 +4,8 @@ import json
 import re
 
 # With any of these the request needs more than one plain text answer, so only the big model gets it.
-BIG_ONLY = ("tools", "functions", "logprobs", "top_logprobs", "audio", "modalities")
+TOOLS = {"tools", "functions", "web_search_options", "plugins"}  # OpenAI and OpenRouter search the web with the last two
+BIG_ONLY = (*sorted(TOOLS), "logprobs", "top_logprobs", "audio", "modalities")
 ROLES = ("system", "developer", "user", "assistant")
 FEW = 5  # a group with fewer calls is one whose prompt probably changes with each customer or document
 CHANGING = ("A name or a document in the system prompt makes it a new prompt each time and no tiny AI can learn it. "
@@ -59,7 +60,7 @@ def _parts(request):
     messages = request.get("messages")
     if not isinstance(messages, list) or not messages or not all(isinstance(m, dict) for m in messages):
         return "not a chat"
-    texts, big = [text_of(m) for m in messages], [k for k in BIG_ONLY if request.get(k)]
+    texts, big = [text_of(m) for m in messages], [k for k in BIG_ONLY if request.get(k) or request.get(k) == {}]  # {} turns the search on
     if request.get("n") not in (None, 1) or big or None in texts or any(m.get("role") not in ROLES for m in messages):
         return _reason(request, messages, texts, big)
     system = [t for m, t in zip(messages, texts) if m["role"] in ("system", "developer")]
@@ -73,7 +74,7 @@ def _parts(request):
 
 
 def _reason(request, messages, texts, big):
-    if {"tools", "functions"} & set(big) or any(m.get("role") in ("tool", "function") or m.get("tool_calls") for m in messages):
+    if TOOLS & set(big) or any(m.get("role") in ("tool", "function") or m.get("tool_calls") for m in messages):
         return "tools"
     if request.get("n") not in (None, 1):
         return "several answers"
