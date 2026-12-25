@@ -11,6 +11,7 @@ import json
 import os
 import shlex
 import sys
+import time
 
 from . import COMMAND, prices, prompts, savings
 from .engine import CHECK_RATE
@@ -21,6 +22,7 @@ from .train import AFTER, LATEST
 
 SAMPLE = os.path.join(os.path.dirname(__file__), "sample.jsonl")  # made-up calls of a made-up shop
 DAY = 24 * 60 * 60
+OLD = 60  # days after which `check` calls its list prices old
 SHOWN = 15  # prompts in the table
 TRIED = 3   # the busiest prompts that get a forecast
 DIFFER = 3  # messages of each prompt that are shown with both answers
@@ -329,6 +331,9 @@ def price_lines(used, price, own):
         lines.append(f"list price of {count(len(listed) - SHOWN, 'more model')} for {count(sum(n for _, n in listed[SHOWN:]), 'call')}")
     if listed:
         lines.append(f"The list prices are of {prices.DATE}. Calls that came in a batch count half.")
+        age = (time.time() - time.mktime(time.strptime(prices.DATE, "%Y-%m-%d"))) / DAY
+        if age > OLD:
+            lines.append(f"They are {age:,.0f} days old. Update promptjit or give the price of today with --price")
     return lines
 
 
