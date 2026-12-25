@@ -29,6 +29,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
+      - run: python3 -m pip install -q anthropic  # for the tests with the real client. promptjit itself never needs it
       - run: python3 -m tests.parallel
       - name: It works when it is installed
         run: |
@@ -114,6 +115,40 @@ jobs:
           cd "$(mktemp -d)"
           bash "$RUNNER_TEMP/steps.sh" | tee answer.txt || { docker logs promptjit; exit 1; }
           grep '"content": *"card"' answer.txt
+      - name: docker stop lets six running calls end
+        run: |
+          cat > "$RUNNER_TEMP/slow.py" <<'END'
+          import http.server, json, time
+          class Big(http.server.BaseHTTPRequestHandler):
+              def do_POST(self):
+                  self.rfile.read(int(self.headers["Content-Length"]))
+                  time.sleep(4)
+                  body = json.dumps(dict(model="big", choices=[dict(index=0, finish_reason="stop", message=dict(role="assistant", content="card"))])).encode()
+                  self.send_response(200)
+                  self.send_header("Content-Type", "application/json")
+                  self.send_header("Content-Length", str(len(body)))
+                  self.end_headers()
+                  self.wfile.write(body)
+          http.server.ThreadingHTTPServer(("0.0.0.0", 8398), Big).serve_forever()
+          END
+          python3 "$RUNNER_TEMP/slow.py" &
+          cd "$(mktemp -d)" && mkdir config
+          echo '{"big_model": {"base_url": "http://host.docker.internal:8398/v1", "model": "none", "key_env": "BIG_MODEL_API_KEY"}, "team_keys": "teams.txt"}' > config/config.json
+          echo 'search made-up-key-for-this-test' > config/teams.txt
+          chmod 700 config && chmod 600 config/*
+          sudo chown -R 10001 config
+          docker run -d --name stops -p 127.0.0.1:8397:8400 --add-host host.docker.internal:host-gateway -v "$PWD/config:/config:ro" -e BIG_MODEL_API_KEY=made-up promptjit
+          curl -fsS --retry 20 --retry-delay 1 --retry-all-errors http://127.0.0.1:8397/healthz
+          for i in 1 2 3 4 5 6; do
+            curl -sS -H 'Authorization: Bearer made-up-key-for-this-test' http://127.0.0.1:8397/v1/chat/completions -o "answer$i" \
+              -d '{"messages": [{"role": "system", "content": "Sort."}, {"role": "user", "content": "hello"}]}' & calls="$calls $!"
+          done
+          sleep 1.5
+          docker stop stops
+          wait $calls
+          docker logs stops
+          test "$(cat answer? | grep -o '"content": *"card"' | wc -l)" = 6
+          test "$(docker inspect -f '{{.State.ExitCode}}' stops)" = 0
       - name: Old logs are checked with no network
         run: |
           echo '{"messages": [{"role": "system", "content": "Sort the message."}, {"role": "user", "content": "hello"}, {"role": "assistant", "content": "greeting"}]}' > calls.jsonl
