@@ -120,6 +120,12 @@ class Traces(unittest.TestCase):
                        spans(span(**{"gen_ai.output.messages": json.dumps([parts("assistant", dict(type="tool_call", name="find"))])}))):
             self.assertIsNone(self.one(record).answer, record)
 
+    def test_a_list_as_a_role_does_not_stop_the_reading(self):
+        asked = json.dumps([parts(["user"], "hi")])
+        for record in (run("a", generation(), dict(messages=[dict(role=["user"], content="hi")])), spans(span(**{"gen_ai.input.messages": asked}))):
+            call = self.one(record)
+            self.assertEqual((call.request["messages"][0]["content"], call.answer), ("hi", "card"))
+
     def test_a_span_and_an_event(self):
         agent = span("p", messages=False, **{"gen_ai.operation.name": "invoke_agent"})
         self.whole(self.one(spans(agent, span(parent="p")), spans(dict(span("x"), attributes=[]))), None)
