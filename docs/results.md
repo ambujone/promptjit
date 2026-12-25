@@ -9,7 +9,132 @@ You see here what a tiny AI took over on real public data and what happened to t
 | [bank messages](#test-on-messages-that-nobody-had-used-before) | 859 of 1,000 | 3.1% of its answers differed from the big model |
 | [complaints](more-tests.md#complaints-to-one-label) | 304 of 600 | none of its answers differed from the big model |
 
+**Not your job?** [Twelve more kinds of work](#twelve-kinds-of-everyday-work) show where it pays and where it does not.
+
 [Plan with the limits](limits.md) has the edges of the rules.
+
+## Twelve kinds of everyday work
+
+Find your own job in this table. A word model on a normal processor took five of the twelve kinds from zero: spam, dates, languages, product categories and urgent or not. It took nothing or next to nothing of review stars, contract clauses, complaints with 36 kinds, a form as JSON and free text.
+
+**The public label plays the big AI here.** So the table shows the share of calls that a word model took and its errors against that label. It is no saving in dollars of a real run. A real big AI errs too and [that changes a lot](#when-the-big-ai-is-wrong-too).
+
+| the work | labels | characters | taken after 500 calls | after 2,000 | after 10,000 | of those wrong, with the 95% range | a cache took | does it pay |
+|---|---|---|---|---|---|---|---|---|
+| spam or not (5,574 calls) | 2 | 62 | 0% (0 to 9) | 68% (55 to 70) | 83% (70 to 88) | 1.2% (0.9 to 1.6) | 7% | yes |
+| pull the date out of a message | 180 | 52 | 0% | 0% (0 to 19) | 72% (67 to 73) | 1.9% (1.6 to 2.2) | 2% (2 to 3) | yes |
+| the language of a text | 20 | 296 | 0% | 39% (0 to 46) | 66% (65 to 72) | 2.6% (2.2 to 3.0) | 0% | yes |
+| the category of a product | 4 | 488 | 0% | 4% (0 to 20) | 46% (14 to 59) | 2.4% (2.0 to 2.9) | 14% (14 to 15) | yes |
+| was there a crash, a fire or an injury | 2 | 431 | 0% | 10% (7 to 29) | 41% (33 to 66) | 1.9% (1.5 to 2.3) | 0% | yes by the mark, but [11% of the urgent ones got a wrong no](#a-rare-yes-is-missed) |
+| is a comment toxic, yes or no | 2 | 206 | 0% | 0% | 16% (0 to 20) | 2.7% (1.8 to 3.8) | 0% | a little, but [nearly every toxic one that it took got a wrong no](#a-rare-yes-is-missed) |
+| which part a complaint is about | 36 | 450 | 0% | 0% | 0% | none taken | 0% | no |
+| what a user wants from an assistant | 60 | 32 | 0% | 0% | 0% | none taken | 0% | no from zero, 36% [with old answers](#what-check-says-and-what-came) |
+| the stars of a review, 1 to 5 | 5 | 302 | 0% | 0% | 0% | none taken | 0% | no |
+| the kind of a clause in a contract | 100 | 524 | 0% | 0% | 0% (0 to 14) | 6.2% (4.2 to 8.7) | 0% | no |
+| fill a form as JSON | 4,199 | 106 | 0% | 0% | 0% | none taken | 1% | no |
+| write an answer in free text | 9,961 | 70 | 0% | 0% | 0% | none taken | 1% | no |
+
+Each job ran on 2026-12-25 in three random orders with a limit of 5%. The share is that of the middle order with the lowest and the highest in brackets. `characters` is the middle length of a text. A cache answers a call when the same text came before. These files hold few equal texts, so an app with many equal calls gets more from a cache. "Yes" means 20% or more and "a little" 5% or more. These marks, the twelve jobs and the data were written down before the first run and none was dropped.
+
+This makes every table of this part again. It downloads about 330 MB:
+
+```
+python3 -m tests.measure_jobs FOLDER
+```
+
+### What decides
+
+**How often a simple word model is wrong on all of your old answers, sure or not.** Up to about 6% it took most of the calls after an import. From 8% to 22% it took about a third or nothing. At 30% and more it took nothing. The second column of the [next table](#what-check-says-and-what-came) has this number.
+
+The number of labels and the length of the text say little. 180 dates went well and 5 review stars did not. What counts is whether the words of the message give the label away. The words of a text show its language. A review with "love" in it can have 3, 4 or 5 stars.
+
+### What `check` says and what came
+
+`check` read the first half of the calls. Then [`import`](../README.md#check-your-old-logs) brought that half in and the second half came as new calls. The three numbers are the three orders.
+
+| the work | wrong on all calls, sure or not | `check` said | taken of the second half | of those wrong |
+|---|---|---|---|---|
+| spam or not | 1% | 100%, 99%, 98% | 91%, 86%, 85% | 0.8% (0.5 to 1.3) |
+| pull the date out of a message | 1% | 100%, 98%, 98% | 96%, 92%, 81% | 1.0% (0.7 to 1.3) |
+| the language of a text | 5% | 93%, 92%, 91% | 65%, 88%, 66% | 1.5% (1.1 to 1.9) |
+| the category of a product | 6% | 32%, 62%, 42% | 61%, 67%, 83% | 1.7% (1.3 to 2.2) |
+| was there a crash, a fire or an injury | 4% | 61%, 87%, 84% | 80%, 71%, 73% | 1.4% (1.0 to 1.8) |
+| is a comment toxic, yes or no | 8% | 11%, 15%, 47% | 16%, 43%, 25% | 2.4% (1.7 to 3.3) |
+| which part a complaint is about | 30% | 0%, 4%, 3% | 0%, 0%, 0% | none taken |
+| what a user wants from an assistant | 22% | 21%, 25%, 30% | 39%, 32%, 38% | 2.5% (1.8 to 3.3) |
+| the stars of a review, 1 to 5 | 37% | 0%, 0%, 0% | 0%, 0%, 0% | none taken |
+| the kind of a clause in a contract | 19% | 13%, 17%, 2% | 0%, 0%, 0% | none taken |
+| fill a form as JSON | no labels | cannot tell | 0%, 0%, 0% | none taken |
+| write an answer in free text | no labels | cannot tell | 0%, 0%, 0% | none taken |
+
+- **Old answers help a lot.** On the assistant a word model took 0% of 10,000 calls from zero and 32% to 39% of the calls after an import of 5,000.
+- `check` was wrong before this test. It said 9% to 35% for the complaints and the clauses and nothing moved in these orders. It counted the calls that a word model was sure of but not the proof that the trial wants. Now it plays the trial 20 times.
+- In three other orders that were not used for the change it missed by 11 points on average on the ten jobs with labels. Before the change it was 21 points.
+- The mark was missed: a gap of at most 10 points on 10 of the 12 jobs. It was 5 jobs in the first three orders and 6 in the other three. A word model gets its threshold once from up to 400 answers and keeps it. That is the main reason why the share on the urgent complaints was 26% in one order and 80% in another.
+
+### A rare yes is missed
+
+Two of the jobs ask for a yes that is rare. The error of all calls was 1.9% and 2.7% there and hides this:
+
+| the work | calls with a yes | a word model answered | and said no |
+|---|---|---|---|
+| was there a crash, a fire or an injury | 2,361 | 327 | 259 |
+| is a comment toxic, yes or no | 2,319 | 97 | 95 |
+
+The word model learned that no is nearly always right. The other calls with a yes went to the big AI because it was not sure. So 11% of all urgent complaints got a wrong no. `check` now prints a line when it finds such an answer in your log. Leave such a prompt to the big AI if a missed yes does harm.
+
+### When the big AI is wrong too
+
+Here the made-up big AI gave the answer of another call on 5% or 10% of the calls. "Wrong" still counts against the public label.
+
+| the work | big AI wrong on 5%, limit 5% | big AI wrong on 10%, limit 5% | big AI wrong on 5%, limit 10% | big AI wrong on 10%, limit 20% |
+|---|---|---|---|---|
+| spam or not | 0% | 0% | 23% (16 to 25), 0.6% wrong | 39% (33 to 53), 1.2% wrong |
+| pull the date out of a message | 0% | 0% | 34% (21 to 54), 2.3% wrong | 41% (31 to 50), 3.3% wrong |
+| the language of a text | 0% | 0% | 51% (40 to 61), 1.1% wrong | 65% (36 to 65), 2.0% wrong |
+| the category of a product | 0% | 0% | 6% (0 to 42), 3.1% wrong | 52% (20 to 65), 4.6% wrong |
+| was there a crash, a fire or an injury | 0% | 0% | 26% (0 to 46), 2.1% wrong | 51% (46 to 71), 3.7% wrong |
+| is a comment toxic, yes or no | 0% | 0% | 0% | 16% (11 to 45), 6.0% wrong |
+| which part a complaint is about | 0% | 0% | 0% | 0% (0 to 15), 7.3% wrong |
+| what a user wants from an assistant | 0% | 0% | 0% | 22% (0 to 27), 5.8% wrong |
+| the stars of a review, 1 to 5 | 0% | 0% | 0% | 0% |
+| the kind of a clause in a contract | 0% | 0% | 0% | 15% (0 to 20), 5.6% wrong |
+| fill a form as JSON | 0% | 0% | 0% | 0% |
+| write an answer in free text | 0% | 0% | 0% | 0% |
+
+With a limit of 5% no word model took over on any job. An answer counts as wrong when it differs from the big AI, so a word model that is always right still differs on 5% of the calls. With a limit of twice the errors of the big AI the five easy jobs moved again. Their word models were wrong less often than the big AI.
+
+These errors come by chance, which is the hard case. A real big AI can also err in the same way each time and a word model can learn that. [Word models have passed](#test-of-the-word-model) with recorded answers of a real one.
+
+### What this does not show
+
+- No live big AI answered here. No dollars and no time were measured.
+- Word models only. A tiny AI that frugl trains understands more and can learn JSON. It needs a GPU and was not tried on these jobs.
+- One mark was missed for the errors. On the contract clauses a word model took over in one of three orders and 6.2% of its 1,413 answers were wrong. The checks took all calls back only after about 4,900 calls.
+- A second mark was missed because the dates went better than we wrote down. People made up these messages for the data set and only 180 dates come in them. Order numbers, names or amounts that are new each time are no labels and no word model learns them.
+- The orders share messages, so the 95% range counts the calls of one order only.
+- The calls came one at a time and waited while a word model trained. They went into the proxy in the same process and not over the network.
+- Three orders show too little of the luck. In twelve orders of the spam job word models took 22% to 75% of the first 2,000 calls. Over HTTP with calls that did not wait for the training it was 8% to 75%. The means were 63% and 53% and no call failed.
+- NHTSA updates its two files, so their numbers can move a little.
+
+### The data
+
+| the work | data | licence |
+|---|---|---|
+| spam or not | [SMS Spam Collection](https://archive.ics.uci.edu/dataset/228/sms+spam+collection) | CC BY 4.0 |
+| pull the date out of a message | [Schema-Guided Dialogue](https://github.com/google-research-datasets/dstc8-schema-guided-dialogue) | CC BY-SA 4.0 |
+| the language of a text | [WiLI-2018, 20 languages](https://zenodo.org/records/841984) | ODbL |
+| the category of a product | [E-commerce text dataset](https://zenodo.org/records/3355823) | CC BY 4.0 |
+| was there a crash, a fire or an injury | [NHTSA car complaints 2015 to 2019](https://www.nhtsa.gov/nhtsa-datasets-and-apis) | public data of the U.S. government |
+| is a comment toxic, yes or no | [Civil Comments, 50,000 of them](https://huggingface.co/datasets/mteb/toxic_conversations_50k) | CC BY 4.0 |
+| which part a complaint is about | [NHTSA car complaints 2010 to 2014](https://www.nhtsa.gov/nhtsa-datasets-and-apis) | public data of the U.S. government |
+| what a user wants from an assistant | [MASSIVE, English](https://github.com/alexa/massive) | CC BY 4.0 |
+| the stars of a review, 1 to 5 | [Women's E-Commerce Clothing Reviews](https://www.kaggle.com/datasets/nicapotato/womens-ecommerce-clothing-reviews) | CC0 |
+| the kind of a clause in a contract | [LEDGAR in LexGLUE](https://zenodo.org/records/5532997) | CC BY 4.0 |
+| fill a form as JSON | [E2E restaurants](https://github.com/tuetschek/e2e-dataset) | CC BY-SA 4.0 |
+| write an answer in free text | [Dolly 15k](https://huggingface.co/datasets/databricks/databricks-dolly-15k) | CC BY-SA 3.0 |
+
+No text of them is in this repository.
 
 ## Result of a real run
 
