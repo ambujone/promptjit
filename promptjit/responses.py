@@ -71,15 +71,26 @@ def goes_on(call):
                 or isinstance(said, list) and any(isinstance(item, dict) and item.get("type") == "item_reference" for item in said))
 
 
-def told(call, answers):
-    """The call with the text of each answer of the small model in place of its id, which OpenAI does not know. answers: {the end
-    of an id: (the call, the answer)}. A call that names no such answer comes back as it is.
+OWN = "promptjit-"  # starts the end of each id that message() gives
+
+
+def told(call, known):
+    """The call with the text of each answer of the small model in place of its id, which OpenAI does not know. known(end of an id)
+    returns (the call, the answer) or None. A call that names no such answer comes back as it is.
+
+    A LookupError for an answer of the small model that is not known. A big model that ignores the id would answer without the text before it.
     """
     def items(said):
         return [dict(role="user", content=said)] if isinstance(said, str) else said if isinstance(said, list) else []
 
     def find(name):
-        return answers.get(name.split("_", 1)[-1]) if isinstance(name, str) else None
+        end = name.split("_", 1)[-1] if isinstance(name, str) else ""
+        if not end.startswith(OWN):
+            return None
+        if found := known(end):
+            return found
+        raise LookupError(f"promptjit does not know the answer {name[:80]} of the tiny AI. It keeps the last answers in memory until it stops. "
+                          "Send the text of the conversation in input")
 
     said = items(call.get("input"))
     new = [dict(role="assistant", content=found[1]) if isinstance(item, dict) and item.get("type") == "item_reference"
@@ -115,7 +126,7 @@ def completion(data, stream):
 def message(call, number, text, usage):
     """A local answer as a response. It repeats the settings of the call, as OpenAI does."""
     read, written, _ = savings.tokens(usage, chat(call)["messages"], text)
-    end = f"promptjit-{number}-{secrets.token_hex(8)}"  # nobody can guess the id of an answer that told() gives out
+    end = f"{OWN}{number}-{secrets.token_hex(8)}"  # nobody can guess the id of an answer that told() gives out
     now, same = int(time.time()), {k: call.get(k) for k in ("instructions", "max_output_tokens", "prompt_cache_key", "safety_identifier", "user")}
     part = dict(type="output_text", annotations=[], logprobs=[], text=text)
     return dict(same, id="resp_" + end, object="response", created_at=now, status="completed", background=False, completed_at=now,

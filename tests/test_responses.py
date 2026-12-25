@@ -1,5 +1,6 @@
 """Calls of OpenAI's Responses API: turned as text and over raw HTTP. The requests are recorded from the real clients."""
 import json
+import os
 import unittest
 
 from promptjit import messages, prompts, responses
@@ -193,9 +194,29 @@ class OverHttp(ProxyTest):
                 sent = json.loads(self.big.seen[-1][2])
                 self.assertEqual(sent["input"], wanted)
                 self.assertNotIn("previous_response_id", sent)
-        other = call("more", previous_response_id="resp_promptjit-1")  # a guess gets no text
-        self.send(other)
-        self.assertEqual(self.big.seen[-1][2], json.dumps(other, indent=1).encode())
+        # A big model that ignores an id would answer without the text before it, so a call with an unknown one of promptjit does not go out
+        seen = len(self.big.seen)
+        for lost in (dict(previous_response_id="resp_promptjit-1"), dict(input=[dict(REFERENCE, id="msg_promptjit-1"), dict(role="user", content="more")]),
+                     dict(previous_response_id="resp_promptjit-1", stream=True)):
+            status, _, body = self.send(call(**lost))
+            self.assertEqual((status, json.loads(body)["error"]["code"]), (400, "previous_response_not_found"))
+        self.assertEqual(len(self.big.seen), seen)
+
+    def test_a_team_cannot_name_an_answer_of_another_team(self):
+        with open(os.path.join(self.folder.name, "teams.txt"), "w") as f:
+            f.write("sales sales-team-key-0001 admin\nsupport support-team-key-0002\n")
+        self.key = "sales-team-key-0001"
+        self.start(team_keys="teams.txt")
+        self.take_over()
+        reply = json.loads(self.send(call("next please"))[2])
+        self.assertTrue(reply["model"].startswith("promptjit/"))
+        for names in (dict(previous_response_id=reply["id"]), dict(input=[dict(REFERENCE, id=reply["output"][0]["id"]), dict(role="user", content="more")])):
+            seen = len(self.big.seen)
+            status, _, body = self.send(call(**names), Authorization="Bearer support-team-key-0002")
+            self.assertEqual((status, len(self.big.seen)), (400, seen))
+            self.assertNotIn(b"next", body)
+            self.assertEqual(self.send(call(**names))[0], 200)
+            self.assertIn(b"next", self.big.seen[-1][2])
 
     def test_an_app_that_reads_an_earlier_response(self):
         self.names_an_earlier_answer(lambda: self.http("GET", "/v1/responses/resp_1"))

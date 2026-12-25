@@ -319,7 +319,7 @@ class Proxy:
         self.lock = threading.Lock()  # guards the entries, the store and the counters below
         self.ungrouped = self.private = self.shadow_jobs = 0
         self.told = False  # whether the terminal named linked calls
-        self.remembered = collections.OrderedDict()  # the last KEPT local answers that a later call may name, see responses.told()
+        self.remembered = collections.OrderedDict()  # (team, end of the id): (call, answer) of the last KEPT local answers that a later call may name
         self.refusal = None  # what is wrong with the last call to the big model of any prompt, if it refused it
         self.shadows, self.checks, self.trainings = ThreadPoolExecutor(1), ThreadPoolExecutor(4), ThreadPoolExecutor(1)
         self.word_trainings = ThreadPoolExecutor(1)  # a word model takes seconds and does not wait for the training of another group
@@ -690,7 +690,7 @@ class Proxy:
                 self._paid(held)
 
     def chat(self, body, headers, app, team=None, path=CHAT[3:]):
-        """Answers one chat call. `app` has answer(), forward() and over_spend(). team: the team whose key the call carried.
+        """Answers one chat call. `app` has answer(), forward(), error() and over_spend(). team: the team whose key the call carried.
 
         path: where the call goes at the big model. Another one than usual is that of a call in one of FORMATS.
         """
@@ -715,8 +715,11 @@ class Proxy:
             return app.over_spend() if self.over_spend() else app.forward("POST", path, body)
         if native is responses and responses.goes_on(asked):
             self.linked()
-            with self.lock:
-                full = responses.told(asked, self.remembered)
+            try:
+                with self.lock:
+                    full = responses.told(asked, lambda end: self.remembered.get((team, end)))
+            except LookupError as e:
+                return app.error(400, e.args[0], "invalid_request_error", "previous_response_not_found")
             if full is not asked:
                 request, body = native.read(full)[0], json.dumps(full).encode()
         if private(headers):
@@ -786,7 +789,7 @@ class Proxy:
             except (LocalError, sqlite3.Error) as e:
                 where, note = "big", hidden.text(str(e))
         if where != "big":
-            return app.answer_native(native, asked, call, small, usage) if native else app.answer(request, call, small, usage)
+            return app.answer_native(native, asked, call, small, usage, team) if native else app.answer(request, call, small, usage)
 
         with self.lock:
             held = self._hold(request)
@@ -847,11 +850,11 @@ class Proxy:
                 self._paid(held, *paid)
         self._forward(app, path, body, None, held, noted)
 
-    def remember(self, request, found, text):
-        """Keeps a local answer of the Responses API in memory for a later call that names it."""
+    def remember(self, team, request, found, text):
+        """Keeps a local answer of the Responses API in memory for a later call of the same team that names it."""
         if responses.stored(request):
             with self.lock:
-                self.remembered[found["id"].split("_", 1)[1]] = request, text
+                self.remembered[team, found["id"].split("_", 1)[1]] = request, text
                 if len(self.remembered) > KEPT:
                     self.remembered.popitem(last=False)
 
@@ -1488,11 +1491,11 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(b"data: " + json.dumps(dict(head, object="chat.completion.chunk", **chunk)).encode() + b"\n\n")
         self.wfile.write(b"data: [DONE]\n\n")
 
-    def answer_native(self, native, request, call, text, usage):
+    def answer_native(self, native, request, call, text, usage, team):
         """Sends a local answer in the format of the call. native: the format, one of FORMATS. request: the call as the app sent it."""
         found = native.message(request, call, text, usage)
         if native is responses:
-            self.proxy.remember(request, found, text)
+            self.proxy.remember(team, request, found, text)
         headers = {"request-id" if native is messages else "x-request-id": found["id"], **SMALL}
         if not request.get("stream"):
             return self.reply(200, found, headers)
