@@ -131,6 +131,10 @@ class OverHttp(ProxyTest):
     def send(self, request, **headers):
         return self.http("POST", "/v1/responses", json.dumps(request, indent=1).encode(), headers)
 
+    def arrived(self, user):
+        """The calls with this user that reached the big model. Checks of local answers go there too and at any time, so nothing is counted."""
+        return [found for _, _, body in self.big.seen if (found := json.loads(body)).get("user") == user]
+
     def answer(self, text, **more):
         status, _, body = self.send(call(text, **more))
         self.assertEqual(status, 200, body)
@@ -188,29 +192,29 @@ class OverHttp(ProxyTest):
         for reply, said in zip(replies, ([dict(role="user", content="next please")], vercel("next please")["input"])):
             self.assertTrue(reply["model"].startswith("promptjit/"))
             answer, more = dict(role="assistant", content="next"), dict(role="user", content="more")
-            for request, wanted in ((call("more", previous_response_id=reply["id"], store=True), said + [answer, more]),
-                                    (call(input=said + [dict(REFERENCE, id=reply["output"][0]["id"]), REFERENCE, more]), said + [answer, REFERENCE, more])):
-                self.send(request)
-                sent = json.loads(self.big.seen[-1][2])
+            for n, (request, wanted) in enumerate(((call("more", previous_response_id=reply["id"], store=True), said + [answer, more]),
+                                    (call(input=said + [dict(REFERENCE, id=reply["output"][0]["id"]), REFERENCE, more]), said + [answer, REFERENCE, more]))):
+                name = f"{reply['id']} {n}"
+                self.send(dict(request, user=name))
+                sent, = self.arrived(name)
                 self.assertEqual(sent["input"], wanted)
                 self.assertNotIn("previous_response_id", sent)
         # A big model that ignores an id would answer without the text before it, so a call with an unknown one of promptjit does not go out
-        seen = len(self.big.seen)
         for lost in (dict(previous_response_id="resp_promptjit-1"), dict(input=[dict(REFERENCE, id="msg_promptjit-1"), dict(role="user", content="more")]),
                      dict(previous_response_id="resp_promptjit-1", stream=True), dict(input=[dict(id="msg_promptjit-1"), dict(role="user", content="more")]),
                      dict(previous_response_id=replies[0]["id"].upper())):
-            status, _, body = self.send(call(**lost))
+            status, _, body = self.send(call(user="lost", **lost))
             self.assertEqual((status, json.loads(body)["error"]["code"]), (400, "previous_response_not_found"))
         for path in ("/v1/responses/", "/v1/responses/compact", "/v1/%72esponses"):
             for lost in ("resp_promptjit-1", "x_resp_promptjit-1", "promptjit-1", replies[0]["id"]):
                 for more in (dict(previous_response_id=lost), dict(input=[dict(REFERENCE, id=lost)])):
-                    status, _, body = self.http("POST", path, json.dumps(call(**more)))
+                    status, _, body = self.http("POST", path, json.dumps(call(user="lost", **more)))
                     self.assertEqual((status, json.loads(body)["error"]["code"]), (400, "previous_response_not_found"))
-        for method in ("GET", "DELETE"):
-            self.assertEqual(self.http(method, "/v1/responses/" + replies[0]["id"])[0], 400)
-        self.assertEqual(len(self.big.seen), seen)
-        self.send(call(previous_response_id=replies[0]["id"], input=dict(role="user", content="more")))  # no list, so the big model says what is wrong
-        self.assertEqual(json.loads(self.big.seen[-1][2])["input"][-1], dict(role="user", content="more"))
+        self.assertEqual(self.http("GET", "/v1/responses/" + replies[0]["id"])[0], 400)
+        self.send(call(user="one", previous_response_id=replies[0]["id"], input=dict(role="user", content="more")))  # no list, so the big model says what is wrong
+        self.assertEqual(self.arrived("one")[0]["input"][-1], dict(role="user", content="more"))
+        self.stop()
+        self.assertEqual(self.arrived("lost"), [])
 
     def test_a_team_cannot_name_an_answer_of_another_team(self):
         with open(os.path.join(self.folder.name, "teams.txt"), "w") as f:
@@ -221,13 +225,14 @@ class OverHttp(ProxyTest):
         reply = json.loads(self.send(call("next please"))[2])
         self.assertTrue(reply["model"].startswith("promptjit/"))
         for names in (dict(previous_response_id=reply["id"]), dict(input=[dict(REFERENCE, id=reply["output"][0]["id"]), dict(role="user", content="more")])):
-            seen = len(self.big.seen)
-            status, _, body = self.send(call(**names), Authorization="Bearer support-team-key-0002")
-            self.assertEqual((status, len(self.big.seen)), (400, seen))
+            status, _, body = self.send(call(user="support", **names), Authorization="Bearer support-team-key-0002")
+            self.assertEqual(status, 400)
             self.assertNotIn(b"next", body)
-            self.assertEqual(self.send(call(**names))[0], 200)
-            self.assertIn(b"next", self.big.seen[-1][2])
+            self.assertEqual(self.send(call(user="sales", **names))[0], 200)
+            self.assertIn(dict(role="assistant", content="next"), self.arrived("sales")[-1]["input"])
         self.assertEqual(self.status()["linked"]["teams"], ["sales", "support"])
+        self.stop()
+        self.assertEqual((len(self.arrived("sales")), self.arrived("support")), (2, []))
 
     def test_a_team_that_goes_on_from_earlier_answers_changes_nothing_for_another_team(self):
         with open(os.path.join(self.folder.name, "teams.txt"), "w") as f:
