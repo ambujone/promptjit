@@ -54,23 +54,24 @@ The number of labels and the length of the text say little. 180 dates went well 
 
 | the work | wrong on all calls, sure or not | `check` said | taken of the second half | of those wrong |
 |---|---|---|---|---|
-| spam or not | 1% | 100%, 99%, 98% | 91%, 86%, 85% | 0.8% (0.5 to 1.3) |
-| pull the date out of a message | 1% | 100%, 98%, 98% | 96%, 92%, 81% | 1.0% (0.7 to 1.3) |
-| the language of a text | 5% | 93%, 92%, 91% | 65%, 88%, 66% | 1.5% (1.1 to 1.9) |
-| the category of a product | 6% | 32%, 62%, 42% | 61%, 67%, 83% | 1.7% (1.3 to 2.2) |
-| was there a crash, a fire or an injury | 4% | 61%, 87%, 84% | 80%, 71%, 73% | 1.4% (1.0 to 1.8) |
-| is a comment toxic, yes or no | 8% | 11%, 15%, 47% | 16%, 43%, 25% | 2.4% (1.7 to 3.3) |
-| which part a complaint is about | 30% | 0%, 4%, 3% | 0%, 0%, 0% | none taken |
-| what a user wants from an assistant | 22% | 21%, 25%, 30% | 39%, 32%, 38% | 2.5% (1.8 to 3.3) |
+| spam or not | 1% | 98%, 99%, 97% | 91%, 86%, 85% | 0.8% (0.5 to 1.3) |
+| pull the date out of a message | 1% | 99%, 99%, 98% | 96%, 92%, 81% | 1.0% (0.7 to 1.3) |
+| the language of a text | 5% | 90%, 87%, 89% | 65%, 88%, 66% | 1.5% (1.1 to 1.9) |
+| the category of a product | 6% | 56%, 58%, 53% | 61%, 67%, 83% | 1.7% (1.3 to 2.2) |
+| was there a crash, a fire or an injury | 4% | 84%, 83%, 77% | 80%, 71%, 73% | 1.4% (1.0 to 1.8) |
+| is a comment toxic, yes or no | 8% | 23%, 33%, 27% | 16%, 43%, 25% | 2.4% (1.7 to 3.3) |
+| which part a complaint is about | 30% | 2%, 3%, 0% | 0%, 0%, 0% | none taken |
+| what a user wants from an assistant | 22% | 16%, 17%, 26% | 39%, 32%, 38% | 2.5% (1.8 to 3.3) |
 | the stars of a review, 1 to 5 | 37% | 0%, 0%, 0% | 0%, 0%, 0% | none taken |
-| the kind of a clause in a contract | 19% | 13%, 17%, 2% | 0%, 0%, 0% | none taken |
+| the kind of a clause in a contract | 19% | 15%, 11%, 8% | 0%, 0%, 0% | none taken |
 | fill a form as JSON | no labels | cannot tell | 0%, 0%, 0% | none taken |
 | write an answer in free text | no labels | cannot tell | 0%, 0%, 0% | none taken |
 
 - **Old answers help a lot.** On the assistant a word model took 0% of 10,000 calls from zero and 32% to 39% of the calls after an import of 5,000.
-- `check` was wrong before this test. It said 9% to 35% for the complaints and the clauses and nothing moved in these orders. It counted the calls that a word model was sure of but not the proof that the trial wants. Now it plays the trial 20 times.
-- In three other orders that were not used for the change it missed by 11 points on average on the ten jobs with labels. Before the change it was 21 points.
-- The mark was missed: a gap of at most 10 points on 10 of the 12 jobs. It was 5 jobs in the first three orders and 6 in the other three. A word model gets its threshold once from up to 400 answers and keeps it. That is the main reason why the share on the urgent complaints was 26% in one order and 80% in another.
+- `check` was wrong before this test. It said 9% to 35% for the complaints and the clauses and nothing moved in these orders. It counted the calls that a word model was sure of but not the proof that the trial wants. Now it plays the trial 20 times for each of 5 word models or more.
+- In six orders on the ten jobs with labels the share was 10.5 points off on average. It was too high more often than too low.
+- **So `check` prints a range.** It is the share plus and minus 16 points or wider. In 38 of 50 runs in which `check` said 1% or more the word model then took a share inside it. The 16 points come from these same runs: three of four were less far off. [The rule](../tests/measure_jobs.py) was written before the last results were read.
+- The mark was missed: a gap of at most 10 points on 10 of the 12 jobs, as the mean of three orders. It was 5 jobs in the first three orders and 6 in the other three. A word model gets its threshold once from up to 400 answers and keeps it. That is the main reason why the share on the urgent complaints was 26% in one order and 80% in another.
 
 ### A rare yes is missed
 
