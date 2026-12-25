@@ -65,7 +65,7 @@ def read(store, since, name_of, price, hourly):
         groups.append(dict(id=name, name=called or f"Prompt {number}", unnamed=not called, calls=n, local=local, phase=group["phase"], limit=group["limit"],
                            tally=Tally(checks.get(name, [])), savings=saved, money=saved["money"], answers={}, forecast=None,
                            back=[m[3] for before, m in moves if before == "live" and m[1] != "live" and m[3] >= since],
-                           now=(group["calls"] - group["moves"][-1][0], group["live_calls"] - group["live_unsure"]) if group["phase"] == "live" else None))
+                           now=(group["calls"] - group["moves"][-1][0], group["live_calls"] - group["live_unsure"], group["moves"][-1][3]) if group["phase"] == "live" else None))
     return first, days, groups
 
 
@@ -114,9 +114,9 @@ def money_of(groups, price, hourly):
         head = "Nothing yet"
         text = f"The big AI answered every call. That cost {savings.dollars(found['big'])}."
         return head, text + (f" Trials and training cost {savings.dollars(-saved)}." if saved <= -0.005 else "")
-    text = (f"The big AI alone would have cost {savings.dollars(alone)}. The tiny AI took {savings.dollars(found['avoided'])} of that. "
+    text = (f"The big AI alone would have cost {savings.dollars(alone)}. The tiny AI did {savings.dollars(found['avoided'])} of that work. "
             f"Checks of its answers cost {savings.dollars(found['checks'])}")
-    text += f" and its computer {savings.dollars(found['machine'])}." if hourly is not None else ". Its computer is not counted."
+    text += f" and its computer {savings.dollars(found['machine'])}." if hourly is not None else ". The computer that it runs on is not counted."
     if saved < 0:
         return f"{savings.dollars(-saved)} lost", text
     return savings.dollars(saved), text + (f" So the bill fell by {share(saved, alone)}." if alone else "")
@@ -150,7 +150,7 @@ def row(g):
         text += f", or {percent(tally.rate)} when near copies count once." if percent(tally.rate) != plain else "."
         if verdict == "Under the limit so far":
             text += f" With these checks it could be up to {percent(tally.bound())}."
-    text += f" The line is the limit of {100 * g['limit']:g}%."
+    text += f" The mark in the bar is the limit of {100 * g['limit']:g}%."
     if g["back"]:
         text += f" The big AI took all calls back {'on' if len(g['back']) == 1 else count(len(g['back']), 'time') + ', the last on'} {date(g['back'][-1])}."
     width = min(100, 50 * tally.rate / g["limit"])
@@ -162,8 +162,8 @@ def next_of(groups, idle):
     """What the tiny AI does now and what it could take next, one sentence or two for each prompt."""
     lines = []
     for g in [g for g in groups if g["phase"] == "live"][:TRIED]:
-        after, sure = g["now"]
-        lines.append(f"<b>{html.escape(g['name'])}</b> The tiny AI is at work. Since it last took over it answered {share(sure, after)} of {count(after, 'call')}. "
+        after, sure, took = g["now"]
+        lines.append(f"<b>{html.escape(g['name'])}</b> The tiny AI is at work. Since {date(took)} it answered {share(sure, after)} of {count(after, 'call')}. "
                      "The big AI keeps those that it is unsure about." if after else
                      f"<b>{html.escape(g['name'])}</b> The tiny AI just took over.")
     states = dict(shadow="A tiny AI is on trial now.", pending="A tiny AI passed its trial and waits for a yes.")
@@ -172,7 +172,8 @@ def next_of(groups, idle):
         text = f"The big AI answers all of it now. {states.get(g['phase'], '')}".strip()
         if found and found["taken"]:
             part = found["taken"] / found["asked"]
-            text += f" In a quick try on old answers a tiny AI could take {share(found['taken'], found['asked'])} of the calls with {percent(found['rate'])} wrong."
+            text += f" In a quick try on old answers a tiny AI could take {share(found['taken'], found['asked'])} of the calls. " + (
+                f"{percent(found['rate'])} of its answers differed from the big AI." if found["rate"] else "None of its answers differed from the big AI.")
             text += f" That is {savings.dollars(part * big)} of the {savings.dollars(big)} that the big AI cost here." if big else ""
         elif found:
             text += " A quick try on old answers found nothing that a tiny AI could take yet."

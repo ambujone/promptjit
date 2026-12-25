@@ -50,7 +50,7 @@ class Pages(unittest.TestCase):
                  moves=[(9, "live", "x", time.time() - 1.5 * DAY)], live_calls=8)
         text = words(self.page())
         self.assertIn("Saved at list price $0.60", text)  # 8 local answers less 2 checks
-        self.assertIn("The big AI alone would have cost $1.00. The tiny AI took $0.80 of that. Checks of its answers cost $0.20. Its computer is not", text)
+        self.assertIn("The big AI alone would have cost $1.00. The tiny AI did $0.80 of that work. Checks of its answers cost $0.20. The computer that it runs on is not", text)
         self.assertIn("80% It answered 8 of 10 calls.", text)
         self.assertIn("0 of 2 differed (0.0%).", text)
         self.assertIn("Calls came on 2 days.", text)
@@ -77,7 +77,7 @@ class Pages(unittest.TestCase):
         self.log("b", [(3, "big", None)] * 4 + [(3, "local", False)] * 5)
         text = words(self.page(lambda fixed: "<b>Mail</b>" if fixed == "mail" else None))
         self.assertIn("6.7% 1 of 15 checked answers differed from the big AI. The limit is 5%.", text)
-        self.assertIn("<b>Mail</b> Over the limit 1 of 10 differed (10.0%). The line is the limit of 5%. The big AI took all calls back on ", text)
+        self.assertIn("<b>Mail</b> Over the limit 1 of 10 differed (10.0%). The mark in the bar is the limit of 5%. The big AI took all calls back on ", text)
         self.assertIn("Prompt 2 Under the limit so far 0 of 5 differed (0.0%).", text)
         self.assertNotIn("secret", text)
         self.assertEqual(sum("Prompt 1" in line for line in self.said), 1)
