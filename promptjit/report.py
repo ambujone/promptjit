@@ -4,7 +4,6 @@ It reads the state folder, also while promptjit runs, and changes nothing there.
 counts, dollars and the names of the groups from the config. It holds no prompt, no answer and no key, so a group without a name is
 "Prompt 1". The money is counted as on the dashboard but from the calls of these days alone.
 """
-import concurrent.futures
 import html
 import json
 import os
@@ -14,7 +13,7 @@ import time
 from . import prompts, savings
 from .check import TRIED, count, price_text, share
 from .engine import Tally
-from .forecast import LEAST, MOST, forecast
+from .forecast import LEAST, MOST, forecasts
 from .store import Store
 
 PAGE = os.path.join(os.path.dirname(__file__), "report.html")
@@ -39,10 +38,9 @@ def make(folder, name_of, price, hourly, out):
     finally:
         store.close()
     if any(len(g["answers"]) >= LEAST for g in idle):
-        out("Trying how much a tiny AI could take next. This can take a minute.")
-        with concurrent.futures.ProcessPoolExecutor(TRIED) as pool:
-            for g, found in zip(idle, pool.map(forecast, [g["answers"] for g in idle])):
-                g["forecast"] = found
+        out("Trying how much a tiny AI could take next. This can take a minute or two.")
+        for g, found in zip(idle, forecasts([g["answers"] for g in idle])):
+            g["forecast"] = found
     if any(g["money"] is None for g in groups):
         out(savings.SET_PRICE)
     if any(g["unnamed"] for g in groups):
