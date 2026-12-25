@@ -204,7 +204,7 @@ promptjit my-config.json --approve manual
 
 **Does it answer as well as the big AI alone?** Run [your promptfoo tests](https://github.com/ambujone/promptjit/blob/main/docs/promptfoo.md) on both in five minutes.
 
-**Which prompts fit?** Prompts that answer with one label out of a list, such as the kind of a mail. [This table](https://github.com/ambujone/promptjit/blob/main/docs/results.md#twelve-kinds-of-everyday-work) has twelve kinds of work and shows where it pays and where it does not. A word model learns them with no GPU from about ten answers for each label. With frugl and a GPU a tiny AI also learns [other answers](#let-the-tiny-ai-take-over), such as the fields of an invoice as JSON. When no tiny AI gets under your limit the big AI keeps the prompt.
+**Which prompts fit?** Prompts that answer with one label out of a list, such as the kind of a mail. [This table](https://github.com/ambujone/promptjit/blob/main/docs/results.md#twelve-kinds-of-everyday-work) has twelve kinds of work and shows where it pays and where it does not. A word model learns them with no GPU from about ten answers for each label when the words of the message give the label away. With frugl and a GPU a tiny AI also learns [other answers](#let-the-tiny-ai-take-over), such as the fields of an invoice as JSON. When no tiny AI gets under your limit the big AI keeps the prompt.
 
 **Who sees my data?** Only your computer and the big AI that you use now. promptjit sends nothing to us. It keeps the calls in `~/.promptjit` on your disk. It takes out the email addresses, phone numbers, card numbers and IBANs that it finds. Names and street addresses stay in. See [What promptjit keeps](#what-promptjit-keeps) and [SECURITY.md](https://github.com/ambujone/promptjit/blob/main/SECURITY.md).
 
@@ -310,11 +310,11 @@ That is a made-up log to show the output.
        positive  negative  No doubt, the travel mug as a gift: a waste of money.
 ```
 
-It takes out what the [redaction](#what-promptjit-keeps) finds, but names stay in. When you save the output to a file or pipe it these messages are left out, so you can send the file to a colleague. It still holds the first 60 characters of each prompt. With Docker add `-t` after `docker run` to see the messages.
+It takes out what the [redaction](#what-promptjit-keeps) finds, but names stay in. When you save the output of your own log to a file or pipe it these messages are left out, so you can send the file to a colleague. It still holds the first 60 characters of each prompt. With Docker add `-t` after `docker run` to see the messages.
 
 **The forecast** comes from a small word model in plain Python. It learns from four fifths of your old answers and plays the trial of promptjit 20 times on the fifth that it has not seen. `check` does this at least 5 times until each answer was tried. It needs no GPU and no download. A trial must prove that at most 5% are wrong and one that fails counts as 0%. The share is the mean of all trials. It works for short answers that repeat, such as labels. For free text and JSON it says that it cannot tell.
 
-The range comes from ten public jobs. In 3 of 4 runs the share that a word model then took was inside it. The share alone was 10.5 points off on average. [The test](https://github.com/ambujone/promptjit/blob/main/docs/results.md#what-check-says-and-what-came) has each job. When one of your answers is rare, such as `urgent`, a small error can hide that the tiny AI misses it. `check` then prints a line about it.
+The range comes from ten public jobs. In 3 of 4 runs there the share that a word model then took was inside it. The share alone was 10.5 points off on average and once it was 55 points off. So plan with the low end of the range and let the trial on your own calls decide. The range of the result adds up the low ends and the high ends of your prompts. [The test](https://github.com/ambujone/promptjit/blob/main/docs/results.md#what-check-says-and-what-came) has each job. When one of your answers is rare, such as `urgent`, a small error can hide that the tiny AI misses it. `check` then prints a line about it.
 
 `check` reads these logs and finds out the kind by itself. A file can be JSON or JSONL and may end with `.gz`:
 
