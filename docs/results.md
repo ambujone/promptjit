@@ -82,7 +82,7 @@ Two of the jobs ask for a yes that is rare. The error of all calls was 1.9% and 
 | was there a crash, a fire or an injury | 2,361 | 327 | 259 |
 | is a comment toxic, yes or no | 2,319 | 97 | 95 |
 
-The word model learned that no is nearly always right. The other calls with a yes went to the big AI because it was not sure. So 11% of all urgent complaints got a wrong no. `check` now prints a line when it finds such an answer in your log. Leave such a prompt to the big AI if a missed yes does harm.
+The word model learned that no is nearly always right. The other calls with a yes went to the big AI because it was not sure. So 11% of all urgent complaints got a wrong no. `check` now prints a line when it finds such an answer in your log. If a missed yes does harm use [`"keep_rare": true`](#with-keep_rare).
 
 ### When the big AI is wrong too
 
@@ -331,3 +331,29 @@ What this does not show:
 - On feelings a word model took over in one of the three orders.
 
 [`tests/measure_labels.py`](../tests/measure_labels.py) makes these numbers from files with one message and its label on each line. The comments have four labels: threat, then hate (`identity_hate`), then toxic for the other marks and ok for none. Each comment was cut after 2,000 characters and each order has 20,000 of them.
+
+### With keep_rare
+
+On 2026-12-25 the same kind of test ran with [`"keep_rare": true`](../README.md#keep-the-rare-cases-with-the-big-ai) and without. Each job had random orders of at most 12,000 messages that were not used to choose the rule. "Lost" means that the app got a wrong answer for a rare message after the first takeover. It is the mean of the orders in which a tiny AI took over.
+
+| the work | rare labels and their share | lost without | lost with it | calls that the tiny AI took with it, as a share of those without |
+|---|---|---|---|---|
+| [threats](https://huggingface.co/datasets/thesofakillers/jigsaw-toxic-comment-classification-challenge) in comments | threat, 0.3% | 75.5% | 0.0% | 26% |
+| [requests to an assistant](https://huggingface.co/datasets/AmazonScience/massive) in 18 kinds | 3 kinds | 1.4% | 0.8% | 140% |
+| [text messages](https://archive.ics.uci.edu/dataset/228/sms+spam+collection) with most of the spam left out | spam, 1% | 52.8% | 1.2% | 74% |
+| the same comments with four labels | toxic, hate and threat, 10% in all | 13.6% | 1.5% | 39% |
+| text messages | spam, 13.4% | 9.1% | 1.6% | 78% |
+| [comments on news](https://huggingface.co/datasets/google/civil_comments) | toxic, 7.9% | 29.2% | 3.1% | 9% |
+| [tweets](https://github.com/t-davidson/hate-speech-and-offensive-language) | hate, 5.8% | 12.0% | 6.4% | 27% |
+
+- The marks in writing before the test were at most 3% lost and at least 70% of the calls that the tiny AI took without it. The first failed on tweets and by a little on news comments. The second failed on four jobs. That is why it is off until you ask for it.
+- Each job had five orders. In only one of them did a tiny AI take over with it on tweets and on news comments. So tweets got 40 more orders with it and news comments 25 more. A tiny AI took over in 4 of the 45 and in 4 of the 30. The two shares lost with it come from those. The other columns come from the first five orders.
+- On tweets and news comments the word model misses nine of ten rare messages. It passes its trial seldom there and the few that pass look better than they are.
+- On tweets, news comments and comments with four labels no setting of these word models reaches both marks. Seen with the right answers after 4,800 messages the best one took 29% to 57% of what the usual threshold takes. For threats it was 71% to 80%.
+- Threats and the 1% of spam had fewer than 39 cases when the tiny AI learned. promptjit said there that it cannot promise anything.
+
+What this does not show:
+
+- The label of the data stands for the big AI. No real big AI was asked.
+- The program aims at 2.5% for each kind. The known method behind it is [conformal risk control](https://arxiv.org/abs/2208.02814). The way promptjit uses it has no proof.
+- The rule was chosen on text messages and tweets. Those jobs have other orders here but the same messages.
