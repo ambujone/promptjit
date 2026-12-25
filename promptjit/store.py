@@ -216,6 +216,11 @@ class Store:
         rows = self.db.execute("SELECT id, request FROM calls WHERE grp = ? AND request IS NOT NULL ORDER BY id DESC", (group,))
         return next((request for call, request in rows if call not in calls), None)
 
+    def latest_requests(self):
+        """{group: its latest logged request} of the groups whose text is not removed."""
+        return dict(self.db.execute("SELECT grp, request FROM calls WHERE id IN "
+                                    "(SELECT max(id) FROM calls WHERE request IS NOT NULL GROUP BY grp)"))
+
     def size(self, groups):
         """The number of calls of these groups."""
         return sum(self.db.execute("SELECT count(*) FROM calls WHERE grp = ?", (group,)).fetchone()[0] for group in groups)

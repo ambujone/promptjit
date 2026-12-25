@@ -45,6 +45,8 @@ DAY = 24 * 3600
 CACHED = 300  # seconds after a call in which the big model still has its prompt in the cache. Anthropic's time and OpenAI's shortest
 REFUSED = {401: "Check your key.", 404: "Check the address and the name of the model."}  # mistakes of the first minutes
 RECENT_ANSWERS = 50  # replies of the big model that the note about cut off answers looks at
+NAMELESS = "no system prompt"  # the name of a group whose first line is not known to repeat yet
+STARTS = 10  # different first messages after which their common first line counts as part of the prompt. A long chat has one
 ADMIN = ("/train", "/approve", "/rollback")  # the routes that change which model serves
 TRAINING = dict.fromkeys(("state", "started", "ended", "examples", "context", "step", "steps", "loss", "seconds_left", "held_out", "error"))
 
@@ -131,6 +133,7 @@ class Entry:
         self.shapes = state["shapes"] if state else []
         self.cacheable = (state or {}).get("cacheable", 0)  # the tokens of the prompt that the big model caches, once a reply told
         self.called = None  # when the last call came
+        self.starts = set()  # hashes of different first messages, until there are enough to show the line that they share
         self.big_seconds = collections.deque(maxlen=TIMES)  # the time of the big model's last answers
         self.answered = set(answered)  # keys of the messages whose answers may train a model
         self.before_wait = (state or {}).get("before_wait", 0)  # answered messages when a model was last allowed to try
@@ -194,7 +197,7 @@ class Entry:
         return dict(fixed=self.fixed, shapes=self.shapes, group=vars(self.group), trained=self.trained, training=self.training,
                     word_training=self.word_training, before_wait=self.before_wait, train_seconds=self.train_seconds, since=self.since,
                     versions=self.versions, held=self.held, audited=self.audited, big_model=self.big_model, lines=self.lines,
-                    unwritten=self.unwritten, cacheable=self.cacheable)
+                    unwritten=self.unwritten, cacheable=self.cacheable, no_line=True)  # see _saved_fixed()
 
     def within(self):
         """The seconds in which the small model should answer: the big model's usual time. None when the group is in no hurry."""
@@ -322,8 +325,11 @@ class Proxy:
         self.keep = keep_days and keep_days * DAY
         if keep_days:
             store.forget(time.time() - self.keep)
-        found = {name: (state["fixed"], state) for name, state in store.groups().items()}
-        found.update({name: (prompts.split(json.loads(request))[0], None) for name, request in store.imported_groups().items()})
+        latest = store.latest_requests()
+        found = {name: (self._saved_fixed(state, latest.get(name)), state) for name, state in store.groups().items()}
+        for name, request in store.imported_groups().items():
+            request = json.loads(request)
+            found[name] = self._first_fixed(request, prompts.split(request)[0]), None
         for name, (fixed, state) in found.items():
             answered = {key for key, _, _ in store.answers(name, own, self._since())} if word_trainer else ()
             self.entries[name] = self._entry(name, fixed, state, answered, store.totals(name))
@@ -425,6 +431,24 @@ class Proxy:
     def _settings(self, fixed):
         return next((s for s in self.settings if s.match in fixed), self.default)
 
+    def _first_fixed(self, request, fixed):
+        """What a new group keeps of its fixed part: the system prompt alone.
+
+        The first line of a user's message can hold a name. It is part of the prompt once it repeats, so chat() adds it when the
+        group is hot and STARTS different messages began with it. A line that the config looks for with `match` stays.
+        """
+        system = prompts.system_of(request)
+        return system if self._settings(system) is self._settings(fixed) else fixed
+
+    def _saved_fixed(self, state, request):
+        """The same for a saved group and its latest request, since an older promptjit kept the line from the first call on."""
+        fixed = state["fixed"]
+        if state.get("no_line"):
+            return fixed
+        if request:
+            return self._first_fixed(json.loads(request), fixed)
+        return "" if self._settings("") is self._settings(fixed) else fixed  # its text is gone, so nothing tells the line from the rest
+
     def _entry(self, name, fixed, state=None, answered=(), costs=None):
         """A group as it was saved, or a new one. Its model gets a version if it has none."""
         entry = Entry(self._settings(fixed), fixed, self.hot_after, self._local, state, answered, costs)
@@ -448,7 +472,7 @@ class Proxy:
 
     def _name(self, entry):
         """What reports and /models call the group. An older promptjit kept the prompt as it was, so it is redacted here too."""
-        return self.redactor.start().text(entry.settings.name or entry.fixed)[:None if entry.settings.name else 80]
+        return self.redactor.start().text(entry.settings.name or entry.fixed)[:None if entry.settings.name else 80] or NAMELESS
 
     def _note(self, name, entry):
         """Writes what changed to the audit log and the reports. A file that cannot be written never stops a call, so it is tried again later."""
@@ -652,13 +676,21 @@ class Proxy:
         with self.lock:
             entry = self.entries.get(name)
             if entry is None:
-                entry = self.entries[name] = self._entry(name, fixed)
+                entry = self.entries[name] = self._entry(name, self._first_fixed(kept, fixed))
+            short = entry.fixed != fixed and entry.fixed in ("", prompts.system_of(kept))  # without the line of the user's message
+            if short and entry.settings is not self._settings(fixed):  # the config has a new `match` for the line
+                entry = self.entries[name] = self._entry(name, fixed, entry.state(), entry.answered, entry.costs)
+                short = False
             would_read = entry.arrive()
             # Over the day's spend only a small model that serves may answer
             refused = self._over() and entry.group.phase != "live"
             if not refused:
                 group, guard, local = entry.group, entry.settings.guard, entry.local
                 phase, epoch, shapes, within = group.arrive(), group.epoch, list(entry.shapes), entry.within()
+                if short:
+                    entry.starts.add(hash(next(prompts.text_of(m) for m in kept["messages"] if m["role"] not in ("system", "developer"))))
+                    if phase != "cold" and len(entry.starts) >= STARTS:
+                        entry.fixed, entry.starts = fixed, set()
         if refused:
             return app.over_spend()
 
@@ -1096,7 +1128,7 @@ class Proxy:
                     training = dict(TRAINING, **{k: v for k, v in job.items() if k in TRAINING}, answers=len(entry.answered), need=need,
                                     learn_from="own" if self.own else "all", kind="words" if words else "frugl", words_need=words_need)
                 groups.append(dict(
-                    id=name, name=entry.settings.name or entry.fixed[:80], **entry.group.report(),
+                    id=name, name=entry.settings.name or entry.fixed[:80] or NAMELESS, **entry.group.report(),
                     wrong_means=entry.settings.guard.wrong_means,
                     big_model=entry.big_report(),
                     model=local and local.model,

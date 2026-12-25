@@ -874,7 +874,7 @@ promptjit overwrites the removed text in the file. It empties the SQLite journal
 These stay after `--before` or `--keep-days`:
 
 - A short hash of the words of each message. It lets promptjit count near copies once. It could confirm a guess of what a short message said.
-- The system prompt of each group after redaction.
+- The system prompt of each group after redaction. The first line of a user's message counts as part of it when it ends with a colon or when there is no system prompt. It is kept in this way only once the group is hot and ten different messages began with it or when a `match` of your config needs it.
 - The names of the fields in the JSON answers of the big model after redaction. The default check compares them.
 - The short answers that the small model gave in its trial and how often, after redaction. They show when a new kind of message comes.
 - After `--before` the models that promptjit trained. `--keep-days` removes them as said above. A model keeps what it learned from calls that were removed later. The file of a [word model](#start-with-a-word-model) even lists the words and pairs of words that came in two or more messages, after redaction. `delete --group` and `delete --all` remove the models too. `delete --person` removes those that may have learned from the person.
@@ -900,7 +900,7 @@ Each group has:
 
 | field | meaning |
 |---|---|
-| `id`, `name`, `model` | the name from the config or the start of the prompt. The model folder or null |
+| `id`, `name`, `model` | the name from the config or the start of the prompt. It is `no system prompt` when there is none and fewer than ten different messages began with the same line. The model folder or null |
 | `model_kind` | `words` for a [word model](#start-with-a-word-model), `frugl` for one that frugl runs or null |
 | `phase` | `cold` (few calls), `waiting` (hot but no model may try), `shadow`, `pending` (passed its trial and waits for `approve`) or `live` |
 | `version` | the version of the model. See [Control which model serves](#control-which-model-serves) |

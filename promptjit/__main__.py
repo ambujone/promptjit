@@ -483,7 +483,7 @@ def delete_person(config, folder, person, sure):
             state.setdefault("versions", [])  # an older promptjit kept none
             other = holds(state["fixed"]) and store.request_without(name, found.get(name, {}))
             if other:  # calls of one group differ in the numbers of their prompt
-                state["fixed"] = prompts.split(json.loads(other))[0]
+                state.update(fixed=prompts.split(json.loads(other))[0], no_line=False)
         whole = [name for name, state in states.items() if holds(state["fixed"])]
         gone, scrubbed = {path for name in whole for path in made_for(config, state_dir, name, states)}, []
         for name in set(states) - set(whole):

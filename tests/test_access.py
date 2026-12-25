@@ -238,6 +238,72 @@ class Shared(ProxyTest):
         self.assertEqual(self.http("POST", "/v1/responses", self.chat_body())[0], 200)
         self.assertEqual([(path, headers["Authorization"]) for path, headers, _ in self.big.seen], [("/inference/v1/responses", f"Bearer {KEY}")])
 
+    def test_the_first_line_of_a_users_message_is_kept_only_once_it_repeats(self):
+        def ask(text, system=()):
+            body = dict(model="auto", messages=[*system, dict(role="user", content=text)])
+            self.assertEqual(self.http("POST", "/v1/chat/completions", json.dumps(body))[0], 200)
+
+        def names():
+            groups = json.loads(self.http("GET", "/status")[2])["groups"]
+            self.assertEqual({g["name"] for g in groups}, {g["name"] for g in json.loads(self.http("GET", "/models")[2])["groups"]})
+            return {g["name"] for g in groups}
+        self.start(groups=[])
+        self.key = SEARCH
+        ask("I am Ada Lovelace\nhello")
+        ask("Dear Ada Lovelace:\nhello", [dict(role="system", content="Answer the mail.")])
+        self.key = SUPPORT  # another team
+        self.assertEqual(names(), {"no system prompt", "Answer the mail."})
+        for i in range(12):
+            ask(f"Sort this mail:\nhello {i}")
+            ask("I am Ada Lovelace\nhello")  # a chat sends its first message with each call
+        self.assertEqual(names(), {"no system prompt", "Answer the mail.", "Sort this mail:"})
+        self.stop()
+        path = self.write_config(groups=[])
+        done = subprocess.run([sys.executable, "-m", "promptjit", path, "delete", "--before", "2099-01-01"], cwd=os.path.dirname(HERE),
+                              capture_output=True, text=True)
+        self.assertIn("Removed the text of 26 calls", done.stdout)
+        with open(os.path.join(self.folder.name, "state", "calls.db"), "rb") as f:
+            self.assertNotIn(b"Lovelace", f.read())
+        self.start(groups=[])
+        self.assertEqual(names(), {"no system prompt", "Answer the mail.", "Sort this mail:"})
+
+    def test_the_first_line_that_an_older_promptjit_kept_is_not_shown_after_an_update(self):
+        def ask(text):
+            body = dict(model="auto", messages=[dict(role="system", content="Answer the mail."), dict(role="user", content=text)])
+            self.assertEqual(self.http("POST", "/v1/chat/completions", json.dumps(body))[0], 200)
+
+        def start(groups=()):
+            self.start(groups=list(groups))
+            return {g["name"] for g in json.loads(self.http("GET", "/status")[2])["groups"]}
+
+        def as_before(text=True, phase="cold"):
+            """Stops promptjit and leaves the log as an older one wrote it."""
+            self.stop()
+            db = sqlite3.connect(os.path.join(self.folder.name, "state", "calls.db"))
+            for name, state in db.execute("SELECT id, state FROM groups").fetchall():
+                state = dict(json.loads(state), fixed=line)
+                state.pop("no_line", None)
+                state["group"]["phase"] = phase
+                db.execute("UPDATE groups SET state = ? WHERE id = ?", (json.dumps(state), name))
+            if not text:
+                db.execute("UPDATE calls SET request = NULL")
+            db.commit()
+            db.close()
+        line = "Answer the mail.\nDear Ada Lovelace:"
+        self.key = SEARCH
+        start()
+        ask("Dear Ada Lovelace:\nhello")
+        as_before()
+        self.assertEqual(start(), {"Answer the mail."})
+        as_before(phase="waiting")
+        self.assertEqual(start(), {"Answer the mail."})
+        as_before(text=False)
+        self.assertEqual(start(), {"no system prompt"})
+        self.stop()
+        start([dict(match="Dear Ada", name="letters")])  # a new match for the line still finds the group
+        ask("Dear Ada Lovelace:\nhello again")
+        self.assertEqual([(g["name"], g["calls"]) for g in json.loads(self.http("GET", "/status")[2])["groups"]], [("letters", 2)])
+
     def test_an_unknown_path_needs_a_key(self):
         status, _ = self.needs_key("GET", "/nothing")
         self.assertEqual(status, 404)
