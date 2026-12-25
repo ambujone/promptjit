@@ -24,7 +24,7 @@ from .train import TrainError
 
 FILE = "words.jsonl"  # in the folder of the model: the answers and then one line for each word
 CUTS = "rare.json"     # there too: the calls that stay with the big model because of a rare answer, see protect()
-LONGEST = 1800        # seconds that a training may take
+LONGEST = 600         # seconds that a training may take. With keep_rare it has three times as long, since more word models learn
 RARE = 0.5            # an answer is rare when it comes less than this many times as often as if all answers came equally often
 LOST = 0.025          # the share of a rare answer that may get a wrong answer from the word model. It is an aim and docs/results.md says where it was missed
 PROVES = 39           # so many cases show that much, since 1 / (39 + 1) is LOST. With fewer nothing is promised
@@ -105,9 +105,9 @@ def cut_of(came, least, missed, threshold):
     return chances[whole] ** (1 - may + whole) * above ** (may - whole), False
 
 
-def lines(words, rare):
-    """The model as lines of JSON."""
-    yield json.dumps([words.labels, [round(w, 4) for w in words.start], rare])
+def lines(words, rare=None):
+    """The model as lines of JSON. rare: what rare_of() found, for a group with keep_rare."""
+    yield json.dumps([words.labels, [round(w, 4) for w in words.start]] + ([] if rare is None else [rare]))
     for word, rarity in words.rarity.items():
         yield json.dumps([word, round(rarity, 4), [round(w, 4) for w in words.weights[word]]])
 
@@ -116,7 +116,7 @@ def read(folder):
     words = Words.__new__(Words)
     with open(os.path.join(folder, FILE), encoding="utf-8") as f:
         words.labels, words.start, *rare = json.loads(next(f))
-        words.rare = rare[0] if rare else None  # version 0.4.0 wrote none
+        words.rare = rare[0] if rare else None  # it was trained without keep_rare
         words.rarity, words.weights = {}, {}
         for line in f:
             word, words.rarity[word], weights = json.loads(line)
@@ -137,23 +137,27 @@ class WordTrainer:
         if self.process:
             self.process.terminate()
 
-    def train(self, chats, name, report):
-        """As Trainer.train(). The texts go to the other process through a pipe, so no copy of them gets on the disk."""
+    def train(self, chats, name, report, rare=False):
+        """As Trainer.train(). The texts go to the other process through a pipe, so no copy of them gets on the disk.
+
+        rare: whether to count how often it misses the rare answers too, which takes longer.
+        """
         chats = chats[-MOST:]
         pairs = pairs_of(chats)
         data = "".join(json.dumps(pair) + "\n" for pair in pairs).encode()
         report(state="training", examples=len(pairs))
         package = os.path.dirname(os.path.abspath(__file__))
-        self.process = subprocess.Popen([sys.executable, "-m", "promptjit.words"], cwd=os.path.dirname(package), env=self.env,
+        self.process = subprocess.Popen([sys.executable, "-m", "promptjit.words"] + ["rare"] * rare, cwd=os.path.dirname(package), env=self.env,
                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         if self.stopping.is_set():  # stop() ran while the process started
             self.process.terminate()
+        longest = LONGEST * (3 if rare else 1)
         try:
-            model = self.process.communicate(data, LONGEST)[0]
+            model = self.process.communicate(data, longest)[0]
         except subprocess.TimeoutExpired:
             self.process.kill()
             self.process.communicate()
-            raise TrainError(f"the word model was not ready after {LONGEST // 60} minutes") from None
+            raise TrainError(f"the word model was not ready after {longest // 60} minutes") from None
         if self.stopping.is_set():
             raise TrainError("promptjit stopped")
         if self.process.returncode:
@@ -217,19 +221,18 @@ class WordModel:
         words = self.words
         if words is None or words.rare is None:
             return True
-        if self.cuts is None:  # it was trained before the user asked for this. All misses count, so it is the most careful cut
+        if self.cuts is None:  # protect() did not run yet. All misses count, so it is the most careful cut
             self.cuts = self._cuts(math.inf)
         chances = words.chances(words.vector(features(text_of(request["messages"]))))
         best = max(range(len(chances)), key=chances.__getitem__)
         return any(chances[i] >= cut and (i != best or guessed) for i, cut, guessed in self.cuts)
 
-    def rare_says(self, kept):
-        """A sentence for each of the three rare answers that it misses most. kept: whether the big model gets such calls."""
+    def rare_says(self):
+        """A sentence for each of the three rare answers that it misses most, for a group with keep_rare."""
         rare = self.words and self.words.rare or {}
-        worst = sorted((label for label in rare if rare[label][1] or kept), key=lambda label: -rare[label][1] / rare[label][0])[:3]
+        worst = sorted(rare, key=lambda label: -rare[label][1] / rare[label][0])[:3]
         return [f"{label}: {rare[label][0]:,} seen, {rare[label][1]:,} missed" +
-                (". The big AI gets the calls that look like one with \"keep_rare\": true in the group." if not kept else
-                 ", so calls that look like one stay with the big AI. A few can still slip through." if rare[label][0] >= PROVES else
+                (", so calls that look like one stay with the big AI. A few can still slip through." if rare[label][0] >= PROVES else
                  ", so calls that look the least bit like one stay with the big AI. That is too few to promise how many slip through.") for label in worst]
 
     def ask(self, request, within=None):
@@ -245,7 +248,7 @@ def main():
     os.nice(10)  # the app comes first
     signal.signal(signal.SIGINT, signal.SIG_IGN)  # after Ctrl-C promptjit stops it
     pairs = [tuple(json.loads(line)) for line in sys.stdin.buffer]
-    for line in lines(Words(pairs), rare_of(pairs)):
+    for line in lines(Words(pairs), rare_of(pairs) if "rare" in sys.argv[1:] else None):
         print(line)
 
 

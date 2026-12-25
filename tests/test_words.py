@@ -70,7 +70,7 @@ class Model(unittest.TestCase):
     def test_the_file_is_json_and_gives_the_same_answers(self):
         words = Words(self.pairs)
         with open(os.path.join(self.folder, FILE), "w") as f:
-            f.write("\n".join(lines(words, {})) + "\n")
+            f.write("\n".join(lines(words)) + "\n")
         with open(os.path.join(self.folder, FILE)) as f:
             self.assertEqual(json.loads(f.readline())[0], sorted(KINDS))
         model = self.read(self.folder)
@@ -97,6 +97,8 @@ class Model(unittest.TestCase):
         self.assertEqual((made["examples"], made["left_out"], os.listdir(made["folder"])), (300, 0, [FILE]))
         self.assertEqual(os.stat(os.path.join(made["folder"], FILE)).st_mode & 0o777, 0o600)
         self.assertEqual(self.read(made["folder"]).ask(dict(messages=chat("a card", "")[:2]))[0], "card")
+        with open(os.path.join(made["folder"], FILE)) as f:
+            self.assertEqual(len(json.loads(next(f))), 2)  # nothing about rare answers, so version 0.4.0 can read it too
         with mock.patch("sys.executable", "/usr/bin/false"), self.assertRaisesRegex(TrainError, "exit code 1"):
             trainer.train(chats, "sorting-v2", lambda **now: None)
         trainer.stop()
@@ -153,16 +155,15 @@ class Rare(unittest.TestCase):
 
     def test_a_model_that_knows_nothing_of_rare_answers_gives_none(self):
         model, request = self.model(self.pairs(60)), dict(messages=[dict(role="user", content="w1 w2")])
-        model.words.rare = None  # as version 0.4.0 made it
+        model.words.rare = None  # as a training without keep_rare makes it
         self.assertTrue(model.could_be_rare(request))
-        self.assertEqual(model.rare_says(True), [])
+        self.assertEqual(model.rare_says(), [])
 
     def test_the_sentence_says_what_it_does(self):
         model = self.model(self.pairs(60))
         seen, missed = model.words.rare["fraud"][:2]
-        self.assertEqual(model.rare_says(True), [f"fraud: {seen} seen, {missed} missed, so calls that look like one stay with the big AI. A few can still slip through."])
-        self.assertIn('"keep_rare": true', model.rare_says(False)[0])
-        self.assertIn("too few to promise", self.model(self.pairs(20)).rare_says(True)[0])
+        self.assertEqual(model.rare_says(), [f"fraud: {seen} seen, {missed} missed, so calls that look like one stay with the big AI. A few can still slip through."])
+        self.assertIn("too few to promise", self.model(self.pairs(20)).rare_says()[0])
 
     def test_a_training_waits_for_enough_rare_ones_but_not_for_ever(self):
         def chats(calls):
@@ -715,12 +716,11 @@ class KeepRare(unittest.TestCase):
         self.assertGreater(lost, 5)
         self.assertLessEqual(kept_lost, lost / 3)
         self.assertGreater(kept.local, 0.5 * plain.local)
-        for run, words in ((plain, 'with "keep_rare": true'), (kept, "stay with the big AI")):
-            with self.subTest(words):
-                group = run.proxy.status()["groups"][0]
-                self.assertRegex(group["rare"][0], r"^fraud: \d+ seen, \d+ missed.*" + words)
-                with open(os.path.join(group["model"], "report.md")) as f:
-                    self.assertIn(words, f.read())
+        group = kept.proxy.status()["groups"][0]
+        self.assertRegex(group["rare"][0], r"^fraud: \d+ seen, \d+ missed.*stay with the big AI")
+        with open(os.path.join(group["model"], "report.md")) as f:
+            self.assertIn("stay with the big AI", f.read())
+        self.assertEqual(plain.proxy.status()["groups"][0]["rare"], [])
 
     def test_only_a_word_model_that_can_tell_answers(self):
         settings = Settings("all", "", 0.05, Guard({"allowed": ["ok"]}), "m", None, keep_rare=True)
