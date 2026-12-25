@@ -280,15 +280,15 @@ Prompts that could train hold 93% of the calls and 96% of the spend.
 
 How much of it could a tiny AI take? Trying it on your old answers. This can take a minute or two.
    could take       range  wrong  tried on  moves  prompt
-          67%  61% to 72%   2.3%     2,300  $7.81  You sort messages from bank customers into one intent. Rules...
+          67%  51% to 83%   2.3%     2,300  $7.81  You sort messages from bank customers into one intent. Rules...
   cannot tell                                      Pull the total and the date out of this receipt as JSON.
 ...
 
 The result:
   calls                 2,910 in 30 days
-  a tiny AI could take  1,550 (53%, range 48% to 57%)
+  a tiny AI could take  1,550 (53%, range 40% to 66%)
   bill now              $186 a year
-  bill then             $101 a year, 46% less, range 42% to 49%
+  bill then             $101 a year, 46% less, range 35% to 57%
   price                 list price of gpt-4o for 2,910 calls: $2.50 in, $1.25 from the cache and $10.00 out for one million tokens
                         The list prices are of 2026-12-25. Calls that came in a batch count half.
   The share is a forecast for the prompts tried above and all others count as zero. promptjit tests a tiny AI on new calls before it takes any.
@@ -312,9 +312,9 @@ That is a made-up log to show the output.
 
 It takes out what the [redaction](#what-promptjit-keeps) finds, but names stay in. When you save the output to a file or pipe it these messages are left out, so you can send the file to a colleague. It still holds the first 60 characters of each prompt. With Docker add `-t` after `docker run` to see the messages.
 
-**The forecast** comes from a small word model in plain Python. It learns from four fifths of your old answers and plays the trial of promptjit 20 times on the fifth that it has not seen. `check` does this at least 5 times until each answer was tried. It needs no GPU and no download. A trial must prove that at most 5% are wrong and one that fails counts as 0%. The share is the mean of all trials and the range shows how far they were apart. More old answers make it narrower. It works for short answers that repeat, such as labels. For free text and JSON it says that it cannot tell.
+**The forecast** comes from a small word model in plain Python. It learns from four fifths of your old answers and plays the trial of promptjit 20 times on the fifth that it has not seen. `check` does this at least 5 times until each answer was tried. It needs no GPU and no download. A trial must prove that at most 5% are wrong and one that fails counts as 0%. The share is the mean of all trials. It works for short answers that repeat, such as labels. For free text and JSON it says that it cannot tell.
 
-On ten public jobs it missed the share that a word model then took by 11 points on average. [The test](https://github.com/ambujone/promptjit/blob/main/docs/results.md#what-check-says-and-what-came) has each job. When one of your answers is rare, such as `urgent`, a small error can hide that the tiny AI misses it. `check` then prints a line about it.
+The range comes from ten public jobs. In 3 of 4 runs the share that a word model then took was inside it. The share alone was 10.5 points off on average. [The test](https://github.com/ambujone/promptjit/blob/main/docs/results.md#what-check-says-and-what-came) has each job. When one of your answers is rare, such as `urgent`, a small error can hide that the tiny AI misses it. `check` then prints a line about it.
 
 `check` reads these logs and finds out the kind by itself. A file can be JSON or JSONL and may end with `.gz`:
 
