@@ -879,15 +879,15 @@ This makes one page on the last 30 days for somebody who has never heard of prom
 promptjit my-config.json report
 ```
 
-It writes `report.html`. Open it in a browser, print it or send it. For another name add it, for example `report march.html`. It needs no server and loads nothing. It works while promptjit runs. It shows:
+It writes `report.html`. Open it in a browser, print it or send it. To choose the name add it, for example `report march.html`. It needs no server and loads nothing. It works while promptjit runs. It shows:
 
 - the money that the tiny AI saved and the share of the calls that it took
 - how many of its checked answers differed from the big AI, next to your limit
-- what it could take next, with a quick try on the answers of the last 30 days as in [`check`](#check-your-old-logs)
+- what it could take next, from a quick try on your answers of the last 30 days
 
-The money is counted as above but from the calls of these days alone. Set the list price of your big AI in `price` to see dollars. The page shows that price. If you set `local_cost_per_hour` all trainings so far are taken off, also older ones.
+The savings are those of these 30 days. Set the list price of your big AI in `price` to see dollars. The page shows that price. If you set `local_cost_per_hour` the page takes off your computer and all trainings so far.
 
-The page holds no prompt, no answer and no key. It does not name your big AI. It holds the names of your `groups`. A prompt without a name is called "Prompt 1". In Docker this puts it into your folder:
+Calls with tools or images, private calls and calls without a fixed prompt are not counted. The page holds no prompt, no answer and no key. It does not name your big AI. It holds the names of your `groups`. A prompt without a name is called "Prompt 1". In Docker this puts it into your folder:
 
 ```
 docker exec promptjit python3 -m promptjit /config/config.json report /tmp/report.html
