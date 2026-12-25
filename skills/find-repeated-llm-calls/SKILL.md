@@ -12,7 +12,7 @@ compatibility: Needs Python 3.9 or newer and git. No GPU, no API key and no pip 
 ## Before you run it
 
 - Find out which log files the user means. Ask if it is not clear.
-- Tell the user that you will see the output, which has the first 60 characters of each fixed prompt. If they do not want that, give them the command to run themselves.
+- Tell the user that you will see the output, which has the first 60 characters of each fixed prompt and sometimes a few of its answers. If they do not want that, give them the command to run themselves.
 - Do not open the log files to look around. They can hold private messages and keys. If you need the format read the field names only.
 
 ## Run it
@@ -77,7 +77,7 @@ If most lines could not be read, the log has another format. Offer to write a sm
 1. Which prompts repeat most and their share of the calls. Add the spend if the output has it. Call it an estimate if it comes from a list price or from `--price`.
 2. Which of them have enough answers to train and which do not.
 3. The result at the end: the calls, the share that a tiny AI could take, the bill now and then, the price that it used and the lines below it with what is not in it. If they ask for `--price` or `--days` ask the user for the numbers and never guess. The 2.50, 10 and 30 in that command are only examples.
-4. The limits: the spend in the table is what these calls cost and not what the user would save. The forecast under "How much of it could a tiny AI take?" was tried on old answers with a simple word model. Give its share and its error together and call it a forecast. "cannot tell" is no bad news: it means that the answers are not short labels. Only a trial on new calls is proof.
+4. The limits: the spend in the table is what these calls cost and not what the user would save. The forecast under "How much of it could a tiny AI take?" was tried on old answers with a simple word model. Give its share and its error together and call it a forecast. If a line says that it got many calls with one answer wrong, say so first. "cannot tell" is no bad news: it means that the answers are not short labels. Only a trial on new calls is proof.
 
 If nothing repeats or no prompt has enough answers, say so plainly and stop there. If a prompt has far more calls than separate messages, the same messages come again and again. Say that a cache of answers may help more than a small model. First look for a line about calls with no whole answer, because those are not in the messages column.
 
