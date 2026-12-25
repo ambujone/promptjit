@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The browser itself stops requests of this page. page.js makes the rule stricter once its files are there -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Your AI bill now and with a tiny AI of your own | promptjit</title>
+<link rel="canonical" href="https://ambujone.github.io/promptjit/check/">
+<meta name="description" content="Drop a log of your AI calls. See your bill now, your bill with a tiny AI of your own and the range. Your file stays on your computer.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ambujone.github.io/promptjit/check/">
+<meta property="og:title" content="Your AI bill now and with a tiny AI of your own">
+<meta property="og:description" content="Drop a log of your AI calls and see both bills in a minute. Your file stays on your computer.">
+<meta property="og:image" content="https://ambujone.github.io/promptjit/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0f0f11">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='3' width='13' height='26' rx='3' fill='%233f8fe8'/%3E%3Crect x='16.2' y='19' width='10' height='10' rx='2' fill='%23f47230'/%3E%3C/svg%3E">
+<style>
+  :root { --fg: #f4f4f5; --muted: #a9a9b0; --bg: #0f0f11; --panel: #26262b; --line: #2e2e34; --axis: #5c5c64; --card: #19191d;
+    --big: #3f8fe8; --tiny: #f47230; --link: #8fc1f7; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color-scheme: dark; }
+  *, ::before, ::after { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 16px 64px; }
+  a { color: var(--link); text-underline-offset: 2px; }
+  .brand { color: var(--fg); font-weight: 800; font-size: 20px; text-decoration: none; }
+  h1, h2 { font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; text-wrap: balance; }
+  h1 { font-size: clamp(30px, 5.4vw, 50px); margin: 36px 0 24px; }
+  h2 { font-size: 22px; margin: 0 0 8px; letter-spacing: -0.02em; }
+  p { margin: 8px 0; max-width: 70ch; }
+  .muted { color: var(--muted); font-size: 15px; }
+  :focus-visible { outline: 3px solid var(--big); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+  #drop { border: 2px dashed var(--axis); border-radius: 18px; background: var(--card); padding: 32px 24px; text-align: center; }
+  #drop.over { border-color: var(--tiny); }
+  #drop p { margin-inline: auto; }
+  button { font: inherit; font-weight: 600; min-height: 48px; padding: 8px 22px; border-radius: 10px; border: 1px solid #fff; background: #fff; color: #0f0f11; cursor: pointer; }
+  button:hover { background: #ffe9c7; }
+  button.second { background: none; border-color: var(--axis); color: var(--fg); margin: 4px; }
+  button.second:hover { border-color: var(--fg); }
+  #columns, #gaps { margin: 24px 0 0; }
+  #gaps { background: var(--card); border-radius: 14px; padding: 18px 20px; }
+  form { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: end; }
+  form h2 { flex: 1 0 100%; }
+  label { display: block; font-size: 15px; font-weight: 600; flex: 1 1 220px; min-width: 0; }
+  select, input { display: block; width: 100%; min-height: 48px; margin: 4px 0 0; padding: 0 10px; font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--axis); border-radius: 10px; }
+  #status { min-height: 1.5em; margin: 16px 0 0; font-weight: 600; max-width: none; overflow-wrap: anywhere; }
+  #status.bad { color: #ff9a8a; }
+  .bills { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  .bills div { background: var(--card); border-top: 4px solid var(--big); border-radius: 4px 4px 14px 14px; padding: 16px 20px 18px; }
+  .bills div + div { border-color: var(--tiny); }
+  .bills span { display: block; color: var(--muted); }
+  .bills b { display: block; font-size: clamp(40px, 9vw, 76px); font-weight: 800; letter-spacing: -0.04em; line-height: 1.1; overflow-wrap: anywhere; }
+  .bills div + div b, #big { color: #ff9a52; }
+  #big { display: block; font-size: clamp(90px, 20vw, 170px); font-weight: 800; letter-spacing: -0.05em; line-height: 1; }
+  #says { font-size: 21px; font-weight: 700; margin-top: 18px; }
+  #more { white-space: pre-line; }
+  .rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin: 28px 0; }
+  .rows section { border-top: 3px solid var(--tiny); padding: 14px 0 0; min-width: 0; }
+  .rows section + section { border-color: var(--big); }
+  .rows ul { list-style: none; margin: 0; padding: 0; }
+  .rows li { border-top: 1px solid var(--line); padding: 10px 0; overflow-wrap: anywhere; }
+  .rows span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .rows b { font-size: 15px; color: #ff9a52; }
+  .rows section + section b { color: var(--link); }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 8px 12px 8px 0; border-top: 1px solid var(--line); vertical-align: top; white-space: nowrap; }
+  th { color: var(--muted); font-weight: 400; border: 0; }
+  th:last-child, td:last-child { text-align: left; white-space: normal; min-width: 220px; overflow-wrap: anywhere; }
+  pre { font: 15px/1.6 var(--mono); background: var(--panel); border-radius: 10px; padding: 14px 16px; margin: 8px 0; overflow-x: auto; }
+  #result > h2 { margin-top: 32px; }
+  details { margin: 24px 0; }
+  summary { cursor: pointer; font-weight: 600; min-height: 44px; padding: 8px 0; }
+  details li { overflow-wrap: anywhere; margin: 6px 0; }
+  @media (max-width: 640px) { .rows, .bills { grid-template-columns: minmax(0, 1fr); } #drop { padding: 24px 14px; }
+    table { font-size: 14px; } th { white-space: normal; } th, td { padding-right: 8px; } th:last-child, td:last-child { min-width: 110px; } }
+</style>
+</head>
+<body>
+<main>
+<a class="brand" href="https://ambujone.github.io/promptjit/">promptjit</a>
+<h1>See your AI bill now and with a tiny AI of your own.</h1>
+<div id="drop">
+  <button type="button" id="choose">Choose your log</button>
+  <input type="file" id="file" multiple hidden>
+  <button type="button" class="second" id="sample">Try it with made-up calls</button>
+  <p>You can also drop the file here.</p>
+  <p class="muted">Nothing leaves your computer. The check runs in this tab and keeps nothing. You can go offline first.</p>
+</div>
+<p class="muted">A tiny AI runs on your own computer and takes the easy calls, so you pay the big AI only for the rest. A log is a file with your AI calls and their answers, such as an export of Langfuse, LangSmith, LiteLLM or Helicone.
+  <a href="https://github.com/ambujone/promptjit#check-your-old-logs">Logs that work</a>. A CSV table with a text and its right answer works too but has no bill.</p>
+<noscript><p>The check needs JavaScript. Without it use <code>promptjit check calls.jsonl</code> on your computer.</p></noscript>
+<div id="columns" hidden>
+  <h2>Which columns hold the text and the right answer?</h2>
+  <form autocomplete="off">
+    <label>The text<select id="question"></select></label>
+    <label>The right answer<select id="answer"></select></label>
+    <button>Check</button>
+  </form>
+</div>
+<p id="status" role="status"></p>
+<div id="result" hidden>
+  <div class="bills" id="bills">
+    <div><span>Your bill now</span><b id="now"></b><span id="now-unit"></span></div>
+    <div><span>Your bill then, with a tiny AI</span><b id="then"></b><span id="then-unit"></span></div>
+  </div>
+  <b id="big"></b>
+  <p id="says"></p>
+  <p id="range"></p>
+  <p class="muted" id="more"></p>
+  <form id="gaps" autocomplete="off" hidden>
+    <h2 id="gaps-title"></h2>
+    <label class="price">Dollars for one million tokens in<input id="input" type="number" min="0" step="any" inputmode="decimal" placeholder="2.50"></label>
+    <label class="price">Dollars for one million tokens out<input id="output" type="number" min="0" step="any" inputmode="decimal" placeholder="10"></label>
+    <label class="days">Days that this log holds<input id="days" type="number" min="0.01" step="any" inputmode="decimal" placeholder="30"></label>
+    <button>Show my bill</button>
+  </form>
+  <details id="how"><summary>How this was counted</summary>
+    <ul id="notes"></ul>
+    <div class="scroll" id="table"></div>
+  </details>
+  <div class="rows">
+    <section><h2>The tiny AI is sure here and gets these right</h2><ul id="right"></ul></section>
+    <section><h2>It is not sure here and leaves these to the big AI</h2><ul id="stays"></ul></section>
+  </div>
+  <h2>Install it and run the same check</h2>
+  <pre tabindex="0" role="region" aria-label="Commands to install promptjit"><code id="command"></code></pre>
+  <p class="muted">You need Python 3.9 or newer on a Mac or Linux. promptjit is free and open source.
+    <a href="https://github.com/ambujone/promptjit#use-it-with-your-app">How to let a tiny AI take the work</a></p>
+</div>
+</main>
+<script src="check.js"></script>
+<script src="data.js"></script>
+<script src="page.js"></script>
+</body>
+</html>
