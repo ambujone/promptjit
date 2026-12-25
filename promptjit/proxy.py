@@ -1352,7 +1352,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.error(400, "a path under /v1 may not hold ..", "invalid_request_error")
             elif self.path.startswith("/v1/") and method == "POST" and self.proxy.over_spend():
                 self.over_spend()
-            elif unquote(path).startswith(responses.PATH) and method == "POST" and responses.named(body or b""):
+            elif unquote(path).startswith(responses.PATH) and responses.named(unquote(path), body or b""):
                 self.error(400, responses.LOST, "invalid_request_error", "previous_response_not_found")
             elif self.path.startswith("/v1/"):
                 if method == "GET" and path.startswith(responses.PATH + "/"):

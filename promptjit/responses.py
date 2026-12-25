@@ -6,7 +6,6 @@ The format: https://platform.openai.com/docs/api-reference/responses/create
 Its streams: https://platform.openai.com/docs/api-reference/responses-streaming
 """
 import json
-import re
 import secrets
 import time
 
@@ -76,9 +75,18 @@ def _refers(item):
     return isinstance(item, dict) and (item.get("type") == "item_reference" or bool(item.get("id")) and not set(item) - {"id", "type"} and not item.get("type"))
 
 
-def named(body):
-    """Whether a body for another address of the API, such as /v1/responses/compact, holds the id of an answer of the small model."""
-    return re.search(rb'"(resp|msg)_promptjit-[^"]*"', body, re.IGNORECASE) is not None
+def named(path, body):
+    """Whether a call to another address of the API, such as /v1/responses/compact, names an answer of the small model. Only PATH knows those."""
+    if OWN in path[len(PATH):].lower():
+        return True
+    try:
+        call = json.loads(body)
+        told(call if isinstance(call, dict) else {}, lambda end: None)
+    except LookupError:
+        return True
+    except (ValueError, RecursionError):  # no JSON, so the big model says what is wrong
+        pass
+    return False
 
 
 OWN = "promptjit-"  # starts the end of each id that message() gives
