@@ -138,6 +138,9 @@ class Traces(unittest.TestCase):
         self.assertEqual(self.read(spans(span(messages=False)), spans(span(messages=False))), [])
         self.assertEqual(self.left, {BARE: 1})
 
+    def test_a_span_with_an_empty_list_of_messages(self):
+        self.assertEqual(self.one(spans(span(**{"gen_ai.input.messages": "[]"}))).request["messages"], [])
+
     def test_a_span_of_openrouter(self):
         fields = {"gen_ai.prompt": json.dumps(dict(messages=ASKED)), "gen_ai.completion": json.dumps(dict(completion="card")), "gen_ai.usage.total_cost": 0.0002}
         self.whole(self.one(spans(span(messages=False, **fields))), 0.0002)
