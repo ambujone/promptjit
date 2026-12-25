@@ -140,25 +140,25 @@ class Turning(unittest.TestCase):
         whole = messages.message(request, 5, text, dict(prompt_tokens=9, completion_tokens=2))
         usage = dict(prompt_tokens=9, completion_tokens=2)
         for data, stream in ((json.dumps(whole).encode(), False), (messages.events(whole), True)):
-            answer, model, found = answer_of(data, stream, native=True)
+            answer, model, found = answer_of(data, stream, messages)
             self.assertEqual((answer, model, {k: found[k] for k in usage}), (text, "promptjit/" + MODEL, usage))
 
     def test_only_a_whole_text_is_an_answer(self):
         whole = messages.message(call(), 1, "card", None)
         for more in (dict(stop_reason="max_tokens"), dict(stop_reason="refusal"), dict(stop_reason="new"), dict(stop_reason=None), dict(content=[]),
                      dict(content=[dict(type="tool_use", id="a", name="b", input={})], stop_reason="tool_use")):
-            self.assertIsNone(answer_of(json.dumps(dict(whole, **more)).encode(), False, True)[0])
+            self.assertIsNone(answer_of(json.dumps(dict(whole, **more)).encode(), False, messages)[0])
         events = messages.events(whole)
-        self.assertEqual(answer_of(events + b"data: [DONE]\n\n", True, True)[0], "card")
+        self.assertEqual(answer_of(events + b"data: [DONE]\n\n", True, messages)[0], "card")
         # A broken stream has only the count from its start. That is no count, so promptjit guesses and says so.
-        self.assertEqual(answer_of(events[:events.index(b"event: message_delta")], True, True), (None, "promptjit/" + MODEL, None))
+        self.assertEqual(answer_of(events[:events.index(b"event: message_delta")], True, messages), (None, "promptjit/" + MODEL, None))
         for data in (b"", b"<html>", b"[]", b"{}", b"data: 5\n", b'{"content": 5}', b"[" * 200000):
-            self.assertEqual(answer_of(data, False, True), (None, None, None))
+            self.assertEqual(answer_of(data, False, messages), (None, None, None))
 
     def test_the_cost_of_openrouter_and_odd_counts(self):
         whole = messages.message(call(), 1, "card", None)
-        self.assertEqual(answer_of(json.dumps(dict(whole, usage=dict(input_tokens=1, output_tokens=2, cost=0.5))).encode(), False, True)[2]["cost"], 0.5)
-        self.assertEqual(answer_of(json.dumps(dict(whole, usage=None)).encode(), False, True), ("card", "promptjit/" + MODEL, None))
+        self.assertEqual(answer_of(json.dumps(dict(whole, usage=dict(input_tokens=1, output_tokens=2, cost=0.5))).encode(), False, messages)[2]["cost"], 0.5)
+        self.assertEqual(answer_of(json.dumps(dict(whole, usage=None)).encode(), False, messages), ("card", "promptjit/" + MODEL, None))
 
 
 class MessagesTest(ProxyTest):

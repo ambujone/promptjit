@@ -30,17 +30,18 @@ def plain(request):
 
     Returns the same object when there is nothing to change, so the call can go on byte for byte.
     """
-    messages, changed = request.get("messages"), False
+    where = "messages" if "messages" in request else "input"  # the Responses API has an input
+    messages, changed = request.get(where), False
+    for name in ("system", "instructions", *(["input"] if isinstance(messages, str) else [])):  # these are no messages
+        if (text := _marked(request.get(name))) != request.get(name):
+            request = dict(request, **{name: text})
     if not isinstance(messages, list):
         return request
     new = []
     for message in messages:
         if isinstance(message, dict) and message.get("role") != "assistant":
-            content = message.get("content")
-            found = _marked(content)
-            if found != content:
-                message, changed = dict(message, content=found), True
+            for name in ("content", "output"):  # the result of a tool is an output in the Responses API
+                if (found := _marked(message.get(name))) != message.get(name):
+                    message, changed = dict(message, **{name: found}), True
         new.append(message)
-    if (system := _marked(request.get("system"))) != request.get("system"):  # it is no message in Anthropic's format
-        request = dict(request, system=system)
-    return dict(request, messages=new) if changed else request
+    return dict(request, **{where: new}) if changed else request

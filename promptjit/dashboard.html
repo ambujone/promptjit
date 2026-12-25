@@ -483,10 +483,9 @@ async function load() {
     if (!reply.ok) throw new Error();
     data = await reply.json();
     const changing = data.changing_prompts;
-    const refused = data.refused, other = data.other_format;
-    $("trouble").hidden = data.groups.length > 0 && !changing && !refused && !other;
+    const refused = data.refused;
+    $("trouble").hidden = data.groups.length > 0 && !changing && !refused;
     $("trouble").textContent = refused ? refused : changing ? `${count(changing.calls)} calls came with a system prompt that is hardly ever used again. ${changing.note}`
-      : other ? `${other.calls === 1 ? "1 call" : count(other.calls) + " calls"} came to /v1/responses. ${other.note}`
       : data.ungrouped_calls ? `${data.ungrouped_calls === 1 ? "1 call" : count(data.ungrouped_calls) + " calls"} went to the big model. A prompt shows up here once a call has a system prompt and asks for text.`
       : `No calls yet. Point your app at ${new URL("v1", location.href.split("#")[0])}`;
   } catch (e) {

@@ -28,7 +28,7 @@ import re
 import time
 import zlib
 
-from . import messages, traces
+from . import messages, responses, traces
 from .big import answer_of, cut_think
 from .claude import ENDS
 from .prompts import text_of
@@ -453,13 +453,7 @@ def _chat(request, response=None):
     """
     request = dict(request)
     if "input" in request and "messages" not in request and (not isinstance(response, dict) or "output" in response):
-        said, form = request.pop("input"), request.pop("text", None)
-        request["messages"] = [dict(role="user", content=said)] if isinstance(said, str) else said
-        form = form.get("format") if isinstance(form, dict) else None
-        if isinstance(form, dict) and form.get("type") == "json_schema":
-            request["response_format"] = dict(type="json_schema", json_schema={k: v for k, v in form.items() if k != "type"})
-        elif isinstance(form, dict) and form.get("type") != "text":
-            request["response_format"] = form
+        request = responses.chat(request)
     for name in ("system", "instructions"):
         if request.get(name) and isinstance(request.get("messages"), list):
             request["messages"] = [dict(role="system", content=request.pop(name))] + request["messages"]
@@ -473,12 +467,10 @@ def _completion(reply):
     if isinstance(reply.get("content"), list) and "stop_reason" in reply:
         parts, end = reply["content"], ENDS.get(str(reply["stop_reason"]), "length")
     elif isinstance(reply.get("output"), list) and "status" in reply:
-        said = [item for item in reply["output"] if isinstance(item, dict) and item.get("type") == "message"]
-        parts = [p for item in said if isinstance(item.get("content"), list) for p in item["content"]]
-        end = "stop" if reply.get("status") == "completed" else "length"
+        return dict(choices=responses.choices(reply))
     else:
         return reply
-    text = "".join(str(p.get("text")) for p in parts if isinstance(p, dict) and p.get("type") in ("text", "output_text"))
+    text = "".join(str(p.get("text")) for p in parts if isinstance(p, dict) and p.get("type") == "text")
     return dict(choices=[dict(message=dict(role="assistant", content=text or None), finish_reason=end)])
 
 
