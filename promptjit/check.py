@@ -351,7 +351,7 @@ def show_forecast(groups, models, with_cost, out, made_up=False):
     if any(found):
         out(f"could take: the mean of many trials played on your old answers. A trial must prove that at most {LIMIT:.0%} are wrong and one that "
             "fails takes 0%.")
-        out("range: how far the trials were apart when other answers were kept aside. A wide one says that luck decides, so more answers help.")
+        out("range: on public jobs the share that a word model then took was inside this range in 3 of 4 runs.")
         if with_cost:
             out("moves: what those calls cost you in this log.")
         out("wrong: how often its answer was not the one in your log.")

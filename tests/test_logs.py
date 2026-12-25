@@ -324,7 +324,7 @@ class Checking(Files):
         self.assertRegex(text, r"\n +60 +5 +0 +unknown +not yet +n: Sort the message.\n")  # another model, so another group
         self.assertIn("Only the big model can answer 40 calls (8%): 30 use tools and 10 have no fixed prompt.", text)
         self.assertIn("Prompts that could train hold 80% of the calls and 93% of the spend.", text)
-        self.assertRegex(text, r"\n +100% +100% to 100% +0.0% +400 +\$4.00 +m: Sort the message.\n")  # every answer is the same
+        self.assertRegex(text, r"\n +100% +84% to 100% +0.0% +400 +\$4.00 +m: Sort the message.\n")  # every answer is the same
         self.assertIn("It is a forecast and no proof.", text)
 
     def test_a_log_without_system_prompts_says_what_to_change(self):
@@ -370,9 +370,9 @@ class Checking(Files):
         text = self.report(calls(20))
         self.assertEqual(result(text), [
             "  calls                 400 in 20 days",
-            "  a tiny AI could take  400 (100%)",
+            "  a tiny AI could take  400 (100%, range 84% to 100%)",
             "  bill now              $73.00 a year",  # $4 in 20 days
-            "  bill then             $7.30 a year, 90% less",
+            "  bill then             $7.30 a year, 90% less, range 76% to 90%",
             "  price                 the cost in your log for 400 calls",
             "  The share is a forecast for the prompts tried above and all others count as zero. promptjit tests a tiny AI on new calls before it takes any.",
             "  The bill then still pays the big model for 10% of the moved calls to check the tiny AI. Your machine is not in it.",
@@ -383,7 +383,7 @@ class Checking(Files):
         text = self.report(calls(20) + [broken])  # one broken time does not spread the log over 56 years
         self.assertIn("like the 20 days in this log.", result(text)[-1])
         text = self.report(calls(0.5) + [chat("x")])  # half a day says little about a year
-        self.assertEqual(result(text)[2:4], ["  bill now              $4.00 for this log", "  bill then             $0.40 for this log, 90% less"])
+        self.assertEqual(result(text)[2:4], ["  bill now              $4.00 for this log", "  bill then             $0.40 for this log, 90% less, range 76% to 90%"])
         self.assertEqual(result(text)[-1], "  The bill holds 400 of the 401 calls. For the other one no cost is known.")
         at = text.index("This log holds less than a day, so there is no sum for a year. Run it again with your number of days in place of 30:")
         self.assertRegex(text[at + 1], r"^  python3 -m promptjit check --days 30 \S+calls.jsonl$")
@@ -421,8 +421,9 @@ class Checking(Files):
             text = "\n".join(self.report(lines))
         a_year = Fraction(365, 10)
         less = moved * Fraction(9, 10)
-        self.assertIn(f"  a tiny AI could take  600 (86%)\n  bill now              ${float(now * a_year):,.2f} a year\n"
-                      f"  bill then             ${float((now - less) * a_year):,.2f} a year, {float(100 * less / now):.0f}% less\n", text)
+        self.assertIn(f"  a tiny AI could take  600 (86%, range 72% to 86%)\n  bill now              ${float(now * a_year):,.2f} a year\n"
+                      f"  bill then             ${float((now - less) * a_year):,.2f} a year, {float(100 * less / now):.0f}% less, "
+                      f"range {float(84 * less / now):.0f}% to {float(100 * less / now):.0f}%\n", text)
         listed = sum(i % 3 > 0 and i % 7 > 0 for i in range(700))
         self.assertIn(f"list price of gpt-4o-mini for {listed} calls: $0.15 in, $0.075 from the cache and $0.60 out", text)
 
