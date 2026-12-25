@@ -454,6 +454,9 @@ class Passing(ProxyTest):
         self.assertNotIn(b"big model", self.http("DELETE", "/status")[2])
         self.assertEqual(self.http("DELETE", "/v1/files/file-1", headers={"Host": "evil.example"})[0], 403)
         self.assertEqual(self.http("GET", "/status", headers={"Host": "evil.example"})[0], 403)
+        status, _, body = self.http("POST", "/v1/chat/completions", b"{}", {"Host": "host.docker.internal:8400"})  # n8n in Docker on a Mac
+        self.assertEqual(status, 403)
+        self.assertIn("An app in Docker needs a team key", json.loads(body)["error"]["message"])
         self.assertEqual(self.http("POST", "/v1/chat/completions", b"{}", {"Origin": "https://evil.example"})[0], 403)
         self.assertEqual(self.http("GET", "/v1/models", headers={"Sec-Fetch-Site": "cross-site"})[0], 403)  # an image of a web page
         self.assertEqual(self.http("GET", "/", headers={"Sec-Fetch-Site": "cross-site"})[0], 200)  # a link to the dashboard

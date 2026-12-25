@@ -1266,7 +1266,8 @@ class Handler(BaseHTTPRequestHandler):
             origin = urlsplit(self.headers["Origin"]).hostname if self.headers.get("Origin") else host
             if self.access.local and not {host, origin} <= {"127.0.0.1", "localhost", "::1"}:
                 self.close_connection = True  # or its body is read as the next request
-                return self.error(403, "promptjit answers programs on this computer only")
+                return self.error(403, "promptjit answers programs on this computer only. An app in Docker needs a team key: "
+                                       "https://github.com/ambujone/promptjit#share-it-with-a-team")
             if not self.access.local and origin != host:
                 self.close_connection = True
                 return self.error(403, "promptjit answers no web pages of other sites")
