@@ -59,7 +59,8 @@ class BigHandler(http.server.BaseHTTPRequestHandler):
         body = self.rfile.read(int(self.headers["Content-Length"]))
         self.server.seen.append((self.path, dict(self.headers), body))
         request = json.loads(body)
-        text = request["messages"][-1]["content"]
+        text = (request.get("messages") or request["input"])[-1]["content"]
+        text = text if isinstance(text, str) else text[0]["text"]
         if "limited" in text:
             return self.send(429, b'{"error": {"message": "slow down"}}', Content_Type="application/json", Retry_After="7", X_Trace="t1")
         if "quota" in text:
@@ -958,6 +959,25 @@ class BigModel(ProxyTest):
         self.process.terminate()
         printed, self.process = self.process.communicate(timeout=15)[0], None
         self.assertEqual(printed.count("promptjit: The big model refused the last call with error 401. Check your key."), 2)
+
+    def test_calls_to_the_responses_api_are_counted_and_the_terminal_says_once_what_to_change(self):
+        """The request is recorded from the Vercel AI SDK 7.1.20."""
+        body = b'{"model": "gpt-4o-mini", "input": [{"role": "system", "content": "Sort the message into card, refund or delivery."}, ' \
+               b'{"role": "user", "content": [{"type": "input_text", "text": "my card"}]}]}'
+        self.start()
+        self.assertIsNone(self.status()["other_format"])
+        for _ in range(2):
+            self.assertEqual(self.http("POST", "/v1/responses", body)[0], 200)
+            self.assertEqual((self.big.seen[-1][0], self.big.seen[-1][2]), ("/inference/v1/responses", body))
+        self.http("GET", "/v1/models")
+        found = self.history()
+        self.assertEqual((found["other_format"]["calls"], found["groups"], found["ungrouped_calls"]), (2, [], 0))
+        self.assertIn("/v1/chat/completions", found["other_format"]["note"])
+        self.assertEqual(self.http("POST", "/v1/responses", body.replace(b"my card", b"bad key"))[0], 401)
+        self.assertIn("error 401. Check your key.", self.status()["refused"])
+        self.process.terminate()
+        printed, self.process = self.process.communicate(timeout=15)[0], None
+        self.assertEqual(printed.count("promptjit: Your app calls /v1/responses."), 1)
 
     def test_a_client_that_hangs_up_leaves_no_traceback_and_a_bug_does(self):
         server = LocalServer(("127.0.0.1", 0), None)

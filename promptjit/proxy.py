@@ -39,6 +39,9 @@ MAX_SHAPES = 20
 MAX_POINTS = 1000  # about the most that one chart of the dashboard gets
 PAGE = os.path.join(os.path.dirname(__file__), "dashboard.html")
 CHAT = "/v1/chat/completions"
+RESPONSES = "/v1/responses"  # OpenAI's newer format. Its calls are passed on and not learned
+OTHER_FORMAT = (f"The big model answers these calls. A tiny AI can take them once your app sends them to {CHAT}. "
+                "The lines to change: https://github.com/ambujone/promptjit/blob/main/docs/connect.md")
 START_TIMEOUT = 600  # seconds for a new model's server to start
 BUSY = ("queued", "preparing", "training", "testing")  # the states of a training that has not ended
 DAY = 24 * 3600
@@ -315,6 +318,7 @@ class Proxy:
         self.hot_after, self.model, self.rng = hot_after, model, random.Random()
         self.lock = threading.Lock()  # guards the entries, the store and the counters below
         self.ungrouped = self.private = self.shadow_jobs = 0
+        self.other_format = 0  # the calls to RESPONSES
         self.refusal = None  # what is wrong with the last call to the big model of any prompt, if it refused it
         self.shadows, self.checks, self.trainings = ThreadPoolExecutor(1), ThreadPoolExecutor(4), ThreadPoolExecutor(1)
         self.word_trainings = ThreadPoolExecutor(1)  # a word model takes seconds and does not wait for the training of another group
@@ -832,6 +836,15 @@ class Proxy:
                 self._paid(held, *paid)
         self._forward(app, path, body, None, held, noted)
 
+    def pass_on(self, app, body):
+        """Passes on a call to RESPONSES. The terminal says once how a tiny AI can take such calls."""
+        with self.lock:
+            self.other_format += 1
+            first = self.other_format == 1
+        if first:
+            say(f"promptjit: Your app calls {RESPONSES}. {OTHER_FORMAT}")
+        app.forward("POST", app.path[3:], body, noted=lambda status, *_: self._refusal(status))
+
     def _refusal(self, status):
         """Notes whether the big model refused the last call, for the dashboard and once in the terminal. A call that works ends the note."""
         before, self.refusal = self.refusal, f"The big model refused the last call with error {status}. {REFUSED[status]}" if status in REFUSED else None
@@ -1192,6 +1205,7 @@ class Proxy:
             changing = prompts.changing([g["calls"] for g in groups])
             return dict(time=time.time(), hot_after=self.hot_after, ungrouped_calls=self.ungrouped, private_calls=self.private,
                         refused=self.refusal,
+                        other_format=dict(calls=self.other_format, note=OTHER_FORMAT) if self.other_format else None,
                         changing_prompts=dict(calls=changing, note=prompts.CHANGING) if changing else None,
                         local_servers=servers, groups=groups,
                         savings=savings.total([g["savings"] for g in groups], self.price, self.hourly))
@@ -1309,6 +1323,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.error(400, "a path under /v1 may not hold ..", "invalid_request_error")
             elif self.path.startswith("/v1/") and method == "POST" and self.proxy.over_spend():
                 self.over_spend()
+            elif (method, path) == ("POST", RESPONSES):
+                self.proxy.pass_on(self, body)
             elif self.path.startswith("/v1/"):
                 self.forward(method, self.path[3:], body)
             else:
