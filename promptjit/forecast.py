@@ -19,7 +19,7 @@ LIMIT = 0.05              # share of wrong answers to stay under
 LEAST, MOST = 300, 5000   # separate messages: fewer say too little and more take too long
 HELD = 1000               # answers kept aside at most, one in five
 TRIALS = 20               # times that the trial is played with the answers that one word model has not seen
-MODELS, READ = (3, 20), 10000  # so many word models learn from other parts of the answers, fewer of a long log. READ is the messages that all read
+MODELS, READ = (5, 20), 10000  # so many word models learn from other parts of the answers, fewer of a long log. READ is the messages that all read
 MISSED, MISSED_LEAST = 0.2, 3  # an answer is missed when more than this share of it is wrong, this many calls or more in a trial on average
 REPEATS = 10              # a label comes this often on average, or the answers are no labels
 LABELS = 0.95             # share of the answers that must be labels
@@ -89,11 +89,12 @@ class Words:
 
 
 def forecast(answers):
-    """dict(asked, taken, rate, differ, missed) for {key: (message, answer)} of one prompt, or None when old answers cannot tell.
+    """dict(asked, taken, low, high, rate, differ, missed) for {key: (message, answer)} of one prompt, or None when old answers cannot tell.
 
     It plays the trial of the proxy with answers kept aside: some pick the threshold and the real rules test it on the others. How a
     single trial ends is often luck and so is which answers are kept aside. So several word models learn, each without another part of the
     answers, and each has TRIALS in other orders. One that fails takes nothing. The order of the log does not count.
+    low, high: the share that the word models took, from the lowest to the highest. Of ten or more the most extreme tenth on each side is out.
     differ: (message, answer, guess) where it was sure in such a trial and the old answer is another one, the surest first.
     missed: (answer, share) of those that it often gets wrong when it is sure. When one is rare the error of all calls hides that.
     """
@@ -102,7 +103,7 @@ def forecast(answers):
         return None
     rows.sort(key=lambda row: row[0])  # the keys are hashes, so a log in another order gives the same forecast
     rng, held = random.Random(1), min(HELD, len(rows) // 5)
-    picks, asked, passed, sure, differ = min(held_of(len(rows)), held // 2), 0, 0, [], {}
+    picks, asked, passed, sure, differ, shares = min(held_of(len(rows)), held // 2), 0, 0, [], {}, []
     models = min(MODELS[1], max(MODELS[0], READ // len(rows)))
     for i in range(models):
         if i % 5 == 0:
@@ -114,6 +115,7 @@ def forecast(answers):
             guess, doubt = model.answer(message)
             samples.append((key, doubt, not same(guess, answer)))
             guesses[key] = message, answer, guess
+        before = len(sure)
         for _ in range(TRIALS):
             rng.shuffle(samples)
             pick, rest = samples[:picks], samples[picks:]
@@ -129,8 +131,9 @@ def forecast(answers):
                 for key, doubt, wrong in rest:
                     if wrong and doubt <= group.threshold and doubt <= differ.get(key, (1,))[0]:
                         differ[key] = doubt, guesses[key]
+        shares.append((len(sure) - before) / TRIALS / len(rest))
     of, wrong = collections.Counter(answer for answer, _ in sure), collections.Counter(answer for answer, wrong in sure if wrong)
     missed = [(answer, n / of[answer]) for answer, n in wrong.most_common() if n > MISSED * of[answer] and n >= MISSED_LEAST * passed]
-    tried = held * min(models, 5)  # each once or more
-    return dict(asked=tried, taken=round(tried * len(sure) / asked), rate=sum(wrong.values()) / max(1, len(sure)),
+    tried, shares = held * 5, sorted(shares)[models // 10:models - models // 10]  # each was kept aside once or more
+    return dict(asked=tried, taken=round(tried * len(sure) / asked), low=shares[0], high=shares[-1], rate=sum(wrong.values()) / max(1, len(sure)),
                 differ=[row for _, row in sorted(differ.values())], missed=missed)

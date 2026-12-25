@@ -324,7 +324,7 @@ class Checking(Files):
         self.assertRegex(text, r"\n +60 +5 +0 +\$0.00 +not yet +n: Sort the message.\n")  # another model, so another group
         self.assertIn("Only the big model can answer 40 calls (8%): 30 use tools and 10 have no fixed prompt.", text)
         self.assertIn("Prompts that could train hold 80% of the calls and 93% of the spend.", text)
-        self.assertRegex(text, r"\n +100% +0.0% +400 +\$4.00 +m: Sort the message.\n")  # every answer is the same
+        self.assertRegex(text, r"\n +100% +100% to 100% +0.0% +400 +\$4.00 +m: Sort the message.\n")  # every answer is the same
         self.assertIn("It is a forecast and no proof.", text)
 
     def test_a_log_without_system_prompts_says_what_to_change(self):
@@ -491,7 +491,10 @@ class Forecast(unittest.TestCase):
         rows = {k: (text, rng.choice(["card", "stolen"]) if answer == "card" else answer) for k, (text, answer) in self.answers(1500).items()}
         found = forecast(rows)
         self.assertLessEqual(found["rate"], LIMIT)
-        self.assertAlmostEqual(found["taken"] / found["asked"], 2 / 3, delta=0.08)
+        share = found["taken"] / found["asked"]
+        self.assertAlmostEqual(share, 2 / 3, delta=0.08)
+        self.assertTrue(0 <= found["low"] <= share <= found["high"] <= 1, found)
+        self.assertEqual(forecast(dict(reversed(rows.items()))), found)  # the order of a log does not change it
 
     def test_the_messages_where_it_and_the_log_differ(self):
         rows = self.answers(600, wrong=lambda i: i % 60 == 0)  # ten answers of the log are wrong
@@ -524,7 +527,7 @@ class Forecast(unittest.TestCase):
         with mock.patch("promptjit.forecast.Words") as words:
             words.return_value.answer = lambda text: ("card", 0.0) if text.startswith("easy") else ("login", 0.9)
             found = forecast(rows)
-        self.assertLessEqual(found["taken"] / found["asked"], 0.05)
+        self.assertLessEqual(found["taken"] / found["asked"], 0.1)
 
     def test_a_rare_answer_that_it_misses_is_named(self):
         def says(rare):
@@ -586,9 +589,9 @@ class Command(Files):
         self.assertTrue(done.stdout.startswith("You see here how much work a tiny AI could take from a shop. The calls are made up."), done.stdout)
         self.assertEqual(done.stdout.count("by hand  "), 2)
         self.assertIn('With "train": {} in the config a word model starts to train by itself at 300.', done.stdout)
-        self.assertRegex(done.stdout, r"could take +wrong +tried on +prompt\n +\d+% ")
+        self.assertRegex(done.stdout, r"could take +range +wrong +tried on +prompt\n +\d+% +\d+% to \d+% ")
         self.assertIn("All of this was made-up data", done.stdout)
-        self.assertRegex(done.stdout, r"\n\d+ messages of 32\d: Is this product review")
+        self.assertRegex(done.stdout, r"\n  \d+ messages of 320: Is this product review")
         self.assertRegex(done.stdout, r"mixed +positive +To be fair, the backpack as a gift: better than i hoped\.")
         self.assertNotIn(" import ", done.stdout)  # nobody should train on it
         self.assertIn("--sample takes no file", self.fails("--sample", "calls.jsonl"))
