@@ -323,7 +323,7 @@ It takes out what the [redaction](#what-promptjit-keeps) finds, but names stay i
 
 It groups the calls as the proxy does. For each prompt that repeats it shows the calls, the separate messages and whether there are enough answers to train. Tokens and spend are shown when the log has them. The spend is the cost that your tool counted or the `usage.cost` that OpenRouter puts in each reply. A cost of 0 that a tool wrote for a model it does not know counts as no cost. It also counts the calls that only the big model can answer because they use tools or images.
 
-A call counts once. If two of your files hold the same call or two layers of a trace logged it `check` leaves the copy out. It says what kind of log it read and what it left out. Langfuse does not keep the id of a reply, so check it apart from the log of another tool.
+A call counts once. If two of your files hold the same call or two layers of a trace logged it `check` leaves the copy out. It says what kind of log it read and what it left out. Not every tool keeps the id of a reply. Then two tools logged the same call if its text, its answer and its tokens are the same.
 
 A call without a cost counts at the list price of [OpenAI](https://developers.openai.com/api/docs/pricing) or [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing). The result names each price that it used and its date. Tokens from the cache count at their own price and a batch counts at half. A call with more than 100,000 tokens in has no list price here, because some models cost more then. Do you pay another price or use another model? Give the price in dollars for one million tokens in and out. It then takes the place of the list price:
 
