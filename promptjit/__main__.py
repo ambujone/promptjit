@@ -1,6 +1,6 @@
 """python3 -m promptjit config.json [--host HOST] [--no-auth] [--keep-days N] [--approve manual]
        python3 -m promptjit config.json train [GROUP] | approve [GROUP] | rollback [GROUP] [--to VERSION|big] | models
-       python3 -m promptjit config.json report > report.html
+       python3 -m promptjit config.json report [FILE.html]
        python3 -m promptjit config.json import FILE... | audit verify [HASH]
        python3 -m promptjit [config.json] import RECORDS --question COLUMN --answer COLUMN [--group GROUP | --system FILE]
        python3 -m promptjit config.json delete --all | delete [--group GROUP] [--before YYYY-MM-DD]
@@ -622,15 +622,24 @@ def prompt_name(config, fixed):
     return next((g.get("name") for g in config.get("groups", []) if g.get("match", "") in fixed), None)
 
 
-def show_report(config, folder):
-    """report > FILE: one HTML page on the last 30 days that opens without a server."""
+def write_report(config, folder, file="report.html"):
+    """report [FILE]: writes one HTML page on the last 30 days that opens without a server. When it fails the file stays as it was."""
     known(config, KEYS, "the config")
-    if sys.stdout.isatty():
-        raise ValueError(f"write the page to a file: {COMMAND} {sys.argv[1]} report > report.html")
+    if not file.endswith(".html"):
+        raise ValueError(f"the page needs a name that ends with .html and not {file}")
     hourly = config.get("local_cost_per_hour")
     page = report.make(state_dir_of(config, folder), lambda fixed: prompt_name(config, fixed), price_of(config.get("big_model", {})),
-                       hourly if hourly is None else money(hourly, "local_cost_per_hour"), lambda text: print(text, file=sys.stderr))
-    sys.stdout.buffer.write(page.encode("utf-8", "replace"))
+                       hourly if hourly is None else money(hourly, "local_cost_per_hour"), print)
+    part = f"{file}.part"
+    try:
+        with open(part, "w", encoding="utf-8", errors="replace") as f:
+            f.write(page)
+        os.replace(part, file)
+    except OSError as e:
+        if os.path.isfile(part):
+            os.remove(part)
+        raise ValueError(f"cannot write {file}: {e.strerror}") from None
+    print(f"Wrote {os.path.abspath(file)}. Open it in a browser, print it or send it.")
 
 
 def groups_of(store, config, wanted):
@@ -847,7 +856,7 @@ def main():
         args, host, no_auth, keep_days, mode = options(args)
     command = args[0] if args[:1] in (["check"], ["new"], ["server-check"]) else (args[1:2] or [None])[0]
     fits = {None: len(args) == 1, "train": len(args) <= 3, "approve": len(args) <= 3, "rollback": len(args) <= 5, "models": len(args) == 2,
-            "report": len(args) == 2, "import": len(args) >= 3, "audit": len(args) >= 3, "delete": len(args) >= 3, "check": True, "new": True, "server-check": True}
+            "report": len(args) <= 3, "import": len(args) >= 3, "audit": len(args) >= 3, "delete": len(args) >= 3, "check": True, "new": True, "server-check": True}
     if args and args[0].endswith(".json") and command not in fits:
         sys.exit(f"promptjit: there is no command {command}\n{USAGE}")
     if not args or args[0].startswith("-") or not fits.get(command) or mode is not None and command:
@@ -878,7 +887,7 @@ def main():
         if command == "audit":
             return check_audit(config, folder, args[2:])
         if command == "report":
-            return show_report(config, folder)
+            return write_report(config, folder, *args[2:])
         if command == "delete":
             return delete(whole, folder, args[2:])
         if command:

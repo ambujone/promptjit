@@ -115,6 +115,9 @@ jobs:
           cd "$(mktemp -d)"
           bash "$RUNNER_TEMP/steps.sh" | tee answer.txt || { docker logs promptjit; exit 1; }
           grep '"content": *"card"' answer.txt
+          docker exec promptjit python3 -m promptjit /config/config.json report /tmp/report.html
+          docker cp promptjit:/tmp/report.html .
+          grep "It answered 0 of 1 call" report.html
       - name: docker stop lets six running calls end
         run: |
           cat > "$RUNNER_TEMP/slow.py" <<'END'

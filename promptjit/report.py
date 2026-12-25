@@ -1,4 +1,4 @@
-"""python3 -m promptjit config.json report > report.html: one HTML page on the last 30 days, for somebody who has never heard of promptjit.
+"""python3 -m promptjit config.json report [FILE.html]: one HTML page on the last 30 days, for somebody who has never heard of promptjit.
 
 It reads the state folder, also while promptjit runs, and changes nothing there. The page needs no server and loads nothing. It holds
 counts, dollars and the names of the groups from the config. It holds no prompt, no answer and no key, so a group without a name is
