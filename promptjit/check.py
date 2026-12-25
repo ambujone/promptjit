@@ -14,7 +14,7 @@ import sys
 
 from . import COMMAND, prices, prompts, savings
 from .engine import CHECK_RATE
-from .forecast import LIMIT, MOST, REPEATS, answers_needed, forecast
+from .forecast import LIMIT, MOST, REPEATS, TRIALS, answers_needed, forecast
 from .logs import ANTHROPIC_BATCH, OPENAI_BATCH, plain
 from .redact import Redactor
 from .train import AFTER, LATEST
@@ -336,9 +336,10 @@ def show_forecast(groups, models, with_cost, out, made_up=False):
                     [savings.dollars(part * g["answered"]) if f else ""] * with_cost + [name(g, models)])
     table(rows, out)
     if any(found):
-        out(f"could take: the share that it was sure about, with at most {LIMIT:.0%} wrong as the goal. The big model answers the rest.")
+        out(f"could take: the mean of {TRIALS} trials played on your old answers. A trial must prove that at most {LIMIT:.0%} are wrong and one that "
+            "fails takes 0%.")
         out("wrong: how often its answer was not the one in your log.")
-        show_differ([(f"{len(f['differ']):,} of {f['taken']:,} differ: {name(g, models)}", f["differ"])
+        show_differ([(f"{count(len(f['differ']), 'message')} of {f['asked']:,}: {name(g, models)}", f["differ"])
                      for g, f in zip(groups, found) if f and f["differ"]], made_up, out)
     if not all(found):
         out("cannot tell: too few of its answers come again. This forecast works for short answers that repeat, such as labels.")
