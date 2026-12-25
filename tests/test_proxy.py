@@ -1756,7 +1756,6 @@ class FullDisk(unittest.TestCase):
                 self.assertEqual([json.loads(line)["phase"] for line in f], ["shadow", "live", "shadow"])
             self.assertEqual(verify(os.path.join(folder, "audit.jsonl"))[2], [])
 
-
     def test_the_connection_stays_open_when_the_log_fails(self):
         class Store:
             groups = imported_groups = dict
@@ -1775,15 +1774,19 @@ class FullDisk(unittest.TestCase):
             self.addCleanup(one.shutdown)
         connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
         self.addCleanup(connection.close)
-        with contextlib.redirect_stdout(io.StringIO()) as out:
-            for _ in range(3):
-                connection.request("POST", "/v1/chat/completions", json.dumps(dict(messages=[dict(role="system", content=SYSTEM),
-                                                                                             dict(role="user", content="a")])))
-                sock = connection.sock
-                self.assertEqual(json.loads(connection.getresponse().read())["choices"][0]["message"]["content"], "a")
-            time.sleep(0.1)
-            self.assertIs(connection.sock, sock)
-        self.assertEqual(set(out.getvalue().splitlines()), {"promptjit: a call was answered but not logged: disk is full"})
+        screen, full = io.StringIO(), mock.Mock(write=mock.Mock(side_effect=OSError("disk is full")))  # the screen can be a file on the same disk
+        sock = None
+        for out in (screen, full):
+            with contextlib.redirect_stdout(out):
+                for _ in range(3):
+                    connection.request("POST", "/v1/chat/completions", json.dumps(dict(messages=[dict(role="system", content=SYSTEM),
+                                                                                                 dict(role="user", content="a")])))
+                    sock = sock or connection.sock
+                    self.assertEqual(json.loads(connection.getresponse().read())["choices"][0]["message"]["content"], "a")
+                time.sleep(0.1)
+                self.assertIs(connection.sock, sock)
+        full.write.assert_called()
+        self.assertEqual(set(screen.getvalue().splitlines()), {"promptjit: a call was answered but not logged: disk is full"})
 
 
 class OverTheDailySpend(unittest.TestCase):

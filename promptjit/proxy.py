@@ -22,7 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
-from . import COMMAND, marks, ops, prompts, savings, versions
+from . import COMMAND, marks, ops, prompts, savings, say, versions
 from .access import Access, Spend
 from .audit import Audit
 from .big import NOT_PASSED, PRIVATE, answer_of
@@ -80,7 +80,7 @@ def _then(noted, reply):
         failed = e
     yield
     if isinstance(failed, sqlite3.Error):
-        print(f"promptjit: a call was answered but not logged: {failed}", flush=True)
+        say(f"promptjit: a call was answered but not logged: {failed}")
     elif failed:
         raise failed
 
@@ -167,7 +167,7 @@ class Entry:
             found = self.settings.model_id(self.local)
             self.files = self.local and self.local.version()
         except OSError as e:  # the folder or the check is gone, and a call must not be lost for that
-            print(f"promptjit: the model in {model} cannot be read, so the big model answers: {e}", flush=True)
+            say(f"promptjit: the model in {model} cannot be read, so the big model answers: {e}")
             self.local = found = None
         if self.group.model != found:
             self.group.new_model(found)
@@ -397,7 +397,7 @@ class Proxy:
                 if os.path.lexists(folder):
                     shutil.rmtree(folder)
             except OSError as e:
-                print(f"promptjit: the model in {folder} has expired but cannot be deleted. Delete this folder yourself: {e.strerror or e}", flush=True)
+                say(f"promptjit: the model in {folder} has expired but cannot be deleted. Delete this folder yourself: {e.strerror or e}")
 
     def _keep(self):
         while not self.closing.wait(DAY):
@@ -458,7 +458,7 @@ class Proxy:
             self._log(entry)
         except OSError as e:
             if not self.audit_fails:  # each call tries again, and one message is enough
-                print(f"promptjit: the audit log cannot be written, its lines wait until it can: {e}", flush=True)
+                say(f"promptjit: the audit log cannot be written, its lines wait until it can: {e}")
             self.audit_fails = True
         if entry.reports_due:
             self._write_reports(name, entry)
@@ -478,7 +478,7 @@ class Proxy:
                 versions.write(versions.by_number(entry.versions, number), name, self._name(entry))
                 entry.unwritten.remove(number)
             except OSError as e:
-                print(f"promptjit: the report on version {number} of group {name} cannot be written: {e}", flush=True)
+                say(f"promptjit: the report on version {number} of group {name} cannot be written: {e}")
 
     def _line(self, entry, event, **fields):
         """One more line for the audit log. _log() writes it."""
@@ -508,7 +508,7 @@ class Proxy:
         try:
             self.audit.write("refused", asked=asked, team=team)
         except OSError as e:
-            print(f"promptjit: the audit log cannot be written, so it does not show that team {team} was refused: {e}", flush=True)
+            say(f"promptjit: the audit log cannot be written, so it does not show that team {team} was refused: {e}")
 
     @contextlib.contextmanager
     def _by_hand(self, name, entry, **action):
@@ -754,7 +754,7 @@ class Proxy:
         """Notes whether the big model refused the last call, for the dashboard and once in the terminal. A call that works ends the note."""
         before, self.refusal = self.refusal, f"The big model refused the last call with error {status}. {REFUSED[status]}" if status in REFUSED else None
         if self.refusal and self.refusal != before:
-            print(f"promptjit: {self.refusal}", flush=True)
+            say(f"promptjit: {self.refusal}")
 
     @staticmethod
     def _ask_small(settings, local, request, shapes, kept=None, hidden=None, within=None):
@@ -977,8 +977,8 @@ class Proxy:
                 return report(state="refused", error=error, messages=messages, own=self.own, ended=time.time())
             report(state="failed", error=error, ended=time.time())
             title = entry.settings.name or name
-            print(f"promptjit: the training of {title} failed and the big model goes on: {error}\n"
-                  f"Once that is fixed start it again with: {COMMAND} CONFIG train \"{title}\"", flush=True)
+            say(f"promptjit: the training of {title} failed and the big model goes on: {error}\n"
+                f"Once that is fixed start it again with: {COMMAND} CONFIG train \"{title}\"")
         started = time.monotonic()
         try:
             report(**self._compile(name, entry, report, words), ended=time.time())
