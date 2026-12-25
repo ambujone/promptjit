@@ -62,7 +62,7 @@ class Big:
         noted(200, self.right, "recorded", None)
 
     def answer(self, request, call, text, usage):
-        self.local, self.differs = True, not same(text, self.right)
+        self.local, self.said, self.differs = True, text, not same(text, self.right)
 
     def ask(self, request, headers):
         return self.right, "recorded", None, 200
