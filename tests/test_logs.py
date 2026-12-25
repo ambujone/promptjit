@@ -486,7 +486,6 @@ class Command(Files):
             self.assertIn(why, says)
             self.assertIn(f"one call as JSON on each line, such as {EXAMPLE}", says)
             self.assertEqual("check records.csv --question COLUMN" in says, name == "c.csv")
-            self.assertEqual("Export it as JSONL" in says, name == "c.csv")
         self.assertIn("check records.csv --question COLUMN", self.fails(self.write("d.jsonl", [dict(text="x", label="a")])))
 
     def test_the_example_is_a_call_that_can_train(self):

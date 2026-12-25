@@ -7,7 +7,9 @@ These kinds of line are read, in any mix:
                       {"custom_id", "response": {"status_code", "body"}}, matched on custom_id
   Anthropic batch     the input file {"custom_id", "params"} and the results {"custom_id", "result": {"type", "message"}}
   LiteLLM             the standard logging payload {"messages", "response", "response_cost", "model", ...}
-  Langfuse            observations of the type GENERATION, from an export of its table or to a bucket
+  Langfuse            observations of the type GENERATION, from an export of its table or to a bucket, as JSONL, JSON or CSV
+  LangSmith           runs of the type llm, from `langsmith run export --full` or its API
+  OpenTelemetry       spans and events with the names of its GenAI conventions, as a collector writes them to a file. traces.py reads them
   Helicone            the rows that npx @helicone/export --include-body writes, with "request_body" and "response_body"
   OpenRouter          its stored prompt and answer of a call {"data": {"input": {"messages"}, "output": {"completion"}}}
 Requests and replies may also be in the format of OpenAI's Responses API or of Anthropic's Messages API.
@@ -16,6 +18,7 @@ The cost of a call is the one that LiteLLM, Langfuse or Helicone counted or the 
 A file that ends with .gz is read as gzip.
 """
 import collections
+import csv
 import datetime
 import gzip
 import json
@@ -24,7 +27,7 @@ import re
 import time
 import zlib
 
-from . import messages
+from . import messages, traces
 from .big import answer_of, cut_think
 from .claude import ENDS
 from .prompts import text_of
@@ -36,13 +39,19 @@ from .savings import cached, cost_of
 # kind: the name of what wrote the log.
 Call = collections.namedtuple("Call", "request answer usage cost time cached reply kind", defaults=[None, 0, None, ""])
 OWN, LANGFUSE, LITELLM, HELICONE, OPENROUTER = "a log of requests and replies", "Langfuse", "LiteLLM", "Helicone", "OpenRouter"
+LANGSMITH, OPENTELEMETRY = "LangSmith", "OpenTelemetry"
 OPENAI_BATCH, ANTHROPIC_BATCH = "an OpenAI batch", "an Anthropic batch"
 COPY = "copy of a call that was read already", "copies of calls that were read already"
 FILE = "file that was given twice", "files that were given twice"
-STEP = "step of a trace that is no call of a model", "steps of a trace that are no calls of a model"
+STEP = "step of a trace that is no call of a chat model", "steps of a trace that are no calls of a chat model"
+BARE = tuple(f"{calls} without messages. OpenTelemetry leaves them out until your app starts with "
+             "OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=span_only" for calls in ("call", "calls"))
 TWICE = tuple(f"{calls} of a batch whose custom_id came again with other content. Check one batch at a time" for calls in ("call", "calls"))
 UNIQUE = 16  # characters of an id that no other reply has. Ollama counts chatcmpl-0 to chatcmpl-999
 CHUNK = 1 << 20  # characters read at once of a file that is one long list
+SHEETS = (".csv", ".tsv", ".xls", ".xlsx")
+csv.field_size_limit(2**31 - 1)  # a cell holds a whole conversation
+COLUMNS = {"traceId", "trace_id", "run_type", "request_body", "messages", "bookmarked"}  # one of them names an export that has calls or traces
 OLDEST = 1577836800  # 2020-01-01: no log of these APIs is older, so an older time is a broken one
 TIMES = ("startTime", "start_time", "request_created_at", "created_at", "created", "timestamp", "time")  # their names in the logs
 
@@ -55,7 +64,7 @@ def read(paths, broken, left=None):
     The calls of a batch come last, in the order of its input file.
     """
     left = collections.Counter() if left is None else left
-    batch, answers, twice, seen, files = {}, {}, collections.Counter(), set(), set()
+    batch, answers, twice, seen, files, bare = {}, {}, collections.Counter(), set(), set(), set()
 
     def new(kind, call, own=None, around=None):
         """Whether the call was not read before. own and around: the ids of its step and of the step around it."""
@@ -96,15 +105,22 @@ def read(paths, broken, left=None):
                 if isinstance(record.get("standard_logging_object"), dict):
                     record = record["standard_logging_object"]
                 kind = _kind(record)
-                if kind == LANGFUSE and record["type"] != "GENERATION":
+                step = kind == LANGFUSE and record["type"] != "GENERATION" or kind == LANGSMITH and record["run_type"] != "llm"
+                call = None if step else _call(record)
+                if step or call is None and kind == OPENTELEMETRY:
                     left[STEP] += 1
-                    continue
-                call = _call(record)
-                if call is None:
+                elif call is not None and call.request is None:  # an event may bring its messages
+                    bare.add((hash((kind, _ids(kind, record)[0])), hash(call.reply) if call.reply else None))
+                elif call is None:
                     broken.append(f"{where}: {_why(record) or 'not a call of a kind promptjit knows'}")
                 elif new(kind, call, *_ids(kind, record)):
+                    if call.cost == 0 and call.usage and any(call.usage.values()) and kind != OWN and record.get("cache_hit") is not True:
+                        call = call._replace(cost=None)  # these tools write 0 for a model whose price they do not know
                     found = [record, record.get("request"), record.get("response")]
                     yield call._replace(kind=kind, time=next((t for t in map(_time, found) if t is not None), None))
+    missing = sum(seen.isdisjoint(ids) for ids in bare)
+    if missing:
+        left[BARE] += missing
     for custom_id, (record, _) in batch.items():
         found = answers.pop(custom_id, ({}, None))[0]
         if custom_id in twice:
@@ -124,15 +140,17 @@ def read(paths, broken, left=None):
 
 
 def plain(path):
-    """Whether the first line of a file is a JSON object that is no call, such as {"text": "I lost my card", "label": "card_lost"}."""
+    """Whether a file is a table of the user's own or its first line is an object that is no call, such as {"text": "I lost my card"}."""
     with open(path, "rb") as f:
-        first = next((line for line in f if line.strip()), b"")
+        head = f.read(CHUNK).decode("utf-8-sig", "ignore").lstrip()
+    if path.lower().endswith(SHEETS):
+        return not _columns(head)
     try:
-        record = json.loads(first.decode("utf-8-sig"))
+        record = json.loads(head.split("\n", 1)[0])
     except (ValueError, RecursionError):
         return False
-    return isinstance(record, dict) and not {"messages", "custom_id"} & set(record) and _inside(record) is None and \
-        _why(record) is None and _call(record.get("standard_logging_object", record)) is None
+    return isinstance(record, dict) and not {"messages", "custom_id", "standard_logging_object"} & set(record) and _inside(record) is None and \
+        _why(record) is None and _kind(record) == OWN and _call(record) is None
 
 
 def _until_cut(records, path, broken):
@@ -147,11 +165,18 @@ def _records(f, path, broken):
     """Yields (where it is, the JSON value) of each line, or of each value in a file that is one list or has no value on a line of its own."""
     head = _part(f, CHUNK).lstrip()
     f.seek(0)
+    if head.startswith("PAR1"):
+        broken.append(f"{path}: a Parquet file. Choose JSONL in Langfuse. For LangSmith run: langsmith run export calls.jsonl --project NAME "
+                      "--run-type llm --full")
+        return
+    if _columns(head):
+        yield from _rows(f, path, broken)
+        return
     if head.startswith("[") or re.match(r"\{\s*\n", head) or _joined(head):
         number = 0
         try:
             for number, record in enumerate(_values(f), 1):
-                for item in _inside(record) or [record]:
+                for item in _items(record):
                     yield f"{path} item {number}", item
             return
         except (ValueError, RecursionError):
@@ -166,8 +191,29 @@ def _records(f, path, broken):
             except (ValueError, RecursionError):
                 broken.append(f"{path} line {number}: not JSON")
                 continue
-            for item in _inside(record) or [record]:
+            for item in _items(record):
                 yield f"{path} line {number}", item
+
+
+def _columns(head):
+    """Whether a file starts with the names of the columns of an export that promptjit knows."""
+    try:
+        return head[:1] not in ("[", "{") and not COLUMNS.isdisjoint(next(csv.reader(head.split("\n", 1)[:1]), []))
+    except csv.Error:
+        return False
+
+
+def _rows(f, path, broken):
+    """Yields (where it is, the row) of a CSV export. Its cells hold lists and objects as JSON."""
+    rows = csv.DictReader(f)
+    try:
+        for row in rows:
+            if "request_body" in row:
+                broken.append(f"{path}: the CSV of Helicone has no answers. Export it as JSONL")
+                return
+            yield f"{path} line {rows.line_num}", {k: v if k in ("input", "output") else _json(v) for k, v in row.items() if k and v not in ("", None)}
+    except csv.Error as e:
+        broken.append(f"{path} line {rows.line_num}: no CSV ({e}), so the rest of it is missing")
 
 
 def _part(f, size):
@@ -221,15 +267,22 @@ def _values(f):
 
 
 def _inside(record):
-    """The list in an answer of an API {"data": [...]} or in the body of a new Anthropic batch {"requests": [...]}, or None."""
+    """The list in an answer of an API {"data": [...]}, in the body of a new Anthropic batch {"requests": [...]} or in a line of
+    OpenTelemetry, or None."""
     lists = [record.get(k) for k in ("data", "requests")] if isinstance(record, dict) and "messages" not in record else []
-    return next((x for x in lists if isinstance(x, list)), None)
+    return next((x for x in lists if isinstance(x, list)), None) if any(isinstance(x, list) for x in lists) else \
+        traces.spans(record) if isinstance(record, dict) else None
+
+
+def _items(record):
+    items = _inside(record)
+    return [record] if items is None else items
 
 
 def _kind(record):
     """The name of what wrote a line that is not part of a batch."""
     data = record.get("data")
-    return LANGFUSE if _of_langfuse(record) else LITELLM if "response_cost" in record and "messages" in record else \
+    return LANGFUSE if _of_langfuse(record) else LANGSMITH if "run_type" in record else OPENTELEMETRY if traces.is_span(record) else LITELLM if "response_cost" in record and "messages" in record else \
         HELICONE if "request_body" in record else OPENROUTER if isinstance(data, dict) and isinstance(data.get("input"), dict) else OWN
 
 
@@ -237,6 +290,10 @@ def _ids(kind, record):
     """(the id of a call in its tool, the id of the step around it). Each is None if the tool has none."""
     if kind == LANGFUSE:
         return record["id"], record.get("parentObservationId") or record.get("parent_observation_id")
+    if kind == LANGSMITH:
+        return record.get("id") or record.get("run_id"), record.get("parent_run_id")
+    if kind == OPENTELEMETRY:
+        return (record.get("traceId"), record["spanId"]), (record.get("traceId"), record["parentSpanId"]) if record.get("parentSpanId") else None
     if kind == LITELLM and record.get("id"):  # Ollama gives short ids again
         return (record["id"], record.get("startTime")), None
     return record.get("response_id") if kind == HELICONE else None, None
@@ -256,6 +313,10 @@ def _why(record):
     """Why a line of a known tool holds no call that can be read, or None."""
     if _of_langfuse(record):
         return "a call without its messages"
+    if "bookmarked" in record:
+        return "a trace. Export the observations of Langfuse in place of the traces"
+    if "run_type" in record:
+        return "a call without its messages. Export it from LangSmith with --full"
     if "request_body" in record:
         return "a call without its messages. Export from Helicone with --include-body"
     if record.get("object") in ("chat.completion", "response"):
@@ -276,6 +337,13 @@ def _call(record):
         return Call(request, answer, _usage(dict(usage=record)), cost, reply=reply)  # its token counts are at the top
     if _of_langfuse(record):
         return _generation(record)
+    if "run_type" in record or traces.is_span(record):
+        found = traces.run(record) if "run_type" in record else traces.span(record)
+        if found is None or found[0] is None and "run_type" in record:
+            return None
+        request, response, name = found
+        call = _pair(request, response)
+        return call._replace(request=request and call.request, reply=_reply(dict(id=name)))
     if "request_body" in record:  # Helicone
         body = record["request_body"]
         if not isinstance(body, dict) or not {"messages", "input"} & set(body):
@@ -311,7 +379,7 @@ def _generation(record):
         request = dict(messages=asked if isinstance(asked, list) else [dict(role="user", content=asked)])
     else:
         return None
-    counts, usage = field("usage_details"), None
+    counts, usage = _json(field("usage_details")), None
     if isinstance(counts, dict):  # such as input, input_cached_tokens and output. Langfuse adds them up in the same way
         counts = {k: v for k, v in counts.items() if type(v) is int}
         usage = _usage(dict(usage={f"{to}_tokens": sum(v for k, v in counts.items() if name in k) or None
@@ -343,6 +411,8 @@ def _text(output):
 
 
 def _pair(request, response):
+    if isinstance(response, str):  # the text of the answer alone
+        return Call(_chat(request) if isinstance(request, dict) else {}, cut_think(response) or None, None, None)
     return Call(_chat(request, response) if isinstance(request, dict) else {}, _answer(response), _usage(response), _cost(response),
                 cached=_cached(response), reply=_reply(response))
 
@@ -393,6 +463,8 @@ def _answer(response):
 def _time(record):
     """When a call started, in seconds since 1970, from the first field that holds a time. A time zone is not looked at.
     None if there is none or it is before 2020 or after tomorrow, so that one broken time cannot spread the log over years."""
+    if isinstance(record, dict) and traces.is_span(record):
+        record = dict(time=traces.span_time(record))
     for value in (record.get(name) for name in TIMES) if isinstance(record, dict) else ():
         try:
             if isinstance(value, str):  # such as 2026-12-01T10:00:00.123Z
@@ -408,6 +480,11 @@ def _time(record):
 
 
 def _dollars(value):
+    if isinstance(value, str):  # in a CSV file
+        try:
+            value = float(value)
+        except ValueError:
+            return None
     return value if type(value) in (int, float) and 0 <= value < float("inf") else None
 
 

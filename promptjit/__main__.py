@@ -33,7 +33,7 @@ from .engine import Group
 from .erase import holder, listed, scrub
 from .guard import Guard
 from .local import Local, stop_leftovers
-from .logs import Call, plain, read
+from .logs import plain, read
 from .proxy import Proxy, Settings, serve
 from .redact import Redactor, read_patterns
 from .store import Store
@@ -333,7 +333,7 @@ def import_files(config, folder, args):
                 raise ValueError(f"{arg} needs a value")
         else:
             raise ValueError(f"import does not know {arg}")
-    if not asked and not any(p.lower().endswith(check.SHEETS) or plain(p) for p in paths):
+    if not asked and not any(plain(p) for p in paths):
         return import_logs(config, folder, paths)
     if len(paths) != 1:
         raise ValueError("import takes one file of your own records at a time")
@@ -423,7 +423,7 @@ def kept(calls, redactor, is_private, private):
         if parts and is_private(parts[0]):
             private[0] += 1
             continue
-        yield Call(request, hidden.text(call.answer), call.usage, call.cost)
+        yield call._replace(request=request, answer=hidden.text(call.answer))
 
 
 def delete(config, folder, args):
