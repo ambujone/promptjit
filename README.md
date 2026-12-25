@@ -146,6 +146,8 @@ Then change one line in your app. With OpenAI's Python client it is the address:
 client = OpenAI(base_url="http://127.0.0.1:8400/v1", api_key="any")
 ```
 
+**What is your app built with?** [This page](https://github.com/ambujone/promptjit/blob/main/docs/connect.md) has the lines to paste for OpenAI, Anthropic, the Vercel AI SDK, LiteLLM, LangChain, LlamaIndex, n8n and curl.
+
 With Anthropic's client no code changes. Start your app with [its address](#use-anthropics-client). `app.py` stands for your app:
 
 ```
