@@ -4,13 +4,14 @@
 
 docs/run.js               the recorded run, one letter for each call, and what other error limits do
 docs/dashboard/           the dashboard itself with the history of the same run
+docs/check/data.js        the made-up calls of `promptjit check --sample` and the list prices
 
 Everything comes from the real engine. tests/test_site.py fails when a file is old.
 """
 import json
 import os
 
-from promptjit import demo
+from promptjit import check, demo, prices
 from promptjit.proxy import PAGE
 from . import models
 
@@ -116,10 +117,21 @@ def dashboard_files():
             "history.json": json.dumps(rounded(demo.play()), separators=(",", ":")) + "\n"}
 
 
+def check_data():
+    """A script and no data file, because the page may ask for nothing once it is loaded."""
+    with open(check.SAMPLE, encoding="utf-8") as f:
+        sample = f.read()
+    listed = dict(date=prices.DATE, long=prices.LONG, write=prices.WRITE, prices=prices.PRICES)
+    listed["not"] = prices.NOT
+    return "// Made by tests/make_site.py from promptjit/sample.jsonl and promptjit/prices.py. Do not edit.\n" \
+        f"const SAMPLE = {json.dumps(sample)};\nconst LIST = {json.dumps(listed)};\n"
+
+
 def main():
     home = models.recorded()["home"]
     files = {"run.js": run_file([at_limit(percent, home) for percent in LIMITS])}
     files.update({"dashboard/" + name: text for name, text in dashboard_files().items()})
+    files["check/data.js"] = check_data()
     os.makedirs(os.path.join(DOCS, "dashboard"), exist_ok=True)
     for name, text in files.items():
         with open(os.path.join(DOCS, name), "w", encoding="utf-8") as f:
