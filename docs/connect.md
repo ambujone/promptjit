@@ -234,11 +234,11 @@ curl http://127.0.0.1:8400/v1/chat/completions -H "Content-Type: application/jso
 
 ## The Responses API
 
-The Vercel AI SDK and the **OpenAI Chat Model** node of n8n call `/v1/responses` by default. A tiny AI can take such a call when it has a system prompt and one text and wants a text back.
+The Vercel AI SDK and the **OpenAI Chat Model** node of n8n call `/v1/responses` by default. A tiny AI can take such a call when it has a system prompt and one text and wants a text back. You do not need to set `store`.
 
 The big AI always answers calls with tools, pictures, several messages, `previous_response_id`, a `conversation` or `"store": true`. These calls count but are not logged.
 
-**Does your app go on from an earlier answer by its id?** OpenAI knows only its own answers. So after the first such call the big AI answers every call to `/v1/responses` that does not say `"store": false`. The terminal says so. When a call names an answer that the tiny AI gave before, promptjit sends the text of that answer in place of its id. It keeps the last 1,000 of them in memory until it stops. For an older one your app gets error 400 with the code `previous_response_not_found`, so no call is answered without its history. With `team_keys` a team can name only its own answers.
+**Does your app go on from an earlier answer by its id?** OpenAI knows only its own answers. So after the first such call, or after your app reads an answer again by its id, the big AI answers every call to `/v1/responses` that does not say `"store": false`. This stays so after a restart. The terminal and the dashboard say so. With `team_keys` it counts for that team only. When a call names an answer that the tiny AI gave before, promptjit sends the text of that answer in place of its id. It keeps the last 1,000 of them in memory until it stops. For an older one your app gets error 400 with the code `previous_response_not_found`, so no call is answered without its history. With `team_keys` a team can name only its own answers.
 
 ## What happens next
 
