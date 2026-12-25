@@ -19,6 +19,7 @@ LIMIT = 0.05              # share of wrong answers to stay under
 LEAST, MOST = 300, 5000   # separate messages: fewer say too little and more take too long
 HELD = 1000               # answers kept aside at most, one in five
 TRIALS = 20               # times that the trial is played with the answers kept aside
+MISSED, MISSED_LEAST = 0.2, 3  # an answer is missed when more than this share of it is wrong, this many calls or more in a trial on average
 REPEATS = 10              # a label comes this often on average, or the answers are no labels
 LABELS = 0.95             # share of the answers that must be labels
 WORDS = 600               # words read of a message
@@ -87,11 +88,12 @@ class Words:
 
 
 def forecast(answers):
-    """dict(asked, taken, rate, differ) for {key: (message, answer)} of one prompt, or None when old answers cannot tell.
+    """dict(asked, taken, rate, differ, missed) for {key: (message, answer)} of one prompt, or None when old answers cannot tell.
 
     It plays the trial of the proxy with the answers kept aside: some pick the threshold and the real rules test it on the others. How a
     single trial ends is often luck, so there are TRIALS of them in other orders. One that fails takes nothing.
     differ: (message, answer, guess) where it was sure in such a trial and the old answer is another one, the surest first.
+    missed: (answer, share) of those that it often gets wrong when it is sure. When one is rare the error of all calls hides that.
     """
     rows = list(answers.items())[-MOST:]
     if len(rows) < LEAST or len({answer.strip().lower() for _, (_, answer) in rows}) > len(rows) / REPEATS:
@@ -105,7 +107,7 @@ def forecast(answers):
         guess, doubt = model.answer(message)
         samples.append((key, doubt, not same(guess, answer)))
         guesses[key] = message, answer, guess
-    picks, asked, sure, differ = min(held_of(len(rows)), held // 2), 0, [], {}
+    picks, asked, passed, sure, differ = min(held_of(len(rows)), held // 2), 0, 0, [], {}
     for _ in range(TRIALS):
         rng.shuffle(samples)
         pick, rest = samples[:picks], samples[picks:]
@@ -116,7 +118,10 @@ def forecast(answers):
         play(group, ((n, doubt, wrong) for n, (_, doubt, wrong) in enumerate(rng.choices(rest, k=CONFIRM[-1]))), rng, ("live", "waiting"))
         asked += len(rest)
         if group.phase == "live":
-            sure += [wrong for _, doubt, wrong in rest if doubt <= group.threshold]
+            passed += 1
+            sure += [(answers[key][1].strip(), wrong) for key, doubt, wrong in rest if doubt <= group.threshold]
             differ.update({key: doubt for key, doubt, wrong in rest if wrong and doubt <= group.threshold})
     differ = [guesses[key] for key in sorted(differ, key=differ.get)]
-    return dict(asked=held, taken=round(held * len(sure) / asked), rate=sum(sure) / max(1, len(sure)), differ=differ)
+    of, wrong = collections.Counter(answer for answer, _ in sure), collections.Counter(answer for answer, wrong in sure if wrong)
+    missed = [(answer, n / of[answer]) for answer, n in wrong.most_common() if n > MISSED * of[answer] and n >= MISSED_LEAST * passed]
+    return dict(asked=held, taken=round(held * len(sure) / asked), rate=sum(wrong.values()) / max(1, len(sure)), differ=differ, missed=missed)

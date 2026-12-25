@@ -526,6 +526,17 @@ class Forecast(unittest.TestCase):
             found = forecast(rows)
         self.assertLessEqual(found["taken"] / found["asked"], 0.05)
 
+    def test_a_rare_answer_that_it_misses_is_named(self):
+        def says(rare):
+            """One message in 100 is urgent. rare: whether its words show it."""
+            out = []
+            check(iter([Call(dict(model="m", messages=[dict(role="system", content="Urgent?"), dict(role="user", content=f"{word(i)} {text}")]), answer, None, None)
+                        for i in range(5000) for text, answer in [("the brakes failed" if rare and i % 100 == 0 else "a letter", "no" if i % 100 else "yes")]]),
+                  [], ["calls.jsonl"], out=out.append)
+            return "\n".join(out)
+        self.assertIn('"Urgent?": of the calls that it took it got 100% of those with the answer "yes" wrong.', says(False))
+        self.assertNotIn("that it took", says(True))
+
     def test_when_it_cannot_tell(self):
         self.assertIsNone(forecast(self.answers(299)))
         self.assertIsNone(forecast({str(i): (word(i), "about " + word(i)) for i in range(600)}))
