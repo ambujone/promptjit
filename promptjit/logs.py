@@ -19,6 +19,7 @@ import collections
 import datetime
 import gzip
 import json
+import os
 import re
 import time
 import zlib
@@ -31,51 +32,93 @@ from .savings import cached, cost_of
 
 # request: the call as the app sent it. answer: the whole text answer or None.
 # usage: {"prompt_tokens", "completion_tokens"} and cost: dollars. time: seconds since 1970. Each is None if the log has none.
-# cached: how many of the prompt tokens the big model read from its cache.
-Call = collections.namedtuple("Call", "request answer usage cost time cached", defaults=[None, 0])
+# cached: how many of the prompt tokens the big model read from its cache. reply: the id that the big model gave its reply.
+# kind: the name of what wrote the log.
+Call = collections.namedtuple("Call", "request answer usage cost time cached reply kind", defaults=[None, 0, None, ""])
+OWN, LANGFUSE, LITELLM, HELICONE, OPENROUTER = "a log of requests and replies", "Langfuse", "LiteLLM", "Helicone", "OpenRouter"
+OPENAI_BATCH, ANTHROPIC_BATCH = "an OpenAI batch", "an Anthropic batch"
+COPY = "copy of a call that was read already", "copies of calls that were read already"
+FILE = "file that was given twice", "files that were given twice"
+STEP = "step of a trace that is no call of a model", "steps of a trace that are no calls of a model"
+TWICE = tuple(f"{calls} of a batch whose custom_id came again with other content. Check one batch at a time" for calls in ("call", "calls"))
+UNIQUE = 16  # characters of an id that no other reply has. Ollama counts chatcmpl-0 to chatcmpl-999
 CHUNK = 1 << 20  # characters read at once of a file that is one long list
 OLDEST = 1577836800  # 2020-01-01: no log of these APIs is older, so an older time is a broken one
 TIMES = ("startTime", "start_time", "request_created_at", "created_at", "created", "timestamp", "time")  # their names in the logs
 
 
-def read(paths, broken):
+def read(paths, broken, left=None):
     """Yields the calls in the files, in the order of their lines. Adds "file line N: why" to `broken` for each line it cannot read.
 
+    left: a Counter that gets what is left out on purpose, by (the words for one, the words for more).
+    A call is counted once, also when two exports overlap, two tools logged it or two layers of one trace did.
     The calls of a batch come last, in the order of its input file.
     """
-    batch, answers, seen, steps = {}, {}, set(), 0
+    left = collections.Counter() if left is None else left
+    batch, answers, twice, seen, files = {}, {}, collections.Counter(), set(), set()
+
+    def new(kind, call, own=None, around=None):
+        """Whether the call was not read before. own and around: the ids of its step and of the step around it."""
+        ids = [hash((kind, own))] if own else []
+        # A framework and the client below it both log a call. One is the step around the other and their answers are the same
+        same = ids + [hash(call.reply)] * bool(call.reply) + [hash((kind, own, "around", call.answer)), hash((kind, around, call.answer))]
+        if not seen.isdisjoint(same):
+            left[COPY] += 1
+            return False
+        seen.update(ids + [hash(call.reply)] * bool(call.reply))
+        if own:
+            seen.add(hash((kind, own, call.answer)))
+        if around:
+            seen.add(hash((kind, around, "around", call.answer)))
+        return True
+
     for path in paths:
+        if os.path.realpath(path) in files:
+            left[FILE] += 1
+            continue
+        files.add(os.path.realpath(path))
         opener = gzip.open if path.endswith(".gz") else open
         with opener(path, "rt", encoding="utf-8-sig", errors="replace") as f:  # Windows tools put a mark at the start
             for where, record in _until_cut(_records(f, path, broken), path, broken):
                 if not isinstance(record, dict):
                     broken.append(f"{where}: not a JSON object")
-                elif isinstance(record.get("custom_id"), str) and ("body" in record or "params" in record):
-                    batch.setdefault(record["custom_id"], record)
-                elif isinstance(record.get("custom_id"), str) and {"response", "error", "result"} & set(record):
-                    answers[record["custom_id"]] = (record, where)
-                elif _of_langfuse(record) and (record["type"] != "GENERATION" or record["id"] in seen):  # its exports to a bucket overlap
-                    steps += record["type"] != "GENERATION"
-                else:
-                    if _of_langfuse(record):
-                        seen.add(record["id"])
-                    call = _call(record.get("standard_logging_object", record))
-                    if call is None:
-                        broken.append(f"{where}: {_why(record) or 'not a call of a kind promptjit knows'}")
-                    else:
-                        found = [record.get("standard_logging_object"), record, record.get("request"), record.get("response")]
-                        yield call._replace(time=next((t for t in map(_time, found) if t is not None), None))
-    for custom_id, record in batch.items():
+                    continue
+                custom_id = record.get("custom_id")
+                if isinstance(custom_id, str) and {"body", "params", "response", "error", "result"} & set(record):
+                    asked = "body" in record or "params" in record
+                    old = (batch if asked else answers).setdefault(custom_id, (record, where))[0]
+                    if old is not record:
+                        if old != record:
+                            twice[custom_id] += asked
+                        elif asked:
+                            left[COPY] += 1
+                    continue
+                if isinstance(record.get("standard_logging_object"), dict):
+                    record = record["standard_logging_object"]
+                kind = _kind(record)
+                if kind == LANGFUSE and record["type"] != "GENERATION":
+                    left[STEP] += 1
+                    continue
+                call = _call(record)
+                if call is None:
+                    broken.append(f"{where}: {_why(record) or 'not a call of a kind promptjit knows'}")
+                elif new(kind, call, *_ids(kind, record)):
+                    found = [record, record.get("request"), record.get("response")]
+                    yield call._replace(kind=kind, time=next((t for t in map(_time, found) if t is not None), None))
+    for custom_id, (record, _) in batch.items():
         found = answers.pop(custom_id, ({}, None))[0]
+        if custom_id in twice:
+            left[TWICE] += 1 + twice[custom_id]
+            continue
         response, result = found.get("response"), found.get("result")
         if isinstance(result, dict):  # Anthropic
             body = result.get("message")
         else:
             body = response.get("body") if isinstance(response, dict) and response.get("status_code") == 200 else None
         call = _pair(record.get("body", record.get("params")), body)
-        yield call._replace(time=_time(body))
-    if steps:
-        broken.append(f"steps of Langfuse that are no calls of a model: {steps:,}")
+        kind = OPENAI_BATCH if "body" in record else ANTHROPIC_BATCH
+        if new(kind, call):
+            yield call._replace(kind=kind, time=_time(body))
     for _, where in answers.values():
         broken.append(f"{where}: a batch answer without its request. Give the batch input file too")
 
@@ -183,6 +226,28 @@ def _inside(record):
     return next((x for x in lists if isinstance(x, list)), None)
 
 
+def _kind(record):
+    """The name of what wrote a line that is not part of a batch."""
+    data = record.get("data")
+    return LANGFUSE if _of_langfuse(record) else LITELLM if "response_cost" in record and "messages" in record else \
+        HELICONE if "request_body" in record else OPENROUTER if isinstance(data, dict) and isinstance(data.get("input"), dict) else OWN
+
+
+def _ids(kind, record):
+    """(the id of a call in its tool, the id of the step around it). Each is None if the tool has none."""
+    if kind == LANGFUSE:
+        return record["id"], record.get("parentObservationId") or record.get("parent_observation_id")
+    if kind == LITELLM and record.get("id"):  # Ollama gives short ids again
+        return (record["id"], record.get("startTime")), None
+    return record.get("response_id") if kind == HELICONE else None, None
+
+
+def _reply(response):
+    """The id of a reply that no other has, or None."""
+    name = response.get("id") if isinstance(response, dict) else None
+    return name if isinstance(name, str) and len(name) >= UNIQUE else None
+
+
 def _of_langfuse(record):
     return isinstance(record.get("type"), str) and ("trace_id" in record or "traceId" in record) and isinstance(record.get("id"), str)
 
@@ -207,7 +272,8 @@ def _call(record):
         request = _chat(dict(parameters, model=record.get("model"), messages=record["messages"]))
         cost = _dollars(record["response_cost"])
         answer = _answer(record.get("response")) if record.get("status", "success") == "success" else None
-        return Call(request, answer, _usage(dict(usage=record)), cost)  # its token counts are at the top
+        reply = _reply(record.get("response")) if record.get("cache_hit") is not True else None  # its own cache gives a reply again
+        return Call(request, answer, _usage(dict(usage=record)), cost, reply=reply)  # its token counts are at the top
     if _of_langfuse(record):
         return _generation(record)
     if "request_body" in record:  # Helicone
@@ -278,7 +344,7 @@ def _text(output):
 
 def _pair(request, response):
     return Call(_chat(request, response) if isinstance(request, dict) else {}, _answer(response), _usage(response), _cost(response),
-                cached=_cached(response))
+                cached=_cached(response), reply=_reply(response))
 
 
 def _chat(request, response=None):
