@@ -2,7 +2,7 @@
 
 ### Build an AI that you own
 
-It learns from the work that you repeat and runs on your computer. No bill for each call. No company can switch it off. The hard tasks can still go to the big AI that you already use.
+Think of a task you do with AI every day. Your own AI learns it and runs on your computer. No bill for each call. No company can switch it off. The hard tasks can still go to the big AI that you already use.
 
 **promptjit is free and open source.** You can read it, change it and keep it.
 
