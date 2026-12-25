@@ -39,7 +39,7 @@ MAX_SHAPES = 20
 MAX_POINTS = 1000  # about the most that one chart of the dashboard gets
 PAGE = os.path.join(os.path.dirname(__file__), "dashboard.html")
 CHAT = "/v1/chat/completions"
-LINKED = ("An app goes on from earlier answers that OpenAI keeps. So the big model answers the calls of its team to /v1/responses. "
+LINKED = ("An app goes on from earlier answers that OpenAI keeps. So the big model answers its calls to /v1/responses. "
           'A tiny AI can take those with "store": false')
 KEPT = 1000  # the local answers of the Responses API whose text stays in memory
 FORMATS = {f.PATH: f for f in (messages, responses)}  # the other formats that promptjit reads
