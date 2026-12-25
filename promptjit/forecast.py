@@ -18,7 +18,8 @@ from .train import LATEST, held_of
 LIMIT = 0.05              # share of wrong answers to stay under
 LEAST, MOST = 300, 5000   # separate messages: fewer say too little and more take too long
 HELD = 1000               # answers kept aside at most, one in five
-TRIALS = 20               # times that the trial is played with the answers kept aside
+TRIALS = 20               # times that the trial is played with the answers that one word model has not seen
+MODELS, READ = (3, 20), 10000  # so many word models learn from other parts of the answers, fewer of a long log. READ is the messages that all read
 MISSED, MISSED_LEAST = 0.2, 3  # an answer is missed when more than this share of it is wrong, this many calls or more in a trial on average
 REPEATS = 10              # a label comes this often on average, or the answers are no labels
 LABELS = 0.95             # share of the answers that must be labels
@@ -90,38 +91,46 @@ class Words:
 def forecast(answers):
     """dict(asked, taken, rate, differ, missed) for {key: (message, answer)} of one prompt, or None when old answers cannot tell.
 
-    It plays the trial of the proxy with the answers kept aside: some pick the threshold and the real rules test it on the others. How a
-    single trial ends is often luck, so there are TRIALS of them in other orders. One that fails takes nothing.
+    It plays the trial of the proxy with answers kept aside: some pick the threshold and the real rules test it on the others. How a
+    single trial ends is often luck and so is which answers are kept aside. So several word models learn, each without another part of the
+    answers, and each has TRIALS in other orders. One that fails takes nothing. The order of the log does not count.
     differ: (message, answer, guess) where it was sure in such a trial and the old answer is another one, the surest first.
     missed: (answer, share) of those that it often gets wrong when it is sure. When one is rare the error of all calls hides that.
     """
     rows = list(answers.items())[-MOST:]
     if len(rows) < LEAST or len({answer.strip().lower() for _, (_, answer) in rows}) > len(rows) / REPEATS:
         return None
-    rng = random.Random(1)
-    rng.shuffle(rows)
-    held = min(HELD, len(rows) // 5)
-    model = Words([(message, answer.strip()) for _, (message, answer) in rows[held:]])
-    samples, guesses = [], {}
-    for key, (message, answer) in rows[:held]:
-        guess, doubt = model.answer(message)
-        samples.append((key, doubt, not same(guess, answer)))
-        guesses[key] = message, answer, guess
+    rows.sort(key=lambda row: row[0])  # the keys are hashes, so a log in another order gives the same forecast
+    rng, held = random.Random(1), min(HELD, len(rows) // 5)
     picks, asked, passed, sure, differ = min(held_of(len(rows)), held // 2), 0, 0, [], {}
-    for _ in range(TRIALS):
-        rng.shuffle(samples)
-        pick, rest = samples[:picks], samples[picks:]
-        group = Group(LIMIT, 0)
-        strict = picks > LATEST // 2 and group.pick(pick, SURE_AIM) is not None
-        group.new_model("tried", pick, aim=SURE_AIM if strict else AIM)
-        # The trial needs more new messages than there are, so some come again and count as new
-        play(group, ((n, doubt, wrong) for n, (_, doubt, wrong) in enumerate(rng.choices(rest, k=CONFIRM[-1]))), rng, ("live", "waiting"))
-        asked += len(rest)
-        if group.phase == "live":
-            passed += 1
-            sure += [(answers[key][1].strip(), wrong) for key, doubt, wrong in rest if doubt <= group.threshold]
-            differ.update({key: doubt for key, doubt, wrong in rest if wrong and doubt <= group.threshold})
-    differ = [guesses[key] for key in sorted(differ, key=differ.get)]
+    models = min(MODELS[1], max(MODELS[0], READ // len(rows)))
+    for i in range(models):
+        if i % 5 == 0:
+            rng.shuffle(rows)
+        at = i % 5 * held
+        model = Words([(message, answer.strip()) for _, (message, answer) in rows[:at] + rows[at + held:]])
+        samples, guesses = [], {}
+        for key, (message, answer) in rows[at:at + held]:
+            guess, doubt = model.answer(message)
+            samples.append((key, doubt, not same(guess, answer)))
+            guesses[key] = message, answer, guess
+        for _ in range(TRIALS):
+            rng.shuffle(samples)
+            pick, rest = samples[:picks], samples[picks:]
+            group = Group(LIMIT, 0)
+            strict = picks > LATEST // 2 and group.pick(pick, SURE_AIM) is not None
+            group.new_model("tried", pick, aim=SURE_AIM if strict else AIM)
+            # The trial needs more new messages than there are, so some come again and count as new
+            play(group, ((n, doubt, wrong) for n, (_, doubt, wrong) in enumerate(rng.choices(rest, k=CONFIRM[-1]))), rng, ("live", "waiting"))
+            asked += len(rest)
+            if group.phase == "live":
+                passed += 1
+                sure += [(answers[key][1].strip(), wrong) for key, doubt, wrong in rest if doubt <= group.threshold]
+                for key, doubt, wrong in rest:
+                    if wrong and doubt <= group.threshold and doubt <= differ.get(key, (1,))[0]:
+                        differ[key] = doubt, guesses[key]
     of, wrong = collections.Counter(answer for answer, _ in sure), collections.Counter(answer for answer, wrong in sure if wrong)
     missed = [(answer, n / of[answer]) for answer, n in wrong.most_common() if n > MISSED * of[answer] and n >= MISSED_LEAST * passed]
-    return dict(asked=held, taken=round(held * len(sure) / asked), rate=sum(wrong.values()) / max(1, len(sure)), differ=differ, missed=missed)
+    tried = held * min(models, 5)  # each once or more
+    return dict(asked=tried, taken=round(tried * len(sure) / asked), rate=sum(wrong.values()) / max(1, len(sure)),
+                differ=[row for _, row in sorted(differ.values())], missed=missed)
