@@ -33,6 +33,8 @@ If you change the rules in `engine.py`, also run `python3 -m tests.measure`. It 
 
 If you change `docs/index.html` or its scripts, run `python3 -m tests.make_space`. It writes the Hugging Face Space in `spaces/demo/` from them.
 
+`docs/check/check.js` does the work of `promptjit check` in a browser tab. If you change `logs.py`, `traces.py`, `prompts.py`, `check.py`, `records.py`, `forecast.py` or the trial in `engine.py` make the same change there. `tests/test_check_page.py` compares both on 200 random logs. It needs Node.js and is left out without it. After a change of `prices.py` or `sample.jsonl` run `python3 -m tests.make_site`.
+
 `python3 -m tests.load` measures how much time promptjit adds to a call, with a made-up big AI that costs nothing. It takes about a minute. Add `--stream` for streamed replies.
 
 ## Where things live
