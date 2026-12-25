@@ -279,16 +279,16 @@ Only the big model can answer 210 calls (7%): 150 use tools and 60 have no fixed
 Prompts that could train hold 93% of the calls and 96% of the spend.
 
 How much of it could a tiny AI take? Trying it on your old answers. This can take a minute.
-   could take  wrong  tried on  spend  prompt
-          67%   2.3%       460  $7.81  You sort messages from bank customers into one intent. Rules...
-  cannot tell                          Pull the total and the date out of this receipt as JSON.
+   could take       range  wrong  tried on  spend  prompt
+          67%  61% to 72%   2.3%     2,300  $7.81  You sort messages from bank customers into one intent. Rules...
+  cannot tell                                      Pull the total and the date out of this receipt as JSON.
 ...
 
 The result:
   calls                 2,910 in 30 days
-  a tiny AI could take  1,550 (53%)
+  a tiny AI could take  1,550 (53%, range 48% to 57%)
   bill now              $186 a year
-  bill then             $101 a year, 46% less
+  bill then             $101 a year, 46% less, range 42% to 49%
   price                 list price of gpt-4o for 2,910 calls: $2.50 in, $1.25 from the cache and $10.00 out for one million tokens
                         The list prices are of 2026-12-25. A batch costs half.
   The share is a forecast from your old answers. promptjit tests a tiny AI on new calls before it takes any.
@@ -305,14 +305,14 @@ That is a made-up log to show the output.
 **Who is right?** In a terminal `check` also shows messages where the tiny AI was sure and your log says something else, at most three for each prompt. Sometimes the big AI was wrong. This one is from `promptjit check --sample`:
 
 ```
-  1 of 22 differ: Is this product review positive, negative or mixed? Reply wi...
+  3 messages of 320: Is this product review positive, negative or mixed? Reply wi...
     in your log   tiny AI  message
-       negative  positive  No doubt, the desk lamp as a gift: would buy it again.
+          mixed  positive  To be fair, the backpack as a gift: better than i hoped.
 ```
 
 It takes out what the [redaction](#what-promptjit-keeps) finds, but names stay in. When you save the output to a file or pipe it these messages are left out, so you can send the file to a colleague. It still holds the first 60 characters of each prompt. With Docker add `-t` after `docker run` to see the messages.
 
-**The forecast** comes from a small word model in plain Python. It learns from most of your old answers and is tested on the ones it has not seen. That takes seconds on a normal computer with no GPU and no download. `check` then plays the trial of promptjit 20 times on those answers. A trial must prove that at most 5% are wrong and one that fails counts as 0%. It works for short answers that repeat, such as labels. For free text and JSON it says that it cannot tell.
+**The forecast** comes from a small word model in plain Python. It learns from four fifths of your old answers and plays the trial of promptjit 20 times on the fifth that it has not seen. `check` does this at least 5 times until each answer was tried. It needs no GPU and no download. A trial must prove that at most 5% are wrong and one that fails counts as 0%. The share is the mean of all trials and the range shows how far they were apart. More old answers make it narrower. It works for short answers that repeat, such as labels. For free text and JSON it says that it cannot tell.
 
 On ten public jobs it missed the share that a word model then took by 11 points on average. [The test](https://github.com/ambujone/promptjit/blob/main/docs/results.md#what-check-says-and-what-came) has each job. When one of your answers is rare, such as `urgent`, a small error can hide that the tiny AI misses it. `check` then prints a line about it.
 
