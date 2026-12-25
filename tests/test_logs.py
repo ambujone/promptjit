@@ -86,7 +86,7 @@ class Reading(Files):
         lines = [dict(request=request, response=dict(completion("a"), created=int(at))), dict(chat("x"), timestamp="2026-12-01T10:00:00.123Z"),
                  dict(messages=request["messages"], response_cost=1, startTime=at), dict(chat("x"), time=at * 1000), row,
                  chat("x"), dict(chat("x"), time="soon"), dict(chat("x"), time=5)]
-        self.assertEqual([c.time for c in self.read(self.write("calls.jsonl", lines))[0]], [at] * 5 + [None] * 3)
+        self.assertEqual([self.read(self.write("calls.jsonl", [line]))[0][0].time for line in lines], [at] * 5 + [None] * 3)
         batch = self.write("in.jsonl", [dict(custom_id="1", body=request)])
         answers = self.write("out.jsonl", [dict(custom_id="1", response=dict(status_code=200, body=dict(completion("a"), created=int(at))))])
         self.assertEqual(self.read(batch, answers)[0][0].time, at)
@@ -200,6 +200,19 @@ class Reading(Files):
         self.assertEqual((len(calls), self.left), (4, {COPY: 4}))  # an answer from the cache of LiteLLM is a call of its own
         calls, _ = self.read(self.write("a.jsonl", [dict(request=dict(messages=messages), response=dict(completion("a"), id="chatcmpl-7"))] * 2))
         self.assertEqual(len(calls), 2)  # Ollama has 1,000 ids for all its replies
+
+    def test_two_tools_that_keep_no_id_of_the_reply(self):
+        """The same message can come twice in truth. Then each tool has it twice and it counts twice."""
+        messages, usage = chat("x")["messages"][:2], dict(input=7, output=2)
+        def rows(n, answer="a"):
+            return self.write(f"{n}{answer}.jsonl", [dict(id=f"{n}{answer}{i}", traceId="t", type="GENERATION", input=messages, output=answer, usageDetails=usage)
+                                                     for i in range(n)])
+        own = [dict(request=dict(messages=messages), response=completion("a", tokens=(7, 2)))] * 2
+        for others, n in (([rows(1)], 2), ([rows(2)], 2), ([rows(3)], 3), ([rows(1, "b")], 3)):
+            for paths in ([self.write("own.jsonl", own)] + others, others + [self.write("own.jsonl", own)]):
+                calls, _ = self.read(*paths)
+                self.assertEqual(len(calls), n)
+                self.assertEqual(self.left[COPY], 2 + int(os.path.basename(others[0])[0]) - n)
 
     def test_two_layers_that_log_one_call(self):
         messages = chat("x")["messages"][:2]

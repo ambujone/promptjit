@@ -107,13 +107,12 @@ def check(calls, broken, paths, price=None, out=print, days=None, left=None):
     with_tokens = with_cost = False
     guessed, first, last, timed, used = 0, None, None, 0, collections.Counter()  # used: the calls of each price
     tokens_in = cached = 0  # of the calls that count at the price
-    kinds, unknown_reply = collections.Counter(), 0
+    kinds = collections.Counter()
     for call, request, group, fixed, key in grouped(calls):
         tokens = sum(call.usage.values()) if call.usage else 0
         cost, source, guess = priced(call, price)
         total["calls"] += 1
         kinds[call.kind] += 1
-        unknown_reply += call.reply is None
         total["tokens"] += tokens
         total["cost"] += cost or 0
         with_tokens |= call.usage is not None
@@ -161,9 +160,6 @@ def check(calls, broken, paths, price=None, out=print, days=None, left=None):
         out("Left out on purpose:")
         for line in left_out(left):
             out(f"  {line}")
-    if len(kinds) > 1 and unknown_reply:
-        out(f"{count(unknown_reply, 'call')} came without the id of the reply. If two of these tools logged the same call it counts twice, so check "
-            "one tool at a time.")
     if broken:
         out(f"{count(len(broken), 'line')} could not be read:")
         for line in broken[:5]:
