@@ -115,7 +115,9 @@ A backup holds your prompts and answers. Protect it like the folder. `delete` do
 3. Get the new version with `pip install --upgrade promptjit`, `brew upgrade promptjit`, `uv tool upgrade promptjit`, `git pull` or `docker pull ghcr.io/ambujone/promptjit`.
 4. Start it. Your small models and the answers that you collected go on. `/healthz` must say `"ok": true`. `models` must show the version that served before.
 
-To go back stop it, restore the backup and start the old version. Note the version or the commit that you run so that you can.
+Version 0.3.10 and older cut the calls that run when they stop. OpenAI's client asks again by itself but a stream that has begun breaks. So update from them when few calls run.
+
+To go back stop it, restore the backup and start the old version. It also starts without the backup and keeps the new calls. Then a prompt with a date in words, such as `24 December`, loses its small model and the big model answers it. Note the version or the commit that you run so that you can.
 
 A stop gives the running calls up to 8 seconds to end while new ones wait. See the next part. promptjit was back in under a second with a small log and in 2 seconds with 300,000 calls in it. A small model needs a few seconds more and the big model answers until then.
 
