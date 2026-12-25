@@ -261,7 +261,7 @@ promptjit check calls.jsonl
 ```
 
 ```
-Read 2,910 calls from 1 file.
+Read 2,910 calls from 1 file: a log of requests and replies.
 
 Prompts that repeat with the busiest first. A message counts once with its near copies.
   calls  messages  tokens   spend  can train  prompt
