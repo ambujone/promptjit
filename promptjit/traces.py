@@ -117,6 +117,10 @@ def span_time(record):
     return None
 
 
+def _role(name):
+    return ROLES.get(name, name) if isinstance(name, str) else name  # a broken line may hold a list
+
+
 def _message(message):
     """A message of LangChain or of OpenTelemetry in the names of OpenAI."""
     if isinstance(message, str):
@@ -129,7 +133,7 @@ def _message(message):
     if not isinstance(inside, dict):
         inside = message
     role = message.get("role") or inside.get("role") or inside.get("type") or message.get("type")
-    return dict(role=ROLES.get(role, role), content=inside.get("content"), **{k: inside[k] for k in ("tool_calls",) if inside.get(k)})
+    return dict(role=_role(role), content=inside.get("content"), **{k: inside[k] for k in ("tool_calls",) if inside.get(k)})
 
 
 def _parts(message):
@@ -145,7 +149,7 @@ def _parts(message):
         elif kind != "reasoning":
             texts.append(dict(type=kind))  # an image, a file or a sound
     content = "".join(t["text"] for t in texts) if all(isinstance(t.get("text"), str) for t in texts) else texts
-    return dict(role=ROLES.get(role, role), content=content, **(dict(tool_calls=tools) if tools else {}))
+    return dict(role=_role(role), content=content, **(dict(tool_calls=tools) if tools else {}))
 
 
 def _reply(message, end):
