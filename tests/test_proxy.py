@@ -830,23 +830,28 @@ class Tokens(ProxyTest):
 
     def test_the_savings_count_the_same_after_a_restart(self):
         big = dict(base_url=f"http://127.0.0.1:{self.big.server_port}/inference/v1", model="auto", key_env="BIG_KEY", timeout=1)
-        self.start(big_model=dict(big, price=dict(input=1, output=1)), local_cost_per_hour=3.6)
+        self.start(big_model=dict(big, price=dict(input=1, output=1)), local_cost_per_hour=0.36)
         self.assertEqual(self.status()["savings"]["says"], "Nothing saved yet. The big model answers all calls.")
         self.take_over()
         for i in range(3000, 3300):
             self.answer(self.word(i))
         self.wait(lambda: self.group()["checked_error"]["calls"] > 0)
+
+        def counted():
+            big = self.group()["big_model"]
+            return sum(big["models"].values()) + sum(big["errors"].values())
+        self.wait(lambda: counted() == len(self.big.seen))  # a check that still runs would change the numbers between two looks
         found = self.group()["savings"]
         money = found["money"]
         self.assertEqual((found["moved"], money["now_since"]), (self.group()["local"], self.group()["moves"][-1]["call"]))
         self.assertAlmostEqual(money["per_1000_before"], 1000 * 8 / 1e6)  # every big call has 7 + 1 tokens
         self.assertAlmostEqual(money["avoided"], found["moved"] * 8 / 1e6)
         self.assertAlmostEqual(money["checks"], self.group()["checked_error"]["calls"] * 8 / 1e6)
-        self.assertGreater(money["machine"], 0)  # a second costs $0.001 here
+        self.assertGreater(money["machine"], 0)  # a second costs $0.0001 here
         self.assertLess(money["per_1000_now"], money["per_1000_before"])
         self.assertEqual(self.status()["savings"]["moved"], found["moved"])
         self.stop()
-        self.start(big_model=dict(big, price=dict(input=1, output=1)), local_cost_per_hour=3.6)
+        self.start(big_model=dict(big, price=dict(input=1, output=1)), local_cost_per_hour=0.36)
         after = self.group()["savings"]
         self.assertIsNone(money.pop("saved_by_caching"))  # the price has no cache_read
         self.assertIsNone(after["money"].pop("saved_by_caching"))
