@@ -7,7 +7,7 @@ import ssl
 import time
 from urllib.parse import urlsplit
 
-from . import claude
+from . import claude, say
 
 PRIVATE = "x-promptjit-private"  # a call with this header is not logged
 # Headers that belong to one connection, that promptjit sets itself or that are meant for promptjit.
@@ -90,8 +90,8 @@ class Big:
         if reply.status == 200:
             self.cache.answered(key, started, False)
             if marked and self.cache.refused(key):
-                print("promptjit: a call to Claude failed in Anthropic's own format and worked as the app sent it. "
-                      "Calls with this system prompt are not cached until promptjit restarts", flush=True)
+                say("promptjit: a call to Claude failed in Anthropic's own format and worked as the app sent it. "
+                    "Calls with this system prompt are not cached until promptjit restarts")
         return reply
 
     def ask(self, request, headers):
