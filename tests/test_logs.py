@@ -321,7 +321,7 @@ class Checking(Files):
         text = "\n".join(self.report(lines))
         self.assertIn("Read 500 calls from 1 file: 430 from LiteLLM and 70 from a log of requests and replies.", text)
         self.assertRegex(text, r"\n +400 +400 +0 +\$4.00 +by hand +m: Sort the message.\n")
-        self.assertRegex(text, r"\n +60 +5 +0 +\$0.00 +not yet +n: Sort the message.\n")  # another model, so another group
+        self.assertRegex(text, r"\n +60 +5 +0 +unknown +not yet +n: Sort the message.\n")  # another model, so another group
         self.assertIn("Only the big model can answer 40 calls (8%): 30 use tools and 10 have no fixed prompt.", text)
         self.assertIn("Prompts that could train hold 80% of the calls and 93% of the spend.", text)
         self.assertRegex(text, r"\n +100% +100% to 100% +0.0% +400 +\$4.00 +m: Sort the message.\n")  # every answer is the same
