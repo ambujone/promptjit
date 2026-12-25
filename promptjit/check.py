@@ -220,7 +220,7 @@ def check(calls, broken, paths, price=None, out=print, days=None, left=None):
         out(f'To train a tiny AI on "{name(most, models)}" promptjit needs {LATEST - len(most["keys"]):,} more calls with new messages. Another number or name makes no new one.')
     if guessed:
         out(f"{count(guessed, 'call')} had no token counts in the log. {'Its' if guessed == 1 else 'Their'} tokens were counted from the text.")
-    moved = saved = 0.0
+    moved = saved = (0.0, 0.0, 0.0)
     if ready:
         moved, saved = show_forecast(ready[:TRIED], models, with_cost, out, made_up=paths == [SAMPLE])
     asked, unknown = days, "This log does not say how many days it holds"
@@ -276,7 +276,7 @@ def files(paths):
 def show_result(calls, moved, paid, saved, days, used, price, out):
     """Prints the figures that someone who pays the bill wants to see.
 
-    moved and saved: the calls that a tiny AI could take and their dollars. paid: the dollars of all calls or None if no cost is known.
+    moved and saved: the calls that a tiny AI could take and their dollars, each as (mean, low, high). paid: the dollars of all calls or None if no cost is known.
     days: the days that the log holds or None. used: how many calls had which price, as priced() names it. price: the one that the user gave.
     """
     def money(value):
@@ -284,19 +284,19 @@ def show_result(calls, moved, paid, saved, days, used, price, out):
         return (savings.dollars(value) if value < 100 else f"${value:,.0f}") + (" a year" if days else " for this log")
     time = "day" if days and days < 1.5 else f"{days:,.0f} days" if days else ""
     rows = [("calls", f"{calls:,}" + (f" in {time.replace('day', '1 day') if time == 'day' else time}" if days else "")),
-            ("a tiny AI could take", f"{moved:,.0f} ({share(moved, calls)})" if moved else "none that this check could find yet")]
+            ("a tiny AI could take", f"{moved[0]:,.0f} ({share(moved[0], calls)}{spread(moved, calls)})" if moved[0] else "none that this check could find yet")]
     if paid is not None:
         rows.append(("bill now", money(paid)))
-        less = saved * (1 - CHECK_RATE)
-        if less:
-            rows.append(("bill then", f"{money(paid - less)}, {share(less, paid)} less"))
+        less = [part * (1 - CHECK_RATE) for part in saved]
+        if less[0]:
+            rows.append(("bill then", f"{money(paid - less[0])}, {share(less[0], paid)} less{spread(less, paid)}"))
         rows += [("price" if i == 0 else "", text) for i, text in enumerate(price_lines(used, price))]
     out("The result:")
     for name, text in rows:
         out(f"  {name:<22}{text}")
-    if moved:
+    if moved[0]:
         out("  The share is a forecast from your old answers. promptjit tests a tiny AI on new calls before it takes any.")
-    if paid is not None and saved:
+    if paid is not None and saved[0]:
         out(f"  The bill then still pays the big model for {CHECK_RATE:.0%} of the moved calls to check the tiny AI. Your machine is not in it.")
     if paid is not None and days:
         out(f"  A year assumes that every day is like the {time} in this log.")
@@ -323,21 +323,24 @@ def price_lines(used, price):
 def show_forecast(groups, models, with_cost, out, made_up=False):
     """Prints how much of the busiest prompts a tiny AI could take, tried on old answers that it had not seen.
 
-    Returns (the calls, the dollars that they cost)."""
+    Returns the calls and the dollars that they cost, each as (mean, low, high)."""
     out("")
     out("How much of it could a tiny AI take? Trying it on your old answers. This can take a minute.")
     with concurrent.futures.ProcessPoolExecutor(TRIED) as pool:
         found = list(pool.map(forecast, [g["answers"] for g in groups]))
-    rows, saved = [["could take", "wrong", "tried on"] + ["spend"] * with_cost + ["prompt"]], [0.0, 0.0]
+    rows, saved = [["could take", "range", "wrong", "tried on"] + ["spend"] * with_cost + ["prompt"]], [[0.0] * 3, [0.0] * 3]
     for g, f in zip(groups, found):
         part = f["taken"] / f["asked"] if f else 0
-        saved = [saved[0] + part * (g["calls"] - g["missing"]), saved[1] + part * g["answered"]]
-        rows.append([share(f["taken"], f["asked"]) if f else "cannot tell", f"{100 * f['rate']:.1f}%" if part else "", f"{f['asked']:,}" if f else ""] +
+        for total, whole in zip(saved, (g["calls"] - g["missing"], g["answered"])):
+            for i, x in enumerate((part, f["low"], f["high"]) if f else ()):
+                total[i] += x * whole
+        rows.append([share(f["taken"], f["asked"]) if f else "cannot tell", f"{f['low']:.0%} to {f['high']:.0%}" if part else "", f"{100 * f['rate']:.1f}%" if part else "", f"{f['asked']:,}" if f else ""] +
                     [savings.dollars(part * g["answered"]) if f else ""] * with_cost + [name(g, models)])
     table(rows, out)
     if any(found):
         out(f"could take: the mean of many trials played on your old answers. A trial must prove that at most {LIMIT:.0%} are wrong and one that "
             "fails takes 0%.")
+        out("range: how far the trials were apart when other answers were kept aside. A wide one says that luck decides, so more answers help.")
         out("wrong: how often its answer was not the one in your log.")
         show_differ([(f"{count(len(f['differ']), 'message')} of {f['asked']:,}: {name(g, models)}", f["differ"])
                      for g, f in zip(groups, found) if f and f["differ"]], made_up, out)
@@ -356,6 +359,12 @@ def show_forecast(groups, models, with_cost, out, made_up=False):
     out("A simple word model learned this on your computer. It is a forecast and no proof. "
         "promptjit tests a tiny AI on new calls and the big model answers every call until it passes.")
     return saved
+
+
+def spread(parts, whole):
+    """The range of a forecast in percent, or nothing when it is a single number. parts: (mean, low, high)."""
+    low, high = (share(part, whole) for part in parts[1:])
+    return "" if low == high else f", range {low} to {high}"
 
 
 def show_differ(rows, made_up, out):
