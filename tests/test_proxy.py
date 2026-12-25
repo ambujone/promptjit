@@ -1897,7 +1897,7 @@ class FullDisk(unittest.TestCase):
 
     def test_the_connection_stays_open_when_the_log_fails(self):
         class Store:
-            groups = imported_groups = latest_requests = dict
+            groups = imported_groups = latest_requests = totals = dict
             imported = staticmethod(lambda group=None: [])
             def call(self, *args, **more):
                 raise sqlite3.OperationalError("disk is full")
