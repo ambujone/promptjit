@@ -78,10 +78,10 @@ class Retention(unittest.TestCase):
         self.log("g1", "oldimported", 10, "imported")
         self.log("g1", "newmessage")
         store = Store(self.state)
-        before = store.totals("g1")
+        before = store.totals()["g1"]
         self.assertEqual(store.forget(time.time() - 5 * DAY), 2)
         self.assertEqual(store.forget(time.time() - 5 * DAY), 0)
-        self.assertEqual(store.totals("g1"), before)
+        self.assertEqual(store.totals()["g1"], before)
         self.assertEqual([r for _, r, _ in store.answers("g1")], [request("newmessage")])
         self.assertEqual((list(store.imported()), store.marks()), ([], {"imported mark"}))
         store.close()
@@ -94,7 +94,7 @@ class Retention(unittest.TestCase):
         self.log("g2", "secondone")
         store = Store(self.state)
         self.assertEqual(store.delete(["g1"]), 1)
-        self.assertEqual((set(store.groups()), store.points("g1", 10), store.totals("g1")["big_calls"]), ({"g2"}, [], 0))
+        self.assertEqual((set(store.groups()), store.points("g1", 10), set(store.totals())), ({"g2"}, [], {"g2"}))
         self.assertEqual(store.delete(), 1)
         self.assertEqual(store.groups(), {})
         store.close()
@@ -227,7 +227,7 @@ class Retention(unittest.TestCase):
         self.log("g1", "Zoe Quill from an old log", served="imported")
         self.log("g1", "somebody else")
         store = Store(self.state)
-        before = store.totals("g1")
+        before = store.totals()["g1"]
         for request_text, answer in ((request("no name"), '{"name": "Zoe\\u0020Quill"}'), (request('{"name": "Zo\\u0065 Quill"}'), "x")):
             store.call("g1", "0123456789ab", "big", "m", 200, request_text, answer, None, (7, 1, 0))
         checked = store.call("g1", "k", "local", "m", 200, request("no name here"), "x")
@@ -245,7 +245,7 @@ class Retention(unittest.TestCase):
         self.assertEqual((state["trained"], state["group"]["phase"], state["shapes"], state["before_wait"]), (None, "waiting", ["line"], 0))
         self.assertEqual((state["versions"][0]["status"], state["versions"][0]["answers"]), ("deleted", None))
         store = Store(self.state)
-        self.assertEqual(store.totals("g1")["big_calls"], before["big_calls"] + 2)  # the counts stay
+        self.assertEqual(store.totals()["g1"]["big_calls"], before["big_calls"] + 2)  # the counts stay
         store.close()
         path = os.path.join(self.state, "audit.jsonl")
         self.assertEqual(verify(path)[2], [])
@@ -296,7 +296,7 @@ class Retention(unittest.TestCase):
         said = self.delete("--person", "mu\u0308ller", "--yes")  # the same letter, written as two
         self.assertIn("1 system prompt holds it too. 2 calls with such a prompt will be deleted", said)
         store = Store(self.state)
-        self.assertEqual((set(store.groups()), store.totals("g2")["big_calls"], store.totals("g1")["big_calls"]), ({"g1"}, 0, 1))
+        self.assertEqual((set(store.groups()), set(store.totals()), store.totals()["g1"]["big_calls"]), ({"g1"}, {"g1"}, 1))
         store.close()
 
     def prompt(self, group, system):

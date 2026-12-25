@@ -9,7 +9,7 @@ import time
 
 from . import prompts
 from .erase import text_of
-from .savings import COUNTS, price_of
+from .savings import COUNTS, EMPTY, price_of
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS calls (id INTEGER PRIMARY KEY, time REAL, grp TEXT, key TEXT, served TEXT, model TEXT,
@@ -111,8 +111,8 @@ class Store:
         """Adds the time that the small model spent on a call after it was logged."""
         self.db.execute("UPDATE calls SET local_seconds = coalesce(local_seconds, 0) + ? WHERE id = ?", (seconds, call))
 
-    def totals(self, group):
-        """What the group's calls used so far, in the form of savings.EMPTY."""
+    def totals(self, since=0):
+        """{group: what its calls used from a time on} in the form of savings.EMPTY, from one read of the log for each kind of call."""
         def sums(table):
             """In the order of savings.COUNTS."""
             total = lambda column: f"coalesce(sum({table}.{column}), 0)"
@@ -120,14 +120,18 @@ class Store:
             return ", ".join(["count(*)", total("prompt_tokens"), total("completion_tokens"), total("guessed"), f"coalesce(sum({table}.cost), 0.0)",
                               f"count({table}.cost)", rest("prompt_tokens"), rest("completion_tokens"), total("cache_read"), total("cache_write"),
                               rest("cache_read"), rest("cache_write")])
-        big = self.db.execute(f"SELECT {sums('calls')} FROM calls WHERE grp = ? AND served = 'big' AND prompt_tokens IS NOT NULL",
-                              (group,)).fetchone()
-        local = self.db.execute("SELECT coalesce(sum(served = 'local'), 0), coalesce(sum(local_seconds), 0), "
-                                "coalesce(sum(CASE WHEN served = 'local' THEN cache_read END), 0) FROM calls WHERE grp = ?", (group,)).fetchone()
-        checks = self.db.execute(f"SELECT {sums('checks')} FROM checks JOIN calls ON calls.id = checks.call "
-                                 "WHERE grp = ? AND served = 'local' AND checks.prompt_tokens IS NOT NULL", (group,)).fetchone()
-        return dict(local_calls=local[0], local_seconds=local[1], local_read=local[2], **{f"big_{k}": v for k, v in zip(COUNTS, big)},
-                    **{f"check_{k}": v for k, v in zip(COUNTS, checks)})
+        big = self.db.execute(f"SELECT grp, {sums('calls')} FROM calls WHERE time >= ? AND served = 'big' AND prompt_tokens IS NOT NULL GROUP BY grp",
+                              (since,))
+        local = self.db.execute("SELECT grp, coalesce(sum(served = 'local'), 0), coalesce(sum(local_seconds), 0), "
+                                "coalesce(sum(CASE WHEN served = 'local' THEN cache_read END), 0) FROM calls WHERE time >= ? GROUP BY grp", (since,))
+        checks = self.db.execute(f"SELECT grp, {sums('checks')} FROM checks JOIN calls ON calls.id = checks.call "
+                                 "WHERE calls.time >= ? AND served = 'local' AND checks.prompt_tokens IS NOT NULL GROUP BY grp", (since,))
+        found = {}
+        for names, rows in ((("local_calls", "local_seconds", "local_read"), local), ([f"big_{k}" for k in COUNTS], big),
+                            ([f"check_{k}" for k in COUNTS], checks)):
+            for group, *values in rows:
+                found.setdefault(group, dict(EMPTY)).update(zip(names, values))
+        return found
 
     def spent_since(self, since, price):
         """The dollars paid to the big model since a time: the cost that its API reported, or else the tokens at the price."""
