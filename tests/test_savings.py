@@ -35,7 +35,7 @@ class Totals(unittest.TestCase):
             local = store.call("g", "k", "local", "m", 200, request("y"), "z", tokens=(5, 1, 0))
             for cost in (None, 0.125):
                 store.check(local, "a", "b", 0.1, 1, (4, 3, 1), cost)
-            self.assertEqual(store.totals("g"), dict(savings.EMPTY, big_calls=2, big_in=20, big_out=4, big_cost=0.25, big_costed=1, big_rest_in=10,
+            self.assertEqual(store.totals()["g"], dict(savings.EMPTY, big_calls=2, big_in=20, big_out=4, big_cost=0.25, big_costed=1, big_rest_in=10,
                                                      big_rest_out=2, local_calls=1, local_seconds=1.25, check_calls=2, check_in=8, check_out=6,
                                                      check_guessed=2, check_cost=0.125, check_costed=1, check_rest_in=4, check_rest_out=3))
             store.close()
@@ -188,12 +188,12 @@ class CachedTokens(unittest.TestCase):
             store.call("g", "k", "big", "m", 200, "{}", "a", tokens=(1000, 10, 0))
             local = store.call("g", "k", "local", "m", 200, "{}", "a", tokens=(5, 1, 0))
             store.check(local, "a", "a", 0.1, 0, (1000, 10, 0))
-            totals = store.totals("g")
+            totals = store.totals()["g"]
             self.assertEqual({k: totals[k] for k in ("local_calls", "local_read", "big_in", "big_read", "check_rest_in", "check_rest_written")},
                              dict(local_calls=1, local_read=0, big_in=1000, big_read=0, check_rest_in=1000, check_rest_written=0))
             self.assertAlmostEqual(store.spent_since(0, CACHED), 2 * (4000 + 200) / 1e6)
             store.call("g", "k", "big", "m", 200, "{}", "a", tokens=(1000, 10, 0), cached=(800, 0))
-            self.assertEqual(store.totals("g")["big_rest_read"], 800)
+            self.assertEqual(store.totals()["g"]["big_rest_read"], 800)
             store.close()
 
 

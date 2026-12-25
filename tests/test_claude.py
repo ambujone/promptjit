@@ -411,7 +411,7 @@ class Running(unittest.TestCase):
         self.assertAlmostEqual(found["money"]["avoided"], read)
         self.assertAlmostEqual(found["money"]["saved"], 0)
         self.assertAlmostEqual(found["money"]["saved_by_caching"], (2 * FIXED * 3.8 - FIXED) / 1e6)
-        totals = self.proxy.store.totals(entry_name(self.proxy))
+        totals = self.proxy.store.totals()[entry_name(self.proxy)]
         self.assertEqual(totals, entry.costs)
         self.stop()
         self.start(groups=[dict(name="sorting", match="Sort the", model="model")], hot_after=1000)  # the same after a restart
