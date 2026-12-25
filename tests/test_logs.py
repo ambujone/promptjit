@@ -301,10 +301,10 @@ class Reading(Files):
 
 
 class Checking(Files):
-    def report(self, lines, price=None, days=None):
+    def report(self, lines, price=None, days=None, own=None):
         path = self.write("calls.jsonl", lines)
         printed, broken = [], []
-        check(read([path], broken), broken, [path], price, printed.append, days)
+        check(read([path], broken), broken, [path], price, printed.append, days, own=own)
         return printed
 
     def test_one_strange_line_does_not_stop_the_report(self):
@@ -348,7 +348,16 @@ class Checking(Files):
         rows = [dict(chat("x", model=model), usage=usage) for model in ("llama-9", "llama-9", "my-model")]
         text = self.report(rows + [dict(chat("x", model="gpt-4o"), usage=dict(prompt_tokens=100_000, completion_tokens=0))])
         self.assertIn("  bill now              $0.25 for this log", text)  # of gpt-4o alone
-        self.assertIn("  promptjit knows no list price for llama-9 (2 calls) and my-model (1 call) and does not guess one. Give your own with --price.", text)
+        self.assertIn("  promptjit knows no list price for llama-9 (2 calls) and my-model (1 call) and does not guess one.", text)
+        self.assertEqual(text[text.index(next(line for line in text if "no list price" in line)) + 1],
+                         "  To add one give your own price for one million tokens in and out: --price llama-9 2.50 10")
+        self.assertRegex("\n".join(text), r"\n +2 +1 +2.0M +unknown +not yet +llama-9: Sort")
+        more = self.report(rows + [dict(chat("x", model="gpt-4o"), usage=dict(prompt_tokens=100_000, completion_tokens=0))],
+                           own={"llama-9": dict(input=3, output=1), "my-model": dict(input=1, output=1)})
+        self.assertIn("  bill now              $7.25 for this log", more)  # the others keep the list price
+        self.assertIn("  price                 yours of llama-9 for 2 calls: $3.00 in and $1.00 out for one million tokens", more)
+        self.assertIn("--price llama-9 3 1 --price my-model 1 1 --days 30 ", "".join(more))
+        self.assertNotIn("knows no list price", "".join(more))
         self.assertNotIn("knows no list price", "".join(self.report(rows, price=dict(input=1, output=1))))
 
     def test_the_last_lines_say_what_moves_in_a_year(self):
@@ -365,7 +374,7 @@ class Checking(Files):
             "  bill now              $73.00 a year",  # $4 in 20 days
             "  bill then             $7.30 a year, 90% less",
             "  price                 the cost in your log for 400 calls",
-            "  The share is a forecast from your old answers. promptjit tests a tiny AI on new calls before it takes any.",
+            "  The share is a forecast for the prompts tried above and all others count as zero. promptjit tests a tiny AI on new calls before it takes any.",
             "  The bill then still pays the big model for 10% of the moved calls to check the tiny AI. Your machine is not in it.",
             "  A year assumes that every day is like the 20 days in this log."])
         self.assertEqual([line.replace(self.folder.name + os.sep, "") for line in text[-2:]],
@@ -375,7 +384,7 @@ class Checking(Files):
         self.assertIn("like the 20 days in this log.", result(text)[-1])
         text = self.report(calls(0.5) + [chat("x")])  # half a day says little about a year
         self.assertEqual(result(text)[2:4], ["  bill now              $4.00 for this log", "  bill then             $0.40 for this log, 90% less"])
-        self.assertEqual(result(text)[-1], "  1 call had no cost and is not in the bill.")
+        self.assertEqual(result(text)[-1], "  The bill holds 400 of the 401 calls. For the other one no cost is known.")
         at = text.index("This log holds less than a day, so there is no sum for a year. Run it again with your number of days in place of 30:")
         self.assertRegex(text[at + 1], r"^  python3 -m promptjit check --days 30 \S+calls.jsonl$")
         text = self.report(calls(0.5, tools=[{}]), days=2)
@@ -665,13 +674,14 @@ class Command(Files):
     def test_a_price_needs_two_numbers(self):
         self.assertIn("such as --price 2.50 10", self.fails("--price", "2.50", "calls.jsonl"))
         self.assertIn("such as --price 2.50 10", self.fails("calls.jsonl", "--price", "2.50"))
+        self.assertIn("such as --price my-model 2.50 10", self.fails("--price", "my-model", "2.50"))
 
     def test_days_needs_a_number(self):
         for args in (["--days"], ["--days", "x", "calls.jsonl"], ["calls.jsonl", "--days", "0"]):
             self.assertIn("such as --days 30", self.fails(*args))
         done = subprocess.run([sys.executable, "-m", "promptjit", "check", "--price", "2.50", "10", "--sample", "--days", "30"], cwd=HERE,
                               capture_output=True, text=True)
-        self.assertRegex(done.stdout, r"\n  bill now +\$1.39 a year\n  bill then +\$0.\d\d a year, \d\d% less\n", done.stderr)
+        self.assertRegex(done.stdout, r"\n  bill now +\$1.39 a year\n  bill then +\$0.\d\d a year, \d\d% less, range \d+% to \d\d%\n", done.stderr)
 
     def test_the_price_may_come_after_the_file(self):
         path = self.write("calls.jsonl", [EXAMPLE + "\n"] * 2)

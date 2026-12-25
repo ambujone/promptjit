@@ -4,7 +4,7 @@
        python3 -m promptjit [config.json] import RECORDS --question COLUMN --answer COLUMN [--group GROUP | --system FILE]
        python3 -m promptjit config.json delete --all | delete [--group GROUP] [--before YYYY-MM-DD]
        python3 -m promptjit config.json delete --person TEXT [--yes]
-       python3 -m promptjit check [--price IN OUT] [--days N] FILE... | --sample | RECORDS --question COLUMN --answer COLUMN
+       python3 -m promptjit check [--price [MODEL] IN OUT] [--days N] FILE... | --sample | RECORDS --question COLUMN --answer COLUMN
        python3 -m promptjit new ADDRESS MODEL
        python3 -m promptjit server-check ADDRESS MODEL
        python3 -m promptjit demo [PORT]
@@ -71,6 +71,13 @@ def limit_of(value):
     if not 0.01 <= value <= 0.2:
         raise ValueError("limit must be from 0.01 to 0.2")
     return value
+
+
+def number(text):
+    try:
+        return math.isfinite(float(text))
+    except ValueError:
+        return False
 
 
 def money(value, what):
@@ -632,20 +639,29 @@ def say_if_large(paths):
 
 
 def check_logs(args):
-    """check [--price IN OUT] [--days N] FILE... or --sample: IN and OUT are the dollars for one million tokens, N the days that the log holds.
+    """check [--price [MODEL] IN OUT] [--days N] FILE... or --sample: IN and OUT are the dollars for one million tokens of all models or of
+    MODEL, N the days that the log holds.
 
     check RECORDS --question COLUMN --answer COLUMN tries the user's own records.
     """
     if {"--question", "--answer"} & set(args):
         return check_records(args)
     price = days = None
-    if "--price" in args:
+    own = {}
+    while "--price" in args:
         at = args.index("--price")
+        given = args[at + 1:at + 4]
         try:
-            price = dict(input=float(args[at + 1]), output=float(args[at + 2]))
+            named = not number(given[0])
+            found = {k: money(float(v), "--price") for k, v in zip(("input", "output"), (given[named], given[named + 1]))}
         except (IndexError, ValueError):
-            raise ValueError("--price needs two numbers, the dollars for one million tokens in and out, such as --price 2.50 10") from None
-        price, args = {k: money(v, "--price") for k, v in price.items()}, args[:at] + args[at + 3:]
+            raise ValueError("--price needs two numbers, the dollars for one million tokens in and out, such as --price 2.50 10. "
+                             "For one model give its name first, such as --price my-model 2.50 10") from None
+        if named:
+            own[given[0]] = found
+        else:
+            price = found
+        args = args[:at] + args[at + 3 + named:]
     if "--days" in args:
         at = args.index("--days")
         try:
@@ -666,7 +682,7 @@ def check_logs(args):
         raise ValueError(f"give a file with old calls, such as: {COMMAND} check calls.jsonl. Or try made-up calls: {COMMAND} check --sample")
     broken, left = [], collections.Counter()
     say_if_large(args)
-    check.check(read(args, broken, left), broken, args, price, days=days, left=left)
+    check.check(read(args, broken, left), broken, args, price, days=days, left=left, own=own)
 
 
 def check_records(args):
