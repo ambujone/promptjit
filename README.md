@@ -305,9 +305,9 @@ That is a made-up log to show the output.
 **Who is right?** In a terminal `check` also shows messages where the tiny AI was sure and your log says something else, at most three for each prompt. Sometimes the big AI was wrong. This one is from `promptjit check --sample`:
 
 ```
-  3 messages of 320: Is this product review positive, negative or mixed? Reply wi...
+  6 messages of 320: Is this product review positive, negative or mixed? Reply wi...
     in your log   tiny AI  message
-          mixed  positive  To be fair, the backpack as a gift: better than i hoped.
+       positive  negative  No doubt, the travel mug as a gift: a waste of money.
 ```
 
 It takes out what the [redaction](#what-promptjit-keeps) finds, but names stay in. When you save the output to a file or pipe it these messages are left out, so you can send the file to a colleague. It still holds the first 60 characters of each prompt. With Docker add `-t` after `docker run` to see the messages.
