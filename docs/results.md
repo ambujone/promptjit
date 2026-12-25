@@ -181,3 +181,27 @@ What this does not show:
 - When a fifth of the kinds got new answers it took 278 calls in the middle case on bank mail and 1,855 at the 95% point. The old rule took 353 and 2,005.
 - The messages of the replays come again and again, because the data has only about 13,000 of them.
 - If the big AI answers differently for a short time only the calls now move back more often than before.
+
+## Errors for each label
+
+The limit holds for the whole prompt. It says nothing about one label. On 2026-12-25 promptjit got four public sorting jobs with a rare label in random orders with `"train": {}` and a limit of 5%. The label of the data stands for the big model. The numbers count from the first takeover on.
+
+| the work | orders | rare label and its share | wrong of all that the word model answered | messages with the rare label that the app got a wrong answer for |
+|---|---|---|---|---|
+| [text messages](https://archive.ics.uci.edu/dataset/228/sms+spam+collection) | 5 | spam, 13.4% | 315 of 22,810 (1.4%) | 277 of 3,332 (8.3%) |
+| [tweets](https://github.com/t-davidson/hate-speech-and-offensive-language) | 5 | hate, 5.8% | 1,058 of 38,126 (2.8%) | 808 of 5,522 (14.6%) |
+| [comments on Wikipedia](https://huggingface.co/datasets/thesofakillers/jigsaw-toxic-comment-classification-challenge) | 3 | threat, 0.3% | 576 of 27,346 (2.1%) | 16 of 161 (9.9%) |
+| [feelings](https://huggingface.co/datasets/dair-ai/emotion) | 3 | surprise, 3.6% | 109 of 3,159 (3.5%) | 8 of 357 (2.2%) |
+
+- The word model answered 846 of the tweets with hate and 808 of those answers were wrong. The big model answered the others.
+- The checks do not see it. After one run on text messages 3 of the last 309 checks were wrong and `/status` said 1.0%.
+- To show that one label is wrong at most 5% of the time takes 59 checked messages with that label and no error among them (95%). With one error it takes 93. The four looks of the trial raise it from 59 to 86. A label with a share of 1% then needs about 8,600 messages and the trial ends after 1,200.
+- A limit of 2% gave 4.6% to 5.0% wrong for spam in three orders. On tweets no word model took over at 2% and with 1% none did on either job.
+
+What this does not show:
+
+- These are word models. No model that frugl trained was tried.
+- The labels came from people and people do not always agree on hate. A real big model gives other labels.
+- On feelings a word model took over in one of the three orders.
+
+[`tests/measure_labels.py`](../tests/measure_labels.py) makes these numbers from files with one message and its label on each line. The comments have four labels: threat, then hate (`identity_hate`), then toxic for the other marks and ok for none. Each comment was cut after 2,000 characters and each order has 20,000 of them.
