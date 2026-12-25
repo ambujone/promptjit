@@ -22,6 +22,7 @@ LEAST, MOST = 300, 5000   # separate messages: fewer say too little and more tak
 HELD = 1000               # answers kept aside at most, one in five
 TRIALS = 20               # times that the trial is played with the answers that one word model has not seen
 MODELS, READ = (5, 20), 10000  # so many word models learn from other parts of the answers, fewer of a long log. READ is the messages that all read
+MISS = 0.16               # the usual miss, see tests/measure_jobs.py. The range is never narrower than the share plus and minus this
 WORKERS = 6               # word models that train at once
 MISSED, MISSED_LEAST = 0.2, 3  # an answer is missed when more than this share of it is wrong, this many calls or more in a trial on average
 REPEATS = 10              # a label comes this often on average, or the answers are no labels
@@ -103,6 +104,7 @@ def forecasts(prompts):
     single trial ends is often luck and so is which answers are kept aside. So several word models learn, each without another part of the
     answers, and each has TRIALS in other orders. One that fails takes nothing. The order of the log does not count.
     low, high: the share that the word models took, from the lowest to the highest. Of ten or more the most extreme tenth on each side is out.
+    It is at least as wide as the usual miss on public jobs, because the forecast looks surer than it is.
     differ: (message, answer, guess) where it was sure in such a trial and the old answer is another one, the surest first.
     missed: (answer, share) of those that it often gets wrong when it is sure. When one is rare the error of all calls hides that.
     """
@@ -162,8 +164,9 @@ def outcome(answers, played):
             differ[key] = min(differ.get(key, row), row)
     shares = sorted(len(some) / TRIALS / rest for rest, _, some, _ in played)
     share, out = sum(shares) / len(shares), len(shares) // 10
+    wide = MISS if share >= 0.01 else 0
     of, wrong = collections.Counter(answer for answer, _ in sure), collections.Counter(answer for answer, wrong in sure if wrong)
     missed = [(answer, n / of[answer]) for answer, n in wrong.most_common() if n > MISSED * of[answer] and n >= MISSED_LEAST * passed]
     tried = 5 * min(HELD, min(len(answers), MOST) // 5)  # each was kept aside once or more
-    return dict(asked=tried, taken=round(tried * share), low=shares[out], high=shares[-1 - out], rate=sum(wrong.values()) / max(1, len(sure)),
+    return dict(asked=tried, taken=round(tried * share), low=max(0, min(shares[out], share - wide)), high=min(1, max(shares[-1 - out], share + wide)), rate=sum(wrong.values()) / max(1, len(sure)),
                 differ=[row for _, row in sorted(differ.values())], missed=missed)
