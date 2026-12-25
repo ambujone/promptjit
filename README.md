@@ -1,6 +1,6 @@
 # <img src="https://raw.githubusercontent.com/ambujone/promptjit/main/docs/favicon.svg" height="48" align="absmiddle" alt=""> promptjit
 
-### Build a tiny AI that you own
+### Build an AI that you own
 
 It learns from the work that you repeat and runs on your computer. No bill for each call. No company can switch it off. The hard tasks can still go to the big AI that you already use.
 
