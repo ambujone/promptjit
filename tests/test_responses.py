@@ -202,8 +202,12 @@ class OverHttp(ProxyTest):
             status, _, body = self.send(call(**lost))
             self.assertEqual((status, json.loads(body)["error"]["code"]), (400, "previous_response_not_found"))
         for path in ("/v1/responses/", "/v1/responses/compact", "/v1/%72esponses"):
-            status, _, body = self.http("POST", path, json.dumps(call(previous_response_id="resp_promptjit-1")))
-            self.assertEqual((status, json.loads(body)["error"]["code"]), (400, "previous_response_not_found"))
+            for lost in ("resp_promptjit-1", "x_resp_promptjit-1", "promptjit-1", replies[0]["id"]):
+                for more in (dict(previous_response_id=lost), dict(input=[dict(REFERENCE, id=lost)])):
+                    status, _, body = self.http("POST", path, json.dumps(call(**more)))
+                    self.assertEqual((status, json.loads(body)["error"]["code"]), (400, "previous_response_not_found"))
+        for method in ("GET", "DELETE"):
+            self.assertEqual(self.http(method, "/v1/responses/" + replies[0]["id"])[0], 400)
         self.assertEqual(len(self.big.seen), seen)
         self.send(call(previous_response_id=replies[0]["id"], input=dict(role="user", content="more")))  # no list, so the big model says what is wrong
         self.assertEqual(json.loads(self.big.seen[-1][2])["input"][-1], dict(role="user", content="more"))
