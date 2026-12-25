@@ -24,7 +24,7 @@ promptjit keeps everything in one folder on your disk. It is `~/.promptjit` unle
 
 promptjit creates the folder so that only your user can open it and the log so that only your user can read it. If the folder exists already promptjit does not change who can open it.
 
-Your API key for the big model is never written to the folder. promptjit reads it from the environment variable in `key_env` or from `key_file`. It sends it only to the big model. The programs that it starts to train and run small models do not get it.
+Your API key for the big model is never written to the folder. promptjit reads it from the environment variable in `key_env` or from `key_file`. It sends it only to the big model and to the address that you give to `server-check`. The programs that it starts to train and run small models do not get it.
 
 Team keys are in the file that `team_keys` names. promptjit does not copy them to its folder and keeps only a hash of each in memory. It does not check who can read that file.
 
@@ -57,6 +57,8 @@ A text under 3 characters is refused. The command does not reach:
 - The calls that promptjit passes on to the big model at `base_url`. Your key and the other headers that your app sent go with them. With `plain_marks` the names of special tokens in a message get a space, so the call differs from the app's there. A team key does not. The fixed `headers` of `big_model` go with every call, also the checks, and win over the same header of the app. No key belongs in them and promptjit refuses `Authorization` there.
 - When the big model is `api.anthropic.com` a call may go there in Anthropic's own format with a mark that asks Claude to cache the system prompt. It holds the same text as the app's call and the same key. Anthropic keeps the cached prompt [for at least 5 minutes after its last use](https://platform.claude.com/docs/en/build-with-claude/prompt-caching#data-retention) and only in memory. If this form does not work the app's call goes out too. A private call is never sent this way. To know which system prompts repeat promptjit keeps a hash of each in memory.
 - About 10% of the answers of the small model, as a copy of the app's call to the big model to check them. It is 3% once these checks prove that the error is under your limit. After a wrong answer the next 5 are checked and after two close together the next 20. Once the error is proved the next 5 are also checked when the two models begin to differ more often on the unsure calls.
+
+- `promptjit server-check ADDRESS MODEL`, when you run it, sends short made-up texts to the address that you type. The key in `BIG_MODEL_API_KEY` goes with them if it is set.
 
 Nothing else. promptjit sends no usage data and does not look for updates. The small model runs on this machine through `frugl serve`, which listens on 127.0.0.1 only. A word model runs inside promptjit. Its training gets the messages through a pipe and writes no copy of them to the disk. Training runs on this machine too. Without a `train` part in the config promptjit trains nothing. A small model that it trained before goes on until you [stop it](README.md#questions-before-a-pilot). The dashboard links to the promptjit and frugl web pages but loads nothing from them.
 

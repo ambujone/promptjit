@@ -4,9 +4,11 @@ import http.client
 import http.server
 import io
 import json
+import os
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 from promptjit.__main__ import build, server_check
 from promptjit.marks import plain
@@ -95,6 +97,34 @@ class Marks(unittest.TestCase):
         big.server_close()
         with self.assertRaisesRegex(ValueError, "no server answers"):
             run(address, "big")
+
+    def test_server_check_sends_the_key_to_no_other_address(self):
+        class Elsewhere(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_GET(self):
+                self.server.seen.append(self.path)
+                self.send_response(302)
+                self.send_header("Location", f"http://127.0.0.1:{other.server_port}/")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            def do_POST(self):
+                self.rfile.read(int(self.headers["Content-Length"]))
+                self.do_GET()
+        first, other = (http.server.ThreadingHTTPServer(("127.0.0.1", 0), Elsewhere) for _ in range(2))
+        for server in (first, other):
+            server.seen = []
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+        proxied = dict(http_proxy=f"http://127.0.0.1:{other.server_port}", no_proxy="")
+        for environment in (dict(http_proxy="", no_proxy="*"), proxied):
+            with mock.patch.dict(os.environ, environment), self.assertRaisesRegex(ValueError, "the server answered with error 302"):
+                run(f"http://127.0.0.1:{first.server_port}/v1", "big", "secret-key")
+        for server in (first, other):
+            server.shutdown()
+            server.server_close()
+        self.assertEqual((len(first.seen), other.seen), (2, []))
 
     def test_verdicts(self):
         self.assertEqual([verdict(*x) for x in ((1, 6), (0, 6), (6, 6), (None, 6), (1, None), (1, 2), (2, 2))],

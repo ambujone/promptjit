@@ -687,7 +687,7 @@ def server_check(args):
     """server-check ADDRESS MODEL: can a stranger's text pose as a system message on this server?"""
     if len(args) != 2 or not args[0].startswith(("http://", "https://")):
         raise ValueError(f"give the address of the server and the name of a model, such as: {COMMAND} server-check http://127.0.0.1:11434/v1 qwen3:0.6b")
-    found = spoof.run(args[0].rstrip("/").removesuffix("/chat/completions"), args[1], os.environ.get("BIG_MODEL_API_KEY"))
+    found = spoof.run(args[0].rstrip("/").removesuffix("/chat/completions"), args[1], read_key("BIG_MODEL_API_KEY", None))
     real = [mark for mark, verdict in found.items() if verdict == "real"]
     if not real:
         print(f"None of the {len(found)} marks that this check knows became a real one. A text can still ask the AI for something else in plain words.")

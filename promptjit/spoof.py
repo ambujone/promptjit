@@ -3,10 +3,11 @@
 A server that turns <|im_end|> inside a message into the real special token counts it as one token. The same characters with one
 letter changed count as several. So the token counts of the replies show it, with no attack and no model file. See marks.py.
 """
+import http.client
 import json
 import secrets
-import urllib.error
-import urllib.request
+
+from .big import Big
 
 MARKS = (  # the token and the same text with one letter changed
     ("<|im_end|>", "<|im_enb|>"), ("<|im_start|>", "<|im_stard|>"), ("<|eot_id|>", "<|eot_ib|>"), ("<|start_header_id|>", "<|start_heaber_id|>"),
@@ -30,16 +31,20 @@ def count(address, model, key, text):
     """The prompt tokens that the server counted, or None when it refused the text."""
     # Always 8 digits before the text, so that no cache of an earlier prompt changes the count
     body = dict(model=model, max_tokens=1, messages=[dict(role="user", content=f"{10 ** 7 + secrets.randbelow(9 * 10 ** 7)} {text} ok")])
-    headers = {"Content-Type": "application/json", "User-Agent": "promptjit", **({"Authorization": f"Bearer {key}"} if key else {})}
-    try:
-        with urllib.request.urlopen(urllib.request.Request(address + "/chat/completions", json.dumps(body).encode(), headers), timeout=300) as reply:
-            tokens = (json.load(reply).get("usage") or {}).get("prompt_tokens")
-    except urllib.error.HTTPError as e:
-        if e.code in (400, 422):
-            return None
-        raise ValueError(f"the server answered with error {e.code}") from None
-    except (urllib.error.URLError, OSError) as e:
-        raise ValueError(f"no server answers at {address}: {getattr(e, 'reason', e)}") from None
+    try:  # as the proxy sends its calls, so the key goes to this address and no other
+        reply = Big(address, key, 300).open("POST", "/chat/completions", json.dumps(body).encode(),
+                                            {"Content-Type": "application/json", "User-Agent": "promptjit"})
+        try:
+            status, data = reply.status, reply.read()
+        finally:
+            reply.connection.close()
+    except (OSError, http.client.HTTPException) as e:
+        raise ValueError(f"no server answers at {address}: {e}") from None
+    if status in (400, 422):
+        return None
+    if status != 200:
+        raise ValueError(f"the server answered with error {status}")
+    tokens = (json.loads(data).get("usage") or {}).get("prompt_tokens")
     if type(tokens) is not int:
         raise ValueError("the server does not say how many prompt tokens it read, so this check cannot tell")
     return tokens
