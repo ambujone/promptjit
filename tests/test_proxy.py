@@ -246,6 +246,12 @@ class ProxyTest(unittest.TestCase):
 
 
 class Passing(ProxyTest):
+    def test_what_a_crash_left_of_a_training_goes_also_without_train(self):
+        left = os.path.join(self.folder.name, "state", "training")
+        os.makedirs(left)
+        self.start()
+        self.assertFalse(os.path.exists(left))
+
     def test_a_request_with_an_unclear_end_is_refused_and_not_read_as_two(self):
         self.start()
         second = b"GET /status HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n"

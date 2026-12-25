@@ -35,7 +35,7 @@ from .logs import Call, plain, read
 from .proxy import Proxy, Settings, serve
 from .redact import Redactor, read_patterns
 from .store import Store
-from .train import AFTER, LATEST, Trainer
+from .train import AFTER, LATEST, Trainer, clean
 from .words import WordModel, WordTrainer
 
 KEYS = {"port", "state_dir", "big_model", "frugl", "frugl_args", "local_timeout", "hot_after", "limit", "groups", "train", "local_cost_per_hour",
@@ -237,6 +237,7 @@ def build(config, folder, admins=(), base=None):
     except ValueError as e:
         raise ValueError(f'{e}. Stop it first or set "state_dir" in this config to another folder') from None
     stop_leftovers(state_dir)
+    clean(state_dir)  # it holds prompts, so it goes also when this config trains nothing
     for group in config.get("groups", []):
         known(group, GROUP_KEYS, "a group")
         check, model = check_of(group, folder), group.get("model")

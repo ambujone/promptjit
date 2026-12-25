@@ -80,6 +80,12 @@ def with_budget(args):
     return [*args, "--budget", f"{memory // 2 ** 31}GiB"]
 
 
+def clean(state_dir):
+    """Removes what a training leaves behind, also after a crash. The checkpoint alone is twice the model's size."""
+    for folder in [os.path.join(state_dir, "training")] + glob.glob(os.path.join(glob.escape(state_dir), "models", "*.part")):
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 class Trainer:
     """Runs one training at a time. Every model gets a folder of its own in state_dir/models."""
 
@@ -87,15 +93,9 @@ class Trainer:
         self.frugl, self.base, self.args = os.path.expanduser(frugl), base, with_budget(args)
         self.env = {k: v for k, v in os.environ.items() if k not in hide_env}
         self.work, self.models = os.path.join(state_dir, "training"), os.path.join(state_dir, "models")
-        self.pid_file = os.path.join(state_dir, "frugl-training.pid")
+        self.state_dir, self.pid_file = state_dir, os.path.join(state_dir, "frugl-training.pid")
         self.process = None
         self.stopping = threading.Event()
-        self._clean()  # after a crash
-
-    def _clean(self):
-        """Removes what a training leaves behind. The checkpoint alone is twice the model's size."""
-        for folder in [self.work] + glob.glob(os.path.join(glob.escape(self.models), "*.part")):
-            shutil.rmtree(folder, ignore_errors=True)
 
     def stop(self):
         self.stopping.set()
@@ -149,7 +149,7 @@ class Trainer:
         try:
             return self._train(chats, name, report)
         finally:
-            self._clean()
+            clean(self.state_dir)
 
     def _train(self, chats, name, report):
         os.makedirs(self.work)
