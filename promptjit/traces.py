@@ -79,7 +79,7 @@ def span(record):
     if isinstance(prompt, dict):  # OpenRouter
         request = prompt
     elif isinstance(prompt or messages, list):
-        request = dict(messages=[_message(m) for m in messages or prompt])
+        request = dict(messages=[_message(m) for m in messages or prompt or []])
     elif isinstance(prompt, str) and prompt:
         request = dict(messages=[dict(role="user", content=prompt)])
     system = _json(found.get("gen_ai.system_instructions"))
