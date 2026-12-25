@@ -19,6 +19,14 @@ THINK_OPEN, THINK_CLOSE = "<think>", "</think>"
 
 def read_key(env, path):
     """The key from the environment, or from a file that holds it alone or as NAME=key."""
+    key = _find_key(env, path)
+    if key and not (key.isascii() and key.isprintable()):  # no header can hold it, and the error of each call would print the key
+        raise ValueError(f"the key of the big model in {env if env and os.environ.get(env) else path} holds a line break or a letter "
+                         "that no key has. Set it again")
+    return key
+
+
+def _find_key(env, path):
     if env and os.environ.get(env):
         return os.environ[env].strip()
     if not path:
