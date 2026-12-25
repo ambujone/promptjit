@@ -96,20 +96,40 @@ class Running(ProxyTest):
         for i in range(3000, 3040):
             self.answer(self.word(i))
         self.assertEqual(self.cli("rollback", "sorting", "--to", "big").returncode, 0)
-        done = self.cli("report")
-        self.assertEqual((done.returncode, done.stderr.count("Traceback")), (0, 0), done.stderr)
+        file = os.path.join(self.folder.name, "march.html")
+        done = self.cli("report", file)
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+        self.assertIn(f"Wrote {file}.", done.stdout)
+        with open(file, encoding="utf-8") as f:
+            page = f.read()
         db = sqlite3.connect(os.path.join(self.folder.name, "state", "calls.db"))
         served = [row[0] for row in db.execute("SELECT served FROM calls")]
         prompts = [json.loads(row[0])["messages"][-1]["content"] for row in db.execute("SELECT request FROM calls")]
+        models = {row[0] for row in db.execute("SELECT DISTINCT model FROM calls WHERE served = 'big'")}
         db.close()
-        text = words(done.stdout)
+        text = words(page)
         self.assertIn(f"It answered {served.count('local'):,} of {len(served):,} calls.", text)
         self.assertIn("sorting The big AI answers all of it now.", text)
         self.assertIn("The big AI took all calls back on", text)
-        for secret in (KEY, SYSTEM, self.folder.name, prompts[0], prompts[-1]):
-            self.assertNotIn(secret, done.stdout)
-        self.assertEqual(set(re.findall(r"https?://[^\"' <]+", done.stdout)), {"https://github.com/ambujone/promptjit"})
-        self.assertNotRegex(done.stdout, r"<script|<img|<link|url\(")
+        for secret in (KEY, SYSTEM, self.folder.name, prompts[0], prompts[-1], *models):
+            self.assertNotIn(secret, page)
+        self.assertEqual(set(re.findall(r"https?://[^\"' <]+", page)), {"https://github.com/ambujone/promptjit"})
+        self.assertNotRegex(page, r"<script|<img|<link|url\(")
+
+    def test_a_failed_report_leaves_no_page(self):
+        self.start()
+        file = os.path.join(self.folder.name, "report.html")
+        done = self.cli("report", file)
+        self.assertEqual((done.returncode, os.path.exists(file)), (1, False))
+        self.assertIn("no call came in the last 30 days", done.stderr)
+        self.answer(self.word(1))
+        self.assertEqual(self.cli("report", file).returncode, 0)
+        os.mkdir(os.path.join(self.folder.name, "folder.html"))
+        for bad, why in (("folder.html", "cannot write"), ("missing/report.html", "cannot write"), ("config.json", "ends with .html")):
+            done = self.cli("report", os.path.join(self.folder.name, bad))
+            self.assertEqual(done.returncode, 1)
+            self.assertIn(why, done.stderr)
+        self.assertFalse([name for name in os.listdir(self.folder.name) if name.endswith(".part")])
 
 
 if __name__ == "__main__":
