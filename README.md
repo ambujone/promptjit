@@ -2,7 +2,9 @@
 
 ### Build a tiny AI that you own
 
-It learns from the work that you repeat and runs on your computer with no bill for each call. The hard tasks can still go to the big AI that you already use.
+It learns from the work that you repeat and runs on your computer. No bill for each call. No company can switch it off. The hard tasks can still go to the big AI that you already use.
+
+**promptjit is free and open source.** You can read it, change it and keep it.
 
 **See how much of your work a tiny AI could take.** This reads [your old logs](#check-your-old-logs) on your computer and sends nothing anywhere. It takes about a minute and needs no GPU:
 
