@@ -80,7 +80,31 @@ Then `promptjit my-config.json models` shows which version serves.
 - **Keep the exact file times of the models.** promptjit knows a model by its path, its size and its time down to the nanosecond. If one of them changes the model counts as new and has to pass its trial again. The big model answers until then. `cp -Rp` kept the times on a Mac. `cp -R`, `tar` and the Mac's `rsync -a` did not.
 - **Keep the same path.** In another folder promptjit does not find the models that it trained. The big model answers and promptjit trains again.
 
-We tested both kinds of copy on a Mac with a trained stand-in model: it served again at once, the log was whole and `audit verify` found no gap. We have not tested it on Linux or with a Docker volume.
+We tested both kinds of copy on a Mac with a trained stand-in model: it served again at once, the log was whole and `audit verify` found no gap.
+
+**In Docker** this makes the copy while promptjit runs:
+
+```
+mkdir -m 700 backup
+docker run --rm -u 0 --volumes-from promptjit -v "$PWD/backup:/backup" -w /home/promptjit/.promptjit --entrypoint sh ghcr.io/ambujone/promptjit -ec '
+  umask 077
+  python3 -c "import sqlite3; sqlite3.connect(\"calls.db\").backup(sqlite3.connect(\"/backup/calls.db\"))"
+  cp -Rp audit.jsonl models /backup'
+```
+
+And this restores it:
+
+```
+docker stop promptjit
+docker run --rm -u 0 --volumes-from promptjit -v "$PWD/backup:/backup:ro" -w /home/promptjit/.promptjit --entrypoint sh ghcr.io/ambujone/promptjit -ec '
+  mkdir old
+  mv calls.db* audit.jsonl models old
+  cp -Rp /backup/calls.db /backup/audit.jsonl /backup/models .
+  chown -R 10001 calls.db audit.jsonl models'
+docker start promptjit
+```
+
+The folder `old` in the volume holds what was there before. We ran both on Linux with a word model that served. It served again at once.
 
 A backup holds your prompts and answers. Protect it like the folder. `delete` does not reach it.
 
