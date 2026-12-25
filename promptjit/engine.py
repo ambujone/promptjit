@@ -287,19 +287,21 @@ class Group:
         self.live_calls = self.live_unsure = 0
         self._move("live", reason)
 
-    def live(self, epoch, doubt, rng, label=None):
+    def live(self, epoch, doubt, rng, label=None, again=False):
         """Decide one call: "big", "local" or "check" (serve the local answer and compare it).
 
         label: the small model's answer as a label (guard.label) or None.
+        again: the app repeats a call that the big model failed on. It counted the first time and says nothing about a change.
         """
         if self.phase != "live" or epoch != self.epoch:
             return "big"
         sure = doubt <= self.threshold
-        self.live_calls += 1
-        self.live_unsure += not sure
-        odds = ODDS * self.unsure / (1 - self.unsure)
-        self.score = cusum(self.score, not sure, self.unsure, odds / (1 + odds))
-        if label is not None and self.new is not None:
+        if not again:
+            self.live_calls += 1
+            self.live_unsure += not sure
+            odds = ODDS * self.unsure / (1 - self.unsure)
+            self.score = cusum(self.score, not sure, self.unsure, odds / (1 + odds))
+        if label is not None and self.new is not None and not again:
             self.new_score = cusum(self.new_score, label not in self.answers, self.new, NEW_SHARE)
         if self.score >= ALARM:
             self._pause()

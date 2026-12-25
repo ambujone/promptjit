@@ -645,6 +645,13 @@ class Compiling(ProxyTest):
             self.process.stdout.close()
             self.process = None
 
+    def test_repeats_of_a_failed_call_do_not_pause_the_small_model(self):
+        self.start()
+        self.take_over()
+        for _ in range(40):  # an app that tries again while the big model is down
+            self.assertEqual(self.ask("limited unsure")[0], 429)
+        self.assertEqual((self.group()["phase"], self.answer("word")), ("live", ("word", True)))
+
     def test_a_crash_keeps_the_state_and_a_new_model_starts_over(self):
         self.start()
         self.take_over()

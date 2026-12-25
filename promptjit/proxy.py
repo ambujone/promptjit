@@ -136,6 +136,7 @@ class Entry:
         self.called = None  # when the last call came
         self.starts = set()  # hashes of different first messages, until there are enough to show the line that they share
         self.big_seconds = collections.deque(maxlen=TIMES)  # the time of the big model's last answers
+        self.failed = collections.deque(maxlen=1000)  # keys of the messages that the big model failed on, until it answers them
         self.answered = set(answered)  # keys of the messages whose answers may train a model
         self.before_wait = (state or {}).get("before_wait", 0)  # answered messages when a model was last allowed to try
         self.training = (state or {}).get("training") or dict(state="collecting")
@@ -750,7 +751,7 @@ class Proxy:
             try:
                 small, doubt, usage, seconds = ask_small()
                 with self.lock:
-                    where = group.live(epoch, doubt, self.rng, label(small, hidden))
+                    where = group.live(epoch, doubt, self.rng, label(small, hidden), key in entry.failed)
                     if where == "check" and self._over():  # the next local answer is checked instead
                         group.check_failed(epoch)
                         where = "local"
@@ -794,6 +795,10 @@ class Proxy:
                     entry.big_seconds.append(took)
                 entry.cacheable = sum(cached) or entry.cacheable
                 entry.big_reply(status, answer, model, unusable)
+                if key in entry.failed:
+                    entry.failed.remove(key)
+                if status != 200:
+                    entry.failed.append(key)
                 if answer is not None:
                     entry.add_shape(answer, hidden)
                     if small is not None:  # both answers are known, so log them for training and replays
