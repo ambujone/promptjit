@@ -26,6 +26,9 @@ Marks:
 4. The forecast of `check` on the first half of the calls is within 10 points of the share that a word model takes of the second half,
    after `import` of the first half, on at least 10 of the 12 jobs (means of the three orders).
 5. A change of the forecast that is made after a look at orders 1 to 3 counts only if it also holds on orders 4 to 6.
+
+Added after a look at orders 1 to 3: the runs with a limit of twice the errors of the big AI, the table of the yes or no jobs and the
+forecast that plays the trial. The results are in docs/results.md under "Twelve kinds of everyday work".
 """
 import argparse
 import collections
@@ -51,7 +54,9 @@ from promptjit.prompts import message_key, split
 
 from .measure_orders import Run
 
-CALLS, POINTS, WRONG = 10000, (500, 2000, 10000), (0, 5, 10)
+CALLS, POINTS = 10000, (500, 2000, 10000)
+# (calls of 100 on which the big AI is wrong, the limit in percent, whether the first half comes in with `import`)
+PLAIN, OLD, WRONG = (0, 5, False), (0, 5, True), ((5, 5, False), (10, 5, False), (5, 10, False), (10, 20, False))
 HUB = "https://huggingface.co/datasets/"
 LANGUAGES = "ara bul deu ell eng spa fra hin ita jpn nld pol por rus swa tha tur urd vie zho".split()  # the 20 of a popular language detector
 
@@ -213,14 +218,14 @@ def answers_of(rows, order, wrong):
     return said
 
 
-def play(job, folder, order, wrong, old):
+def play(job, folder, order, wrong, limit, old):
     """One run. old: the first half of the calls comes in with `import` and `check` gives its forecast for the second half."""
     rows = calls_of(job, folder, order)
     said, system = answers_of(rows, order, wrong), f"The job: {JOBS[job][0]}. Reply with the answer only."
     half = len(rows) // 2 if old else 0
     result = dict(rows=len(rows), labels=len({a for _, a in rows}), length=statistics.median(len(t) for t, _ in rows), points=[])
     with tempfile.TemporaryDirectory() as state:
-        run = Run(state, system, order, [(t, a) for (t, _), a in zip(rows[:half], said)])
+        run = Run(state, system, order, [(t, a) for (t, _), a in zip(rows[:half], said)], limit / 100)
         if old:
             answers = {}
             for (text, _), answer in zip(rows[:half], said):
@@ -230,14 +235,17 @@ def play(job, folder, order, wrong, old):
                     answers[message_key(message)] = message, answer
             result["forecast"] = forecast(dict(list(answers.items())[-MOST:]))
         taken = differ = cached = cache_differs = 0
-        seen, first = {}, None
+        seen, first, kinds = {}, None, collections.defaultdict(lambda: [0, 0, 0])
         for n, ((text, right), answer) in enumerate(list(zip(rows, said))[half:], 1):
-            before = run.local
+            before, kind = run.local, kinds[right]
+            kind[0] += 1
             if run.send(text, answer) == "live" and first is None:
                 first = n
             if run.local > before:
                 taken += 1
                 differ += not same(run.big.said, right)
+                kind[1] += 1
+                kind[2] += not same(run.big.said, right)
             if text in seen:
                 cached += 1
                 cache_differs += not same(seen[text], right)
@@ -246,16 +254,18 @@ def play(job, folder, order, wrong, old):
                 result["points"].append(dict(calls=n, taken=taken, differ=differ, differ_from_big=run.wrong, cached=cached,
                                              cache_differs=cache_differs))
         group = run.entry.group
-        result.update(first=first, moves=group.moves, refused=run.entry.word_training.get("error"))
+        tried = [v["training"]["held_out"] for v in run.entry.versions]  # all answers of the first word model, sure or not
+        result.update(held_out=tried[0] if tried else None, first=first, moves=group.moves, refused=run.entry.word_training.get("error"),
+                      kinds=kinds if len(kinds) <= 5 else {})  # {label: [calls, taken, wrong]}
         run.proxy.close()
     return result
 
 
 def one(task):
-    folder, job, order, wrong, old = task
-    path = os.path.join(folder, "runs", f"{job}-{order}-{'old' if old else wrong}.json")
+    folder, job, order, (wrong, limit, old) = task
+    path = os.path.join(folder, "runs", f"{job}-{order}-{wrong}-{limit}{'-old' if old else ''}.json")
     if not os.path.exists(path):
-        result = play(job, folder, order, wrong, old)
+        result = play(job, folder, order, wrong, limit, old)
         with open(path, "w", encoding="utf-8") as f:
             json.dump(result, f)
     with open(path, encoding="utf-8") as f:
@@ -287,33 +297,40 @@ def shares(runs, calls=None, what="taken"):
 
 
 def table(found, jobs, orders):
-    def runs(job, kind, old=False):
-        return [found[job, order, kind, old] for order in orders]
+    def runs(job, kind=PLAIN):
+        return [found[job, order, kind] for order in orders]
 
     def show(head, rows):
         print("\n| " + " | ".join(head) + " |\n|" + "---|" * len(head))
         for row in rows:
             print("| " + " | ".join(row) + " |")
-    pays = {job: statistics.median(r["points"][-1]["taken"] / r["points"][-1]["calls"] for r in runs(job, 0)) for job in jobs}
+    pays = {job: statistics.median(r["points"][-1]["taken"] / r["points"][-1]["calls"] for r in runs(job)) for job in jobs}
     jobs = sorted(jobs, key=pays.get, reverse=True)
-    show(["the work", "calls", "labels", "characters", *(f"taken after {n:,}" for n in POINTS[:2]), "taken of all", "wrong (95% range)", "pays",
-          "a cache took", "wrong"],
-         [[JOBS[job][0], f"{runs(job, 0)[0]['rows']:,}", f"{statistics.median(r['labels'] for r in runs(job, 0)):,.0f}",
-           f"{statistics.median(r['length'] for r in runs(job, 0)):,.0f}", *(shares(runs(job, 0), n) for n in POINTS[:2]), shares(runs(job, 0)),
-           errors(runs(job, 0)), "yes" if pays[job] >= 0.2 else "a little" if pays[job] >= 0.05 else "no",
-           shares(runs(job, 0), what="cached"), errors(runs(job, 0), "cache_differs", "cached")] for job in jobs])
-    show(["the work", *(f"{head}, big AI wrong on {wrong}%" for wrong in WRONG[1:] for head in ("taken", "wrong", "differs from the big AI"))],
-         [[JOBS[job][0], *(cell for wrong in WRONG[1:] for cell in (shares(runs(job, wrong)), errors(runs(job, wrong)),
-                                                                   errors(runs(job, wrong), "differ_from_big")))] for job in jobs])
+    show(["the work", "calls", "labels", "characters", *(f"taken after {n:,}" for n in POINTS[:2]), "taken of all", "wrong (95% range)",
+          "a cache took", "does it pay"],
+         [[JOBS[job][0], f"{runs(job)[0]['rows']:,}", f"{statistics.median(r['labels'] for r in runs(job)):,.0f}",
+           f"{statistics.median(r['length'] for r in runs(job)):,.0f}", *(shares(runs(job), n) for n in POINTS[:2]), shares(runs(job)),
+           errors(runs(job)), shares(runs(job), what="cached"), "yes" if pays[job] >= 0.2 else "a little" if pays[job] >= 0.05 else "no"]
+          for job in jobs])
+    show(["the work", *(f"big AI wrong on {wrong}%, limit {limit}%" for wrong, limit, _ in WRONG)],
+         [[JOBS[job][0], *(shares(runs(job, kind)) + (f", {errors(runs(job, kind)).split()[0]} wrong" if errors(runs(job, kind)) else "")
+                           for kind in WRONG)] for job in jobs])
+    rows = []
+    for job in (job for job in jobs if len(runs(job)[0]["kinds"]) == 2):  # what the wrong answers of a yes or no are made of
+        kinds = {label: [sum(r["kinds"][label][i] for r in runs(job)) for i in range(3)] for label in runs(job)[0]["kinds"]}
+        for label, (calls, taken, wrong) in sorted(kinds.items(), key=lambda kind: kind[1]):
+            rows.append([JOBS[job][0], label, f"{calls:,}", f"{taken:,}", f"{wrong:,} ({percent(wrong, calls)} of its calls)"])
+    show(["the work", "the right answer", "calls", "a word model answered", "and said the other one"], rows)
     rows = []
     for job in jobs:
-        old = runs(job, 0, True)
+        old = runs(job, OLD)
         says = [100 * r["forecast"]["taken"] / r["forecast"]["asked"] if r["forecast"] else None for r in old]
         took = [100 * r["points"][-1]["taken"] / r["points"][-1]["calls"] for r in old]
         gap = None if None in says else statistics.mean(says) - statistics.mean(took)
-        rows.append([JOBS[job][0], ", ".join("cannot tell" if s is None else f"{s:.0f}%" for s in says), ", ".join(f"{t:.0f}%" for t in took),
+        tried = [r["held_out"] for r in old if r["held_out"]]
+        rows.append([JOBS[job][0], percent(sum(t["wrong"] for t in tried), sum(t["calls"] for t in tried)) if tried else "", ", ".join("cannot tell" if s is None else f"{s:.0f}%" for s in says), ", ".join(f"{t:.0f}%" for t in took),
                      "" if gap is None else f"{gap:+.0f}", errors(old)])
-    show(["the work", "check said", "taken of the second half", "points too many", "wrong"], rows)
+    show(["the work", "wrong on all, sure or not", "check said", "taken of the second half", "points too many", "wrong"], rows)
 
 
 def main():
@@ -325,8 +342,7 @@ def main():
     os.makedirs(os.path.join(args.folder, "runs"), exist_ok=True)
     for job in args.jobs:
         fetch(job, args.folder)
-    tasks = [(args.folder, job, order, wrong, old) for wrong, old in [(w, False) for w in WRONG] + [(0, True)]
-             for order in args.orders for job in args.jobs]
+    tasks = [(args.folder, job, order, kind) for kind in (PLAIN, OLD, *WRONG) for order in args.orders for job in args.jobs]
     with concurrent.futures.ProcessPoolExecutor() as pool:
         found = dict(pool.map(one, tasks))
     table(found, args.jobs, args.orders)

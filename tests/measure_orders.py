@@ -43,9 +43,9 @@ def read(job, folder):
 
 
 class Run:
-    def __init__(self, folder, system, order, old):
+    def __init__(self, folder, system, order, old, limit=0.05):
         self.system, self.local, self.wrong = system, 0, 0
-        config = dict(state_dir="state", frugl="none", train={},
+        config = dict(state_dir="state", frugl="none", train={}, limit=limit,
                       big_model=dict(base_url="http://127.0.0.1:9/v1", model="recorded", key_env=None, price=PRICE))
         if old:
             path = os.path.join(folder, "old.jsonl")
