@@ -53,14 +53,27 @@ def count(n, one, many=None):
     return f"{n:,} {one if n == 1 else many or one + 's'}"
 
 
+def kinds_text(kinds):
+    """': Langfuse' or ': 80 from Langfuse and 20 from LiteLLM'"""
+    parts = [f"{n:,} from {kind}" for kind, n in kinds.most_common()] if len(kinds) > 1 else [kind for kind in kinds if kind]
+    return ": " + joined(parts) if parts else ""
+
+
+def left_out(left):
+    return [count(n, *words) for words, n in left.most_common()]
+
+
+def joined(parts):
+    return ", ".join(parts[:-1]) + " and " + parts[-1] if len(parts) > 1 else parts[0]
+
+
 def share(part, whole):
     return f"{100 * part / whole:.0f}%" if whole else "0%"
 
 
 def why_big(reasons):
     """'80 use tools and 3 have no fixed prompt'"""
-    parts = [f"{n:,} {WHY[reason][n != 1]}" for reason, n in reasons.most_common()]
-    return ", ".join(parts[:-1]) + " and " + parts[-1] if len(parts) > 1 else parts[0]
+    return joined([f"{n:,} {WHY[reason][n != 1]}" for reason, n in reasons.most_common()])
 
 
 def priced(call, price):
@@ -75,21 +88,25 @@ def priced(call, price):
     return (tokens[0] * price["input"] + tokens[1] * price["output"]) / 1e6, bool(tokens[2])
 
 
-def check(calls, broken, paths, price=None, out=print, days=None):
+def check(calls, broken, paths, price=None, out=print, days=None, left=None):
     """Prints which prompts in old calls repeat and if they have enough answers to train.
 
     price: {"input", "output"} dollars for one million tokens, for calls whose log has no cost. Or None.
     days: the days that the log holds, or None to take them from the times in it.
+    left: what the reading of the calls left out, as logs.read() counts it.
     It is an error when no call could be read.
     """
     groups, reasons, total = {}, collections.Counter(), dict(calls=0, tokens=0, cost=0.0)
     with_tokens = with_cost = False
     guessed, uncosted, times = 0, 0, []
     tokens_in = cached = 0  # of the calls that count at the price
+    kinds, unknown_reply = collections.Counter(), 0
     for call, request, group, fixed, key in grouped(calls):
         tokens = sum(call.usage.values()) if call.usage else 0
         cost, guess = priced(call, price)
         total["calls"] += 1
+        kinds[call.kind] += 1
+        unknown_reply += call.reply is None
         total["tokens"] += tokens
         total["cost"] += cost or 0
         with_tokens |= call.usage is not None
@@ -120,7 +137,10 @@ def check(calls, broken, paths, price=None, out=print, days=None):
                 del g["answers"][next(iter(g["answers"]))]
 
     if not total["calls"]:
-        says = (f"no call could be read ({broken[0] if broken else 'nothing is in ' + ' '.join(paths)}). check wants one call as JSON on each line, "
+        if left and not broken:
+            raise ValueError(f"these files hold no call that counts, only {joined(left_out(left))}.")
+        why = broken[0] if broken else "nothing is in " + " ".join(paths)
+        says = (f"no call could be read ({why}). check wants one call as JSON on each line, "
                 f"such as {EXAMPLE}")
         if any(path.lower().endswith(SHEETS) for path in paths):
             says += "\nIs it an export of Langfuse or Helicone? Export it as JSONL."
@@ -130,7 +150,14 @@ def check(calls, broken, paths, price=None, out=print, days=None):
         raise ValueError(says)
     if paths == [SAMPLE]:
         out("You see here how much work a tiny AI could take from a shop. The calls are made up. Your own calls give your own numbers.")
-    out(f"Read {count(total['calls'], 'call')} from {count(len(paths), 'file')}.")
+    out(f"Read {count(total['calls'], 'call')} from {count(len(paths), 'file')}{kinds_text(kinds)}.")
+    if left:
+        out("Left out on purpose:")
+        for line in left_out(left):
+            out(f"  {line}")
+    if len(kinds) > 1 and unknown_reply:
+        out(f"{count(unknown_reply, 'call')} came without the id of the reply. If two of these tools logged the same call it counts twice, so check "
+            "one tool at a time.")
     if broken:
         out(f"{count(len(broken), 'line')} could not be read:")
         for line in broken[:5]:
@@ -318,16 +345,18 @@ def short(n):
     return f"{n / 1e6:.1f}M" if n >= 1e6 else f"{n / 1e3:.1f}K" if n >= 1e4 else f"{n:,}"
 
 
-def load(store, calls, model, name_of, after, out=print, own=False):
+def load(store, calls, model, name_of, after, out=print, own=False, left=None):
     """Adds the answers in old calls to the store as imported calls. A call that is there already is left out.
 
     They count as training data. They never count as proof in the trial, which uses new calls only.
     name_of: fixed part -> the name of its group in the config, or None. after: separate messages that start a training.
     own: only the user's own records train, and these are none.
+    left: what the reading of the calls left out, as logs.read() counts it.
     """
     marks, added, copies, missing, reasons = store.marks(), collections.Counter(), 0, 0, collections.Counter()
-    fixed_of = {}
+    fixed_of, kinds = {}, collections.Counter()
     for call, request, group, fixed, key in grouped(calls, model):
+        kinds[call.kind] += 1
         if group is None:
             reasons[fixed] += 1
             continue
@@ -345,7 +374,10 @@ def load(store, calls, model, name_of, after, out=print, own=False):
         added[group] += 1
         fixed_of.setdefault(group, fixed)
 
+    out(f"Read {count(sum(kinds.values()), 'call')}{kinds_text(kinds)}.")
     out(f"Imported {count(sum(added.values()), 'answer')} into {count(len(added), 'prompt')}.")
+    for line in left_out(left) if left else ():
+        out(f"Left out {line}.")
     if copies:
         out(f"Left out {count(copies, 'copy', 'copies')} of calls that were imported already.")
     if missing:

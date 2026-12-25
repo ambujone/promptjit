@@ -10,6 +10,7 @@
        python3 -m promptjit demo [PORT]
        python3 -m promptjit --version
 """
+import collections
 import contextlib
 import errno
 import glob
@@ -379,14 +380,14 @@ def import_logs(config, folder, paths):
     """Loads the answers in old logs into the call log, so that the first training can use them."""
     groups = config.get("groups", [])
     group_of = lambda fixed: next((g for g in groups if g.get("match", "") in fixed), {})
-    broken, private, redactor = [], [0], redactor_of(config, folder)
+    broken, left, private, redactor = [], collections.Counter(), [0], redactor_of(config, folder)
     check_match(config, redactor)
     store = store_to_import(config, folder)
     try:
         say_if_large(paths)
-        calls = kept(read(paths, broken), redactor, lambda fixed: flag_of(group_of(fixed), "private"), private)
+        calls = kept(read(paths, broken, left), redactor, lambda fixed: flag_of(group_of(fixed), "private"), private)
         added = check.load(store, calls, config.get("big_model", {}).get("model"), lambda fixed: group_of(fixed).get("name"),
-                           after_of(config), own=own_only(config))
+                           after_of(config), own=own_only(config), left=left)
     finally:
         store.close()
     for line in broken:
@@ -663,9 +664,9 @@ def check_logs(args):
         raise ValueError(f"check does not know {unknown[0]}")
     if not args:
         raise ValueError(f"give a file with old calls, such as: {COMMAND} check calls.jsonl. Or try made-up calls: {COMMAND} check --sample")
-    broken = []
+    broken, left = [], collections.Counter()
     say_if_large(args)
-    check.check(read(args, broken), broken, args, price, days=days)
+    check.check(read(args, broken, left), broken, args, price, days=days, left=left)
 
 
 def check_records(args):

@@ -1,4 +1,5 @@
 """Old logs: each kind of line, the check of them and their import."""
+import collections
 import contextlib
 import gzip
 import io
@@ -15,7 +16,7 @@ from promptjit import prompts
 from promptjit.__main__ import check_logs, new
 from promptjit.check import EXAMPLE, SAMPLE, check, files, grouped, load
 from promptjit.forecast import LIMIT, forecast
-from promptjit.logs import Call, plain, read
+from promptjit.logs import COPY, FILE, STEP, TWICE, Call, plain, read
 from promptjit.store import Store
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -50,8 +51,8 @@ class Files(unittest.TestCase):
         return path
 
     def read(self, *paths):
-        broken = []
-        return list(read(paths, broken)), broken
+        broken, self.left = [], collections.Counter()
+        return list(read(paths, broken, self.left)), broken
 
 
 class Reading(Files):
@@ -105,7 +106,8 @@ class Reading(Files):
         payload = dict(id="x", call_type="acompletion", model="gpt-4o-mini", messages=chat("x")["messages"][:2], response=completion("a"),
                        response_cost=0.002, prompt_tokens=30, completion_tokens=2, status="success",
                        model_parameters=dict(temperature=0, response_format=dict(type="json_object")))
-        calls, broken = self.read(self.write("litellm.jsonl", [payload, dict(payload, status="failure"), dict(standard_logging_object=payload)]))
+        calls, broken = self.read(self.write("litellm.jsonl", [payload, dict(payload, id="y", status="failure"),
+                                                                    dict(standard_logging_object=dict(payload, id="z"))]))
         self.assertEqual(broken, [])
         usage = dict(prompt_tokens=30, completion_tokens=2)
         self.assertEqual([(c.answer, c.usage, c.cost) for c in calls], [("a", usage, 0.002), (None, usage, 0.002), ("a", usage, 0.002)])
@@ -170,7 +172,8 @@ class Reading(Files):
         self.assertEqual({c.request["model"] for c in calls}, {"m"})
         self.assertEqual([c.usage for c in calls], [dict(prompt_tokens=10, completion_tokens=2)] * 5 + [None])
         self.assertEqual([c.cost for c in calls], [0.01, 0.02, 0.02, 0.02, 0.02, None])
-        self.assertEqual(broken, [f"{path} line 8: a call without its messages", "steps of Langfuse that are no calls of a model: 1"])
+        self.assertEqual(broken, [f"{path} line 8: a call without its messages"])
+        self.assertEqual(self.left, {STEP: 1, COPY: 1})
 
     def test_helicone_exports(self):
         """The rows are those of npx @helicone/export 1.0.0 with and without --include-body"""
@@ -182,6 +185,36 @@ class Reading(Files):
         self.assertEqual((prompts.split(call.request), call.answer, call.cost), ((SYSTEM, "x"), "a", 0.002))
         self.assertEqual(call.usage, dict(prompt_tokens=30, completion_tokens=2))
         self.assertEqual(broken, [f"{path} line 2: a call without its messages. Export from Helicone with --include-body"])
+
+    def test_a_call_is_counted_once(self):
+        """Exports overlap, a file is given twice and two tools log the same call. The replies have the same id."""
+        messages = chat("x")["messages"][:2]
+        reply = [dict(completion("a"), id=f"chatcmpl-Bf0a9Kq2Lw{i}", created=1700000000) for i in range(3)]
+        own = self.write("own.jsonl", [dict(request=dict(messages=messages), response=r) for r in reply + reply[:1]])
+        lite = [dict(id=r["id"], messages=messages, response=r, response_cost=0.1, startTime=1700000000.5) for r in reply]
+        other = self.write("lite.jsonl", lite + [dict(lite[0], id="1_cache_hit", cache_hit=True, response_cost=0)])
+        calls, _ = self.read(own, own, os.path.join(self.folder.name, ".", "own.jsonl"))
+        self.assertEqual((len(calls), self.left), (3, {COPY: 1, FILE: 2}))
+        calls, _ = self.read(own, other)
+        self.assertEqual((len(calls), self.left), (4, {COPY: 4}))  # an answer from the cache of LiteLLM is a call of its own
+        calls, _ = self.read(self.write("a.jsonl", [dict(request=dict(messages=messages), response=dict(completion("a"), id="chatcmpl-7"))] * 2))
+        self.assertEqual(len(calls), 2)  # Ollama has 1,000 ids for all its replies
+
+    def test_two_layers_that_log_one_call(self):
+        messages = chat("x")["messages"][:2]
+        outer = dict(id="1", traceId="t", type="GENERATION", input=messages, output="a", parentObservationId=None)
+        inner = dict(outer, id="2", parentObservationId="1")
+        for rows, n in (([outer, inner], 1), ([inner, outer], 1), ([outer, dict(inner, output="b")], 2),
+                        ([dict(outer, parentObservationId="0"), dict(inner, parentObservationId="0")], 2)):
+            self.assertEqual(len(self.read(self.write("a.jsonl", rows))[0]), n, rows)
+
+    def test_two_batches_that_use_the_same_ids(self):
+        def batch(name, *texts):
+            ask = [dict(custom_id=f"r{i}", body=dict(model="m", messages=[dict(role="user", content=t)])) for i, t in enumerate(texts)]
+            tell = [dict(custom_id=f"r{i}", response=dict(status_code=200, body=completion(t))) for i, t in enumerate(texts)]
+            return self.write(name + "in.jsonl", ask), self.write(name + "out.jsonl", tell)
+        calls, broken = self.read(*batch("a", "x", "y", "z"), *batch("b", "x", "other"))
+        self.assertEqual(([c.answer for c in calls], broken, self.left), (["x", "z"], [], {COPY: 1, TWICE: 2}))
 
     def test_what_openrouter_keeps_of_a_call(self):
         """GenerationContentResponse in @openrouter/sdk"""
@@ -258,7 +291,7 @@ class Checking(Files):
 
     def test_one_strange_line_does_not_stop_the_report(self):
         printed = self.report(["[" * 200000 + "\n", dict(chat("x"), model=["m"]), dict(chat("y"), model={}), chat("z")])
-        self.assertIn("Read 3 calls from 1 file.", printed)
+        self.assertIn("Read 3 calls from 1 file: a log of requests and replies.", printed)
         self.assertTrue(any(line.endswith("calls.jsonl line 1: not JSON") for line in printed), printed)
 
     def test_the_report(self):
@@ -268,7 +301,7 @@ class Checking(Files):
         lines = ([litellm(word(i)) for i in range(400)] + [chat(word(i % 5) + " again", model="n") for i in range(60)] +
                  [litellm("x", tools=[{}])] * 30 + [dict(messages=[dict(role="user", content="hi")], response=completion("a"))] * 10)
         text = "\n".join(self.report(lines))
-        self.assertIn("Read 500 calls from 1 file.", text)
+        self.assertIn("Read 500 calls from 1 file: 430 from LiteLLM and 70 from a log of requests and replies.", text)
         self.assertRegex(text, r"\n +400 +400 +0 +\$4.00 +by hand +m: Sort the message.\n")
         self.assertRegex(text, r"\n +60 +5 +0 +\$0.00 +not yet +n: Sort the message.\n")  # another model, so another group
         self.assertIn("Only the big model can answer 40 calls (8%): 30 use tools and 10 have no fixed prompt.", text)
