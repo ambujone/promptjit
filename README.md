@@ -151,7 +151,7 @@ client = OpenAI(base_url="http://127.0.0.1:8400/v1", api_key="any")
 With Anthropic's client no code changes. Start your app with [its address](#use-anthropics-client). `app.py` stands for your app:
 
 ```
-ANTHROPIC_BASE_URL=http://127.0.0.1:8400 python3 app.py
+ANTHROPIC_BASE_URL=http://127.0.0.1:8400 ANTHROPIC_API_KEY=any python3 app.py
 ```
 
 For this client make the config with Claude's own address: `promptjit new https://api.anthropic.com/v1 claude-opus-5-5`.
@@ -530,7 +530,7 @@ If a call does not work in Anthropic's own format promptjit sends it again as yo
 Start your app like this. `app.py` stands for your app:
 
 ```
-ANTHROPIC_BASE_URL=http://127.0.0.1:8400 python3 app.py
+ANTHROPIC_BASE_URL=http://127.0.0.1:8400 ANTHROPIC_API_KEY=any python3 app.py
 ```
 
 Your app gets a tiny AI for its easy calls and its code stays as it is. The address has no `/v1` at the end. In code it is `Anthropic(base_url="http://127.0.0.1:8400")`. Do not `export` the address in a terminal where you use Claude Code. It reads the same name and would send its own calls through promptjit.
