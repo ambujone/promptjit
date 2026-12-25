@@ -70,7 +70,7 @@ def read(paths, broken, left=None):
 
     def new(kind, call, own=None, around=None):
         """Whether the call was not read before. own and around: the ids of its step and of the step around it."""
-        own, around = own and repr(own), around and repr(around)  # a broken line may hold a list as its id
+        own, around = (repr(name) if name else None for name in (own, around))  # a broken line may hold a list as its id
         ids = [hash((kind, own))] if own else []
         # A framework and the client below it both log a call. One is the step around the other and their answers are the same
         same = ids + [hash(call.reply)] * bool(call.reply) + [hash((kind, own, "around", call.answer)), hash((kind, around, call.answer))]
