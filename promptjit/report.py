@@ -172,7 +172,9 @@ def next_of(groups, idle):
         text = f"The big AI answers all of it now. {states.get(g['phase'], '')}".strip()
         if found and found["taken"]:
             part = found["taken"] / found["asked"]
-            text += f" In a quick try on old answers a tiny AI could take {share(found['taken'], found['asked'])} of the calls. " + (
+            low, high = (f"{found[end]:.0%}" for end in ("low", "high"))
+            apart = "" if low == high else f", with a range from {low} to {high}"
+            text += f" In a quick try on old answers a tiny AI could take {share(found['taken'], found['asked'])} of the calls{apart}. " + (
                 f"{percent(found['rate'])} of its answers differed from the big AI." if found["rate"] else "None of its answers differed from the big AI.")
             text += f" That is {savings.dollars(part * big)} of the {savings.dollars(big)} that the big AI cost here." if big else ""
         elif found:
