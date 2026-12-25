@@ -22,6 +22,8 @@ promptjit keeps everything in one folder on your disk. It is `~/.promptjit` unle
 | `training/` | The prompts and answers of a training while it runs. It is removed when the training ends and at the next start. |
 | `lock`, `frugl-*.pid` | The lock that stops a second promptjit on the same folder and the process ids of the frugl programs that promptjit started. |
 
+`promptjit my-config.json report > report.html` writes a page to send to others and nothing to this folder. It holds counts, dollars, error rates, dates, the price from your config and the names of your groups. It holds no prompt, no answer and no key. A group without a name is called "Prompt 1" and not by its prompt.
+
 promptjit creates the folder so that only your user can open it and the log so that only your user can read it. If the folder exists already promptjit does not change who can open it.
 
 Your API key for the big model is never written to the folder. promptjit reads it from the environment variable in `key_env` or from `key_file`. It sends it only to the big model and to the address that you give to `server-check`. The programs that it starts to train and run small models do not get it.
