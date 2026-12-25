@@ -110,6 +110,8 @@ class Prompts(unittest.TestCase):
                                 (ask(system, ("user", "x"), ("tool", "42")), "tools"),
                                 (ask(system, ("user", "x"), web_search_options={}), "tools"),
                                 (ask(system, ("user", "x"), plugins=[dict(id="web")]), "tools"),
+                                (ask(system, ("user", "x"), model="gpt-4o-mini-search-preview-2025-03-11"), "tools"),
+                                (ask(system, ("user", "x"), model="openai/gpt-4o:online"), "tools"),
                                 (ask(system, ("user", "x"), n=2), "several answers"),
                                 (ask(system, ("user", "x"), logprobs=True), "token probabilities"),
                                 (ask(system, ("user", [{"type": "image_url", "image_url": {}}])), "images or audio"),
