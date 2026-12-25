@@ -74,6 +74,8 @@ class Page(Handler):
             elif (method, self.path) == ("GET", "/history"):
                 self.reply(200, self.history)
             else:
+                length = self.headers.get("Content-Length", "0")
+                self.rfile.read(min(int(length), 1 << 20) if length.isdigit() else 0)  # with a body left unread the reply can get lost
                 self.close_connection = True
                 self.error(404, "this is a replay, it answers no calls")
         except (BrokenPipeError, ConnectionResetError):
