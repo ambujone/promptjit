@@ -626,13 +626,15 @@ class Proxy:
                 if not self.closing.is_set():
                     raise
 
-    def finish(self, seconds):
-        """Gives the running calls some time to end. No new check starts."""
+    def finish(self, seconds, now=lambda: False):
+        """Gives the running calls some time to end. No new check starts. now: whether to stop at once, asked several times a second."""
         self.closing.set()
         with self.fewer:
             if self.calls:
                 say(f"promptjit: {count(self.calls, 'running call')} may end in the next {seconds} seconds. Ctrl-C again stops now")
-                self.fewer.wait_for(lambda: not self.calls, seconds)
+                end = time.monotonic() + seconds  # a signal just before a wait is only seen after it, so each wait is short
+                while self.calls and not now() and (left := end - time.monotonic()) > 0:
+                    self.fewer.wait(min(left, 0.1))
 
     def close(self):
         """Stops the small models and closes the log. What still waits for the big model is not waited for, see finish()."""

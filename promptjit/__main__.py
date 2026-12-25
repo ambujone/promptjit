@@ -892,9 +892,14 @@ def main():
                      "number, such as 8402")
         sys.exit(f"promptjit: {e}")
 
-    # An exception raised in the handler itself can land in a callback of Python, which drops it. So the loop of the server raises it
+    # An exception raised in the handler itself can land in a callback of Python, which drops it. So the handler takes a note of the signal
     stopped = []
-    signal.signal(signal.SIGTERM, lambda *_: stopped.append(True))
+    for number in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(number, lambda number, _: stopped.append(number))
+
+    def at_once():
+        """Whether a Ctrl-C came after the signal that began the stop. A second SIGTERM may be a copy of the first."""
+        return stopped.count(signal.SIGINT) > (signal.SIGTERM not in stopped)
 
     def stop():
         if stopped:
@@ -923,8 +928,8 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
-        with contextlib.suppress(KeyboardInterrupt):
-            proxy.finish(STOP)  # new calls wait in the queue of the socket, and their clients ask again once it closes
+        proxy.finish(STOP, at_once)  # new calls wait in the queue of the socket, and their clients ask again once it closes
+        signal.signal(signal.SIGINT, signal.default_int_handler)
         server.server_close()
         proxy.close()
     with contextlib.suppress(OSError):
