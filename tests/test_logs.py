@@ -232,6 +232,9 @@ class Reading(Files):
         fuse = dict(id="1", traceId="t", type="GENERATION", input=messages, output="b", parentObservationId=[1])
         calls, broken = self.read(self.write("a.jsonl", [lite, lite, dict(lite, id=[2]), fuse]))
         self.assertEqual((len(calls), broken, self.left), (3, [], {COPY: 1}))
+        helicone = [dict(request_body=dict(messages=messages), response_body=completion(str(i)), response_id=none) for i, none in enumerate(([], {}))]
+        calls, broken = self.read(self.write("b.jsonl", helicone))
+        self.assertEqual((len(calls), broken), (2, []))
 
     def test_two_batches_that_use_the_same_ids(self):
         def batch(name, *texts):
