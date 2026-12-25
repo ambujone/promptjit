@@ -1,8 +1,11 @@
 """The list prices that `check` uses for calls whose log has no cost."""
+import collections
+import time
 import unittest
+from unittest import mock
 
 from promptjit import prices
-from promptjit.check import priced
+from promptjit.check import OLD, price_lines, priced
 from promptjit.logs import ANTHROPIC_BATCH, OPENAI_BATCH, Call
 
 
@@ -34,6 +37,13 @@ class Prices(unittest.TestCase):
         self.assertEqual(priced(call("gpt-4o", None), None)[1:], ("gpt-4o", True))  # counted from the text
         for unknown in (call("llama"), call("gpt-4o", (100_001, 1)), call("gpt-4o", None, answer=None)):
             self.assertEqual(priced(unknown, None), (None, None, False), unknown)
+
+    def test_old_prices_say_so(self):
+        day = time.mktime(time.strptime(prices.DATE, "%Y-%m-%d"))
+        for days, old in ((-1, False), (OLD, False), (OLD + 1, True)):
+            with mock.patch("time.time", return_value=day + days * 24 * 3600):
+                lines = price_lines(collections.Counter({"gpt-4o": 1}), None, {})
+            self.assertEqual(f"{OLD + 1} days old" in lines[-1], old, days)
 
 
 if __name__ == "__main__":
