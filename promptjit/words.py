@@ -180,6 +180,7 @@ class WordModel:
         self.model = os.path.realpath(folder)
         self.port = self.words = None
         self.cuts = None  # [(index of a rare answer, *cut_of())]
+        self.sure = math.inf  # the threshold that the cuts in its folder were made for
         self.last_line = "starting"
 
     @staticmethod
@@ -198,7 +199,7 @@ class WordModel:
             words = read(self.model)
             if os.path.isfile(path := os.path.join(self.model, CUTS)):
                 with open(path) as f:
-                    self.cuts = json.load(f)
+                    self.sure, self.cuts = json.load(f)
             self.words = words
             self.port, self.last_line = 0, "a word model that needs no server"
         except Exception as e:
@@ -211,7 +212,7 @@ class WordModel:
         """Finds the calls that could have a rare answer, for a group that is sure up to this doubt or a lower one."""
         self.cuts = self._cuts(threshold)
         with open(os.open(os.path.join(self.model, CUTS), os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o600), "w") as f:
-            json.dump(self.cuts, f)
+            json.dump([threshold, self.cuts], f)
 
     def _cuts(self, threshold):
         return [(self.words.labels.index(label), *cut_of(came, least, missed, threshold)) for label, (came, _, least, missed) in self.words.rare.items()]
@@ -225,7 +226,8 @@ class WordModel:
             self.cuts = self._cuts(math.inf)
         chances = words.chances(words.vector(features(text_of(request["messages"]))))
         best = max(range(len(chances)), key=chances.__getitem__)
-        return any(chances[i] >= cut and (i != best or guessed) for i, cut, guessed in self.cuts)
+        # After a change of the limit a new trial may pick a wider threshold. The cuts say nothing about calls beyond the old one
+        return 1 - chances[best] > self.sure or any(chances[i] >= cut and (i != best or guessed) for i, cut, guessed in self.cuts)
 
     def rare_says(self):
         """A sentence for each of the three rare answers that it misses most, for a group with keep_rare."""

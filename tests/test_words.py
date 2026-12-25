@@ -153,6 +153,15 @@ class Rare(unittest.TestCase):
                 self.assertTrue(model.could_be_rare(request), text)
         self.assertGreater(asked, 3)
 
+    def test_after_a_restart_the_cuts_hold_only_up_to_their_threshold(self):
+        model, request = self.model([(f"card w{i}", "ok") for i in range(300)]), dict(messages=[dict(role="user", content="card w1")])
+        doubt = model.ask(request)[1]
+        for threshold, stays in ((doubt, False), (doubt - 0.001, True)):
+            model.protect(threshold)
+            again = WordModel(model.model)
+            again._read()
+            self.assertEqual(again.could_be_rare(request), stays)
+
     def test_a_model_that_knows_nothing_of_rare_answers_gives_none(self):
         model, request = self.model(self.pairs(60)), dict(messages=[dict(role="user", content="w1 w2")])
         model.words.rare = None  # as a training without keep_rare makes it
