@@ -257,7 +257,7 @@ def check(path, question, answer, out=print):
         return
     common, n = collections.Counter(said for _, said in answers.values()).most_common(1)[0]
     out(f"The most common answer is {short(common)} with {share(n, len(answers))} of them.")
-    show_forecast([dict(answers=answers, fixed=os.path.basename(path), calls=len(answers), missing=0, answered=0)], False, False, out)
+    show_forecast([dict(answers=answers, fixed=os.path.basename(path), calls=len(answers), missing=0, answered=0, known=False)], False, False, out)
 
 
 def load(store, path, question, answer, system, wanted, model, redactor, settings_of, own, after, out=print):

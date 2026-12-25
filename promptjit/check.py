@@ -77,7 +77,7 @@ def why_big(reasons):
     return joined([f"{n:,} {WHY[reason][n != 1]}" for reason, n in reasons.most_common()])
 
 
-def priced(call, price, own):
+def priced(call, price, own={}):
     """(dollars, the price, guessed) of one call. The price is "log" for the cost in the log, "yours" for the price that the user gave for all
     models, ("yours", model) for the one of this model or the name of the model in the list prices. own: {model: price} of the user.
 
@@ -338,7 +338,7 @@ def show_forecast(groups, models, with_cost, out, made_up=False):
 
     Returns the calls and the dollars that they cost, each as (mean, low, high)."""
     out("")
-    out("How much of it could a tiny AI take? Trying it on your old answers. This can take a minute.")
+    out("How much of it could a tiny AI take? Trying it on your old answers. This can take a minute or two.")
     with concurrent.futures.ProcessPoolExecutor(TRIED) as pool:
         found = list(pool.map(forecast, [g["answers"] for g in groups]))
     rows, saved = [["could take", "range", "wrong", "tried on"] + ["moves"] * with_cost + ["prompt"]], [[0.0] * 3, [0.0] * 3]
