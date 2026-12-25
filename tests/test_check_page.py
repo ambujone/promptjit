@@ -206,8 +206,6 @@ def python(case):
                             groups=sorted([n, len(keys)] for n, keys, _ in groups.values()), result=lines[start:lines.index("", start) if "" in lines[start:] else None])
     except ValueError:
         return "error"
-    except TypeError:  # a list where a tool has a name stops the Python code. The page reads on
-        return "crash"
     found = [dict(zip(rows[0], row)) for rows in tables if rows[0][0] == "could take" for row in rows[1:]]
     says["forecasts"] = [[row[k] for k in ("could take", "range", "wrong", "tried on", "prompt")] + [row.get("moves", "") if row["range"] else ""] for row in found]
     says["missed"] = [line.split(" got ")[1].split(" wrong. ")[0] for line in lines if "of the calls that it took it got" in line]
@@ -267,8 +265,7 @@ class Same(unittest.TestCase):
     def test_random_logs_give_the_numbers_of_python(self):
         kinds = collections.Counter()
         for case, expected, found in differences(LOGS, 0):
-            if expected != "crash":
-                self.assertEqual(expected, found, case)
+            self.assertEqual(expected, found, case)
             kinds[expected if isinstance(expected, str) else "forecast" if any(f[1] for f in expected["forecasts"]) else "none"] += 1
         self.assertGreater(kinds["forecast"], LOGS / 20)
 
@@ -278,7 +275,7 @@ if __name__ == "__main__":
         kinds = collections.Counter()
         for case, expected, found in differences(int(sys.argv[1]), sys.argv[2]):
             kinds[expected if isinstance(expected, str) else "forecast" if any(f[1] for f in expected["forecasts"]) else "none"] += 1
-            if expected != found and expected != "crash":
+            if expected != found:
                 kinds["different"] += 1
                 both = isinstance(expected, dict) and isinstance(found, dict)
                 for says in (case, {k: v for k, v in expected.items() if found[k] != v} if both else expected, {k: v for k, v in found.items() if expected[k] != v} if both else found):
