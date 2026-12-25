@@ -55,7 +55,7 @@ START = f"""You can move the work that repeats from a big AI to a tiny AI on you
 The guide: https://github.com/ambujone/promptjit#quickstarts
 
 """
-GROUP_KEYS = {"name", "match", "model", "limit", "check", "small_system", "private", "no_hurry"}
+GROUP_KEYS = {"name", "match", "model", "limit", "check", "small_system", "private", "no_hurry", "keep_rare"}
 TRAIN_KEYS = {"base", "after", "again_after", "args", "learn_from"}
 STOP = 8  # seconds that running calls get at a stop. Docker kills after 10
 CONFIG = "my-config.json"  # the config that `new` writes and that `import` takes when none is named
@@ -263,9 +263,11 @@ def build(config, folder, admins=(), base=None):
         check, model = check_of(group, folder), group.get("model")
         if model and not os.path.isdir(path(model)):
             raise ValueError(f"no model folder {path(model)}")
+        if model and flag_of(group, "keep_rare"):
+            raise ValueError("keep_rare works only with the word models that promptjit makes, so take model out of that group")
         settings.append(Settings(group.get("name"), group["match"], limit_of(group.get("limit", limit)), Guard(check),
                                  model and os.path.realpath(path(model)), check, group.get("small_system"), flag_of(group, "private"),
-                                 flag_of(group, "no_hurry")))
+                                 flag_of(group, "no_hurry"), flag_of(group, "keep_rare")))
     train, trainer = config.get("train"), None
     if train is not None:
         known(train, TRAIN_KEYS, "train")

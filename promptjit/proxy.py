@@ -32,7 +32,7 @@ from .guard import label, shape, unnumbered
 from .local import TIMES, LocalError, OldFrugl
 from .redact import Redactor
 from .train import LATEST, TrainError, held_of, split
-from .words import WordModel
+from .words import WordModel, wait_for_rare
 
 MAX_SHADOW_JOBS = 64  # more shadow calls than this may not wait for the small model. The rest is not compared
 MAX_SHAPES = 20
@@ -101,12 +101,13 @@ def private(headers):
 class Settings:
     """What the user set for the groups whose fixed part contains `match`."""
 
-    def __init__(self, name, match, limit, guard, model, check, small_system=None, private=False, no_hurry=False):
+    def __init__(self, name, match, limit, guard, model, check, small_system=None, private=False, no_hurry=False, keep_rare=False):
         self.name, self.match, self.limit, self.guard, self.model = name, match, limit, guard, model
         self.check = check  # the check as written in the config
         self.small_system = small_system
         self.private = private  # its calls go to the big model and are not logged or trained on
         self.no_hurry = no_hurry  # its calls wait for the small model as long as it takes
+        self.keep_rare = keep_rare  # the big model gets the calls that could have a rare answer. Only word models can tell
 
     def small(self, request):
         """The request as the small model gets it, in training and later. Its text is plain strings."""
@@ -122,6 +123,7 @@ class Settings:
         if local is None:
             return None
         parts = [local.version(), self.check, self.limit] + ([self.small_system] if self.small_system is not None else [])
+        parts += ["keep_rare"] if self.keep_rare else []
         if self.check and "python" in self.check:
             with open(self.check["python"]) as f:
                 parts.append(f.read())
@@ -890,7 +892,10 @@ class Proxy:
 
         within: as in Local.ask().
         """
-        small, doubt, usage = local.ask(settings.small(request if kept is None else kept), within)
+        asked = settings.small(request if kept is None else kept)
+        small, doubt, usage = local.ask(asked, within)
+        if settings.keep_rare and not (isinstance(local, WordModel) and not local.could_be_rare(asked)):
+            doubt = math.inf
         small = small if hidden is None else hidden.restore(small)
         return small, doubt if settings.guard.ok(request["messages"], small, shapes, hidden) else math.inf, usage
 
@@ -955,7 +960,7 @@ class Proxy:
             need = entry.train_at(*self.train_after, self.own, words)
             return need is not None and len(entry.answered) >= need
         waiting = entry.group.phase == "waiting"
-        frugl = self.trainer is not None and (waiting or entry.words_try()) and due(False)
+        frugl = self.trainer is not None and not entry.settings.keep_rare and (waiting or entry.words_try()) and due(False)
         if waiting and due(True):
             self._queue(name, entry, words=True, then_frugl=frugl)
         elif frugl:
@@ -1000,7 +1005,7 @@ class Proxy:
                 raise TrainError("a training of this group runs already")
             with self._by_hand(name, entry):
                 self._line(entry, "train", group=name, team=team)
-            self._queue(name, entry, words=self.trainer is None)
+            self._queue(name, entry, words=self.trainer is None or entry.settings.keep_rare)
             self._save(name, entry)
             return name
 
@@ -1141,6 +1146,8 @@ class Proxy:
         rows, held_out = split(rows, "separate own records" if self.own else "separate messages", held)
         aim = SURE_AIM if held > LATEST // 2 else AIM
         chats = [settings.small(r)["messages"] + [dict(role="assistant", content=a)] for _, r, a in rows]
+        if words and settings.keep_rare:
+            wait_for_rare(chats)
         with self.lock:
             number = versions.next_number(entry.versions)
         made = (self.word_trainer if words else self.trainer).train(chats, re.sub(r"\W+", "-", settings.name or name) + f"-v{number}", report)
@@ -1148,27 +1155,37 @@ class Proxy:
 
         report(state="testing", seconds_left=None)
         with self._testing(folder) as local:
-            results = [(key, *self._try(settings, local, request, shapes, answer)) for key, request, answer in held_out]
-            held_out = dict(calls=len(results), wrong=sum(w for _, _, w in results))
+            def tried():
+                return [(key, *self._try(settings, local, request, shapes, answer)) for key, request, answer in held_out]
+            results = tried()
+            # A call that could have a rare answer goes to the big model. Without those a wider threshold may fit, which lets more of them through
+            sure = -1
+            while words and settings.keep_rare and (threshold := entry.group.pick(results, aim) or entry.group.pick(results) or -1) > sure:
+                sure = threshold
+                local.protect(sure)
+                results = tried()
+            tested = dict(calls=len(results), wrong=sum(w for _, _, w in results))
             files, model = local.version(), settings.model_id(local)
             with self.lock:
                 if entry.group.pick(results, aim) is None:
                     aim = AIM  # no threshold is that strict. The trial still has to prove this one
                 good = entry.group.pick(results, aim) is not None
-                made.update(held_out=held_out, imported=sum(key in imported for key, _, _ in rows),
+                made.update(held_out=tested, imported=sum(key in imported for key, _, _ in rows),
                             own=sum(key in own for key, _, _ in rows), learn_from="own" if self.own else "all", oldest_call=oldest)
+                if words:
+                    made["rare"] = local.rare_says(settings.keep_rare)
                 version = versions.add(entry.versions, number, folder, files, "trained", os.path.join(folder, "report"), training=made)
                 if not good:
                     version.update(status="refused", reason="refused: wrong too often on the held-out messages even when it is sure")
                 self._line(entry, "trained", group=name, version=number, folder=folder, status=version["status"], data_sha256=made["data_sha256"],
-                           examples=made["examples"], held_out=held_out)
+                           examples=made["examples"], held_out=tested)
                 self._changed(entry, version)
                 if good:
                     self._leave(entry, f"version {number} is on trial")
                     entry.local, entry.files, entry.trained = local, files, folder
                     # Old logs are never proof in the trial, even the messages that the training left out
                     entry.group.new_model(model, results, {key for key, _, _ in rows} | imported, aim)
-            return dict(state="swapped in" if good else "refused", messages=messages, own=self.own, held_out=held_out)
+            return dict(state="swapped in" if good else "refused", messages=messages, own=self.own, held_out=tested)
 
     @contextlib.contextmanager
     def _testing(self, folder):
@@ -1218,7 +1235,7 @@ class Proxy:
             for name, entry in self.entries.items():
                 local, training = entry.local, None
                 if self.word_trainer:
-                    words = not self.trainer or entry.word_training["state"] in BUSY
+                    words = not self.trainer or entry.settings.keep_rare or entry.word_training["state"] in BUSY
                     job = entry.word_training if words else entry.training
                     need, words_need = (None if entry.busy() else entry.train_at(*self.train_after, self.own, w) for w in (words, True))
                     training = dict(TRAINING, **{k: v for k, v in job.items() if k in TRAINING}, answers=len(entry.answered), need=need,
@@ -1230,6 +1247,7 @@ class Proxy:
                     model=local and local.model,
                     model_kind=local and ("words" if isinstance(local, WordModel) else "frugl"),
                     version=(entry.current() or {}).get("version"),
+                    rare=local.rare_says(entry.settings.keep_rare) if isinstance(local, WordModel) else [],
                     training=training,
                     moves=[dict(call=c, phase=p, reason=r, time=t) for c, p, r, t in entry.state()["group"]["moves"]],
                     savings=entry.savings(self.price, self.hourly)))

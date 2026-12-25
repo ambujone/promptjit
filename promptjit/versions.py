@@ -138,6 +138,7 @@ def card(version, name):
                   "- Base model: none, it counts words and pairs of words" if words else f"- Base model: {train['base']}",
                   f"- SHA-256 of the training set: {train['data_sha256']}",
                   f"- Held-out messages: {train['held_out']['wrong']:,} of {train['held_out']['calls']:,} differ from {known}."]
+        lines += [f"- {says}" for says in train.get("rare", [])]
     test = version["trial"]
     if test:
         lines += ["", "## Trial", "",

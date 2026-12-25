@@ -529,7 +529,7 @@ class Compiling(ProxyTest):
         status = self.status()
         group = status["groups"][0]
         self.assertEqual(set(group), {"id", "name", "phase", "limit", "calls", "local", "big", "unsure_share", "checked_error", "takeover_proof",
-                                      "shadow_progress", "wrong_means", "big_model", "model", "model_kind", "version", "training", "moves", "savings"})
+                                      "shadow_progress", "wrong_means", "big_model", "model", "model_kind", "version", "rare", "training", "moves", "savings"})
         self.assertIsNone(group["training"])
         self.assertEqual((group["name"], group["phase"], group["limit"]), ("sorting", "live", 0.05))
         self.assertEqual((group["local"], group["big"]), (1, group["calls"] - 1))
