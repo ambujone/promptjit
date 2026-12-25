@@ -118,7 +118,7 @@ To try it without a log of your own use the made-up calls of a shop that come wi
 promptjit check --sample
 ```
 
-You see which prompts repeat, what they cost and how many of those calls a tiny AI could take. The last line says what you pay in a year and how much of it could move. If your log has no costs or no dates it prints the command to run again with your price and your number of days. Nothing is sent anywhere.
+You see which prompts repeat, what they cost and how many of those calls a tiny AI could take. The result at the end says what you pay in a year now and what you would pay then. If your log has no costs `check` takes the list price of OpenAI and Anthropic. If it knows no price or finds no dates it prints the command to run again with your price and your number of days. Nothing is sent anywhere.
 
 ### Find out what you lose every month
 
@@ -265,22 +265,33 @@ Read 2,910 calls from 1 file: a log of requests and replies.
 
 Prompts that repeat with the busiest first. A message counts once with its near copies.
   calls  messages  tokens   spend  can train  prompt
-  2,300     2,229   98.9K  $11.50        yes  You sort messages from bank customers into one intent.
-    400       400   88.0K   $8.00    by hand  Pull the total and the date out of this receipt as JSON.
+  2,300     2,300    4.6M  $11.60        yes  You sort messages from bank customers into one intent. Rules...
+    400       400    1.2M   $3.13    by hand  Pull the total and the date out of this receipt as JSON.
 ...
 Only the big model can answer 210 calls (7%): 150 use tools and 60 have no fixed prompt.
 
-Prompts that could train hold 93% of the calls and 81% of the spend.
+Prompts that could train hold 93% of the calls and 96% of the spend.
 
 How much of it could a tiny AI take? Trying it on your old answers. This can take a minute.
    could take  wrong  tried on  spend  prompt
-          59%   3.7%       446  $6.79  You sort messages from bank customers into one intent.
+          67%   2.3%       460  $7.81  You sort messages from bank customers into one intent. Rules...
   cannot tell                          Pull the total and the date out of this receipt as JSON.
 ...
 
-You pay about $293 a year now. About $83 of that could move to a tiny AI of your own.
-  It assumes that every day of the year is like the 30 days in this log.
-  Not taken off: your machine and the checks, which send about one in ten of the moved calls to the big model too.
+The result:
+  calls                 2,910 in 30 days
+  a tiny AI could take  1,550 (53%)
+  bill now              $186 a year
+  bill then             $101 a year, 46% less
+  price                 list price of gpt-4o for 2,910 calls: $2.50 in, $1.25 from the cache and $10.00 out for one million tokens
+                        The list prices are of 2026-12-25. A batch costs half.
+  The share is a forecast from your old answers. promptjit tests a tiny AI on new calls before it takes any.
+  The bill then still pays the big model for 10% of the moved calls to check the tiny AI. Your machine is not in it.
+  A year assumes that every day is like the 30 days in this log.
+
+Next put promptjit in front of your app and train on these answers. The big model answers every call until a tiny AI has passed its test:
+  promptjit new https://api.openai.com/v1 gpt-4o
+  promptjit my-config.json import calls.jsonl
 ```
 
 That is a made-up log to show the output.
@@ -310,17 +321,19 @@ It takes out what the [redaction](#what-promptjit-keeps) finds, but names stay i
 | OpenTelemetry | the file of a [collector](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/exporter/fileexporter) with spans or events that follow the [GenAI names](https://github.com/open-telemetry/semantic-conventions-genai). Your app has to record the messages: `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=span_only` turns that on in the newer libraries |
 | Helicone | the file that `npx @helicone/export --include-body` writes, or a dataset as JSONL |
 
-It groups the calls as the proxy does. For each prompt that repeats it shows the calls, the separate messages and whether there are enough answers to train. Tokens and spend are shown when the log has them. The spend is the cost that your tool counted or the `usage.cost` that OpenRouter puts in each reply. It also counts the calls that only the big model can answer because they use tools or images.
+It groups the calls as the proxy does. For each prompt that repeats it shows the calls, the separate messages and whether there are enough answers to train. Tokens and spend are shown when the log has them. The spend is the cost that your tool counted or the `usage.cost` that OpenRouter puts in each reply. A cost of 0 that a tool wrote for a model it does not know counts as no cost. It also counts the calls that only the big model can answer because they use tools or images.
 
 A call counts once. If two of your files hold the same call or two layers of a trace logged it `check` leaves the copy out. It says what kind of log it read and what it left out. Langfuse does not keep the id of a reply, so check it apart from the log of another tool.
 
-If the log has token counts but no costs give the price of your big model in dollars for one million tokens in and out:
+A call without a cost counts at the list price of [OpenAI](https://developers.openai.com/api/docs/pricing) or [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing). The result names each price that it used and its date. Tokens from the cache count at their own price and a batch counts at half. A call with more than 100,000 tokens in has no list price here, because some models cost more then. Do you pay another price or use another model? Give the price in dollars for one million tokens in and out. It then takes the place of the list price:
 
 ```
 promptjit check --price 2.50 10 calls.jsonl
 ```
 
-A year needs to know how many days your log holds. `check` takes them from the times in it. If it has none or holds less than a day `check` never guesses. It prints the command to run again with your number of days, such as `--days 30`. The money counts all calls at the cost in the log or at the price that you give, so give a lower price for batches. If the big model read much of your input from its cache a line says so, because you then pay less than the sum. What could move comes from the forecast of your three busiest prompts that could train.
+A year needs to know how many days your log holds. `check` takes them from the times in it. If it has none or holds less than a day `check` never guesses. It prints the command to run again with your number of days, such as `--days 30`. Your own `--price` counts for batches and for tokens from the cache too, so give a lower one for a batch. If the big model read much of your input from its cache a line says so, because you then pay less than the sum. What a tiny AI could take comes from the forecast of your three busiest prompts that could train. The bill then has the calls in it that still go to the big model and its checks of the tiny AI. Your machine is not in it.
+
+LangSmith, OpenTelemetry and Langfuse often do not keep the tools that a call had. `check` sees that a call used tools when its answer calls one. If your prompts have tools and often answer without them the real share is lower.
 
 This is a forecast. The proof comes from the trial on new calls, which every tiny AI has to pass before it gets work.
 

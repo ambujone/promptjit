@@ -31,7 +31,7 @@ python3 -m promptjit check /full/path/calls.jsonl | cat
 
 Keep the `| cat`. In a terminal `check` also shows messages of customers and the pipe leaves them out. The user can run it without `| cat` to see them.
 
-If the table has tokens but no spend and the user wants to know the cost, ask what their big model costs in dollars for one million tokens in and out. Never guess a price. Then run it again:
+A call without a cost counts at the list price of OpenAI or Anthropic. If the result has no bill or the user pays another price, ask what their big model costs in dollars for one million tokens in and out. Never guess a price. Then run it again:
 
 ```
 python3 -m promptjit check --price IN OUT /full/path/calls.jsonl | cat
@@ -74,9 +74,9 @@ If most lines could not be read, the log has another format. Offer to write a sm
 
 ## Tell the user
 
-1. Which prompts repeat most and their share of the calls. Add the spend if the output has it. Call it an estimate if it comes from a price.
+1. Which prompts repeat most and their share of the calls. Add the spend if the output has it. Call it an estimate if it comes from a list price or from `--price`.
 2. Which of them have enough answers to train and which do not.
-3. What the last lines say about a year, with their assumption. If they ask for `--price` or `--days` ask the user for the numbers and never guess. The 2.50, 10 and 30 in that command are only examples.
+3. The result at the end: the calls, the share that a tiny AI could take, the bill now and then, the price that it used and the lines below it with what is not in it. If they ask for `--price` or `--days` ask the user for the numbers and never guess. The 2.50, 10 and 30 in that command are only examples.
 4. The limits: the spend in the table is what these calls cost and not what the user would save. The forecast under "How much of it could a tiny AI take?" was tried on old answers with a simple word model. Give its share and its error together and call it a forecast. "cannot tell" is no bad news: it means that the answers are not short labels. Only a trial on new calls is proof.
 
 If nothing repeats or no prompt has enough answers, say so plainly and stop there. If a prompt has far more calls than separate messages, the same messages come again and again. Say that a cache of answers may help more than a small model. First look for a line about calls with no whole answer, because those are not in the messages column.
