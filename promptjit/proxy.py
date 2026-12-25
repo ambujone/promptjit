@@ -321,7 +321,7 @@ class Proxy:
         self.lock = threading.Lock()  # guards the entries, the store and the counters below
         self.ungrouped = self.private = self.shadow_jobs = 0
         self.linked = {team for state in store.groups().values() for team in state.get("linked") or []}  # see link(). Every group saves it
-        self.remembered = collections.OrderedDict()  # (team, end of the id): (call, answer) of the last KEPT local answers that a later call may name
+        self.remembered = collections.OrderedDict()  # (team, end of the id): (call, answer, reply) of the last KEPT local answers that a later call may name
         self.refusal = None  # what is wrong with the last call to the big model of any prompt, if it refused it
         self.shadows, self.checks, self.trainings = ThreadPoolExecutor(1), ThreadPoolExecutor(4), ThreadPoolExecutor(1)
         self.word_trainings = ThreadPoolExecutor(1)  # a word model takes seconds and does not wait for the training of another group
@@ -857,9 +857,14 @@ class Proxy:
         """Keeps a local answer of the Responses API in memory for a later call of the same team that names it."""
         if responses.stored(request):
             with self.lock:
-                self.remembered[team, found["id"].split("_", 1)[1]] = request, text
+                self.remembered[team, found["id"].split("_", 1)[1]] = request, text, found
                 if len(self.remembered) > KEPT:
                     self.remembered.popitem(last=False)
+
+    def recall(self, team, path):
+        """The local answer that an app reads again at this path, or None."""
+        with self.lock:
+            return self.remembered.get((team, path[len(responses.PATH + "/resp_"):]), (None,) * 3)[2]
 
     def link(self, team):
         """Notes that the apps of a team name earlier answers that OpenAI keeps. OpenAI does not know those of the small model, so from
@@ -1353,6 +1358,9 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path.startswith("/v1/") and method == "POST" and self.proxy.over_spend():
                 self.over_spend()
             elif unquote(path).startswith(responses.PATH) and responses.named(unquote(path), body or b""):
+                self.proxy.link(team)
+                if method == "GET" and "stream=true" not in self.path and (found := self.proxy.recall(team, path)):
+                    return self.reply(200, found, SMALL)
                 self.error(400, responses.LOST, "invalid_request_error", "previous_response_not_found")
             elif self.path.startswith("/v1/"):
                 if method == "GET" and path.startswith(responses.PATH + "/"):

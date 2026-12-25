@@ -210,7 +210,10 @@ class OverHttp(ProxyTest):
                 for more in (dict(previous_response_id=lost), dict(input=[dict(REFERENCE, id=lost)])):
                     status, _, body = self.http("POST", path, json.dumps(call(user="lost", **more)))
                     self.assertEqual((status, json.loads(body)["error"]["code"]), (400, "previous_response_not_found"))
-        self.assertEqual(self.http("GET", "/v1/responses/" + replies[0]["id"])[0], 400)
+        status, _, body = self.http("GET", "/v1/responses/" + replies[0]["id"])
+        self.assertEqual((status, json.loads(body)), (200, replies[0]))
+        for lost in ("resp_promptjit-1", replies[0]["id"] + "/input_items", replies[0]["id"] + "?stream=true"):
+            self.assertEqual(self.http("GET", "/v1/responses/" + lost)[0], 400)
         self.send(call(user="one", previous_response_id=replies[0]["id"], input=dict(role="user", content="more")))  # no list, so the big model says what is wrong
         self.assertEqual(self.arrived("one")[0]["input"][-1], dict(role="user", content="more"))
         self.stop()
@@ -230,6 +233,8 @@ class OverHttp(ProxyTest):
             self.assertNotIn(b"next", body)
             self.assertEqual(self.send(call(user="sales", **names))[0], 200)
             self.assertIn(dict(role="assistant", content="next"), self.arrived("sales")[-1]["input"])
+        status, _, body = self.http("GET", "/v1/responses/" + reply["id"], headers=dict(Authorization="Bearer support-team-key-0002"))
+        self.assertEqual((status, b"next" in body), (400, False))
         self.assertEqual(self.status()["linked"]["teams"], ["sales", "support"])
         self.stop()
         self.assertEqual((len(self.arrived("sales")), self.arrived("support")), (2, []))
@@ -248,6 +253,14 @@ class OverHttp(ProxyTest):
 
     def test_an_app_that_reads_an_earlier_response(self):
         self.names_an_earlier_answer(lambda: self.http("GET", "/v1/responses/resp_1"))
+
+    def test_an_app_that_reads_an_answer_of_the_small_model_gets_the_next_from_the_big_model(self):
+        self.start()
+        self.take_over()
+        reply = json.loads(self.send(call("next please"))[2])
+        self.assertTrue(reply["model"].startswith("promptjit/"))
+        self.assertEqual(json.loads(self.http("GET", "/v1/responses/" + reply["id"])[2]), reply)
+        self.assertFalse(self.answer("next please")[1])
 
     def test_private_calls_personal_data_and_plain_marks(self):
         self.start(big_model=dict(base_url=f"http://127.0.0.1:{self.big.server_port}/inference/v1", model="auto", key_env="BIG_KEY", plain_marks=True))
