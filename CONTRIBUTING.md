@@ -53,7 +53,7 @@ If you change `docs/index.html` or its scripts, run `python3 -m tests.make_space
 | `local.py` | starts and stops the small model with `frugl serve` |
 | `train.py` | trains a small model with frugl |
 | `words.py`, `forecast.py` | the word model, which needs no frugl, and the forecast from old answers |
-| `logs.py`, `check.py` | read old logs and say if promptjit could help |
+| `logs.py`, `traces.py`, `check.py` | read old logs and say if promptjit could help |
 | `records.py` | reads your own records from a spreadsheet or a JSONL file |
 | `savings.py` | tokens and the estimate of the money |
 | `ops.py` | `/healthz` and `/metrics` |

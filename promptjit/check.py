@@ -18,7 +18,6 @@ from .logs import plain
 from .redact import Redactor
 from .train import AFTER, LATEST
 
-SHEETS = (".csv", ".tsv", ".xls", ".xlsx")
 SAMPLE = os.path.join(os.path.dirname(__file__), "sample.jsonl")  # made-up calls of a made-up shop
 DAY = 24 * 60 * 60
 SHOWN = 15  # prompts in the table
@@ -142,9 +141,7 @@ def check(calls, broken, paths, price=None, out=print, days=None, left=None):
         why = broken[0] if broken else "nothing is in " + " ".join(paths)
         says = (f"no call could be read ({why}). check wants one call as JSON on each line, "
                 f"such as {EXAMPLE}")
-        if any(path.lower().endswith(SHEETS) for path in paths):
-            says += "\nIs it an export of Langfuse or Helicone? Export it as JSONL."
-        if any(path.lower().endswith(SHEETS) or plain(path) for path in paths):
+        if any(plain(path) for path in paths):
             says += (f"\nFor a file of your own records there is: {COMMAND} check records.csv "
                      "--question COLUMN --answer COLUMN")
         raise ValueError(says)
