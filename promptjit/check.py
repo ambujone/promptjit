@@ -354,7 +354,7 @@ def show_forecast(groups, models, with_cost, out, made_up=False):
         out("range: on public jobs the share that a word model then took was inside this range in 3 of 4 runs.")
         if with_cost:
             out("moves: what those calls cost you in this log.")
-        out("wrong: how often its answer was not the one in your log.")
+        out("wrong: how often its answer was not the one in your log, in the trials that it passed.")
         show_differ([(f"{count(len(f['differ']), 'message')} of {f['asked']:,}: {name(g, models)}", f["differ"])
                      for g, f in zip(groups, found) if f and f["differ"]], made_up, out)
     for g, f in zip(groups, found):
@@ -389,7 +389,7 @@ def show_differ(rows, made_up, out):
     if not made_up and not sys.stdout.isatty():
         return out("To see messages where the two answers differ run this in a terminal. They are left out of files and pipes.")
     out("")
-    out(f"Who is right here? The tiny AI was sure and your log says something else. The surest first, at most {DIFFER} for each prompt:")
+    out(f"Who is right here? The tiny AI was sure and your log says something else. Each message counts once, also when only one trial was sure of it. The surest first, at most {DIFFER} for each prompt:")
     for title, differ in rows:
         out(f"  {title}")
         table([["  in your log", "tiny AI", "message"]] +
