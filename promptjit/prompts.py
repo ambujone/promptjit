@@ -36,6 +36,11 @@ def split(request):
     return parts if isinstance(parts, tuple) else None
 
 
+def system_of(request):
+    """The system prompt alone, without the line of the user's message that split() may add. For a request that split() took."""
+    return "\n".join(text_of(m) for m in request["messages"] if m["role"] in ("system", "developer")).strip()
+
+
 def big_only(request):
     """Why only the big model can answer a request, in a few words, or None when split() takes it."""
     parts = _parts(request)
