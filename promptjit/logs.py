@@ -95,12 +95,13 @@ def read(paths, broken, left=None):
                 custom_id = record.get("custom_id")
                 if isinstance(custom_id, str) and {"body", "params", "response", "error", "result"} & set(record):
                     asked = "body" in record or "params" in record
-                    old = (batch if asked else answers).setdefault(custom_id, (record, where))[0]
-                    if old is not record:
-                        if old != record:
-                            twice[custom_id] += asked
-                        elif asked:
-                            left[COPY] += 1
+                    held, text = batch if asked else answers, json.dumps(record)  # as text it takes a small part of the memory
+                    if custom_id not in held:
+                        held[custom_id] = text, where
+                    elif held[custom_id][0] != text:
+                        twice[custom_id] += asked
+                    elif asked:
+                        left[COPY] += 1
                     continue
                 if isinstance(record.get("standard_logging_object"), dict):
                     record = record["standard_logging_object"]
@@ -121,8 +122,8 @@ def read(paths, broken, left=None):
     missing = sum(seen.isdisjoint(ids) for ids in bare)
     if missing:
         left[BARE] += missing
-    for custom_id, (record, _) in batch.items():
-        found = answers.pop(custom_id, ({}, None))[0]
+    for custom_id, (text, _) in batch.items():
+        record, found = json.loads(text), json.loads(answers.pop(custom_id, ("{}", None))[0])
         if custom_id in twice:
             left[TWICE] += 1 + twice[custom_id]
             continue
