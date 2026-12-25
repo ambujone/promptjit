@@ -45,7 +45,9 @@ One JSON object per line. A file that ends with `.gz` works too.
 - the same with requests and replies of the Claude API or of OpenAI's Responses API
 - a batch of OpenAI or Anthropic: give the file of requests and the file of results together
 - LiteLLM: the standard logging payload
-- Langfuse: an export of the observations as JSONL or JSON
+- Langfuse: an export of the observations as JSONL, JSON or CSV
+- LangSmith: the file that `langsmith run export calls.jsonl --project NAME --run-type llm --full` writes
+- OpenTelemetry: the file of a collector with spans or events that hold the messages
 - Helicone: the file that `npx @helicone/export --include-body` writes
 
 If most lines could not be read, the log has another format. Offer to write a small script that turns each call into one line like this in a temporary folder:
