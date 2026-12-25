@@ -70,7 +70,7 @@ class Page(unittest.TestCase):
 
     def test_the_top_says_what_it_costs(self):
         page = read("index.html")
-        free = page.index("promptjit is free and open source.</b> You still pay your AI company")
+        free = page.index("promptjit is free and open source.</b> You can read it, change it and keep it. You still pay your AI company")
         self.assertLess(page.index("<h1>Build a tiny AI that you <b>own</b></h1>"), free)
         self.assertLess(free, page.index('<p class="cta">'))
 
