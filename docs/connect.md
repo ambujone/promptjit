@@ -10,13 +10,13 @@ First [start promptjit](#start-promptjit). Then paste the lines for your app:
 
 | your app uses | what changes | a tiny AI can learn its calls |
 |---|---|---|
-| OpenAI in Python or Node | the address in the terminal | yes, with `chat.completions` |
+| OpenAI in Python or Node | the address in the terminal | yes |
 | Anthropic in Python or Node | the address in the terminal | yes |
-| Vercel AI SDK | the address in the terminal and `.chat` in the code | yes, with `openai.chat` |
+| Vercel AI SDK | the address in the terminal | yes |
 | LiteLLM | the address in the terminal | yes |
 | LangChain | the address in the terminal | yes |
 | LlamaIndex | the address in the terminal | yes |
-| n8n | 2 settings | yes, with the Responses API off |
+| n8n | the address in the credential | yes |
 | curl | the address | yes |
 
 ## Start promptjit
@@ -92,7 +92,7 @@ const reply = await client.chat.completions.create({model: "gpt-4o-mini", messag
 console.log(reply.choices[0].message.content)
 ```
 
-Does your code call `client.responses.create`? It works as before. Use `client.chat.completions.create` for the calls that repeat, so that a tiny AI can take them.
+Does your code call `client.responses.create`? It needs the same two lines and a tiny AI can take those calls too. [What it takes](#the-responses-api)
 
 ## Anthropic in Python and Node
 
@@ -137,14 +137,14 @@ export OPENAI_BASE_URL=http://127.0.0.1:8400/v1
 export OPENAI_API_KEY=any
 ```
 
-Then write `openai.chat("gpt-4o-mini")` where your code says `openai("gpt-4o-mini")`. With `.chat` a tiny AI can take these calls. In AI SDK 6 and older `instructions` is called `system`.
+The code stays as it is. In AI SDK 6 and older `instructions` is called `system`.
 
 ```js
 import { generateText } from "ai"
 import { openai } from "@ai-sdk/openai"
 
 const { text } = await generateText({
-  model: openai.chat("gpt-4o-mini"),
+  model: openai("gpt-4o-mini"),
   instructions: "Sort the message into card, refund or delivery.",
   prompt: "I lost my card"})
 console.log(text)
@@ -205,8 +205,7 @@ print(reply.message.content)
 ## n8n
 
 1. Open your OpenAI credential. Set **Base URL** to `http://127.0.0.1:8400/v1` and **API Key** to `any`. For n8n in Docker take the two values below.
-2. Open the **OpenAI Chat Model** node and turn **Use Responses API** off, so that a tiny AI can take the calls.
-3. Put the prompt that stays the same in a system message and the text that changes in the user message.
+2. Put the prompt that stays the same in a system message and the text that changes in the user message.
 
 ### n8n in Docker
 
@@ -232,6 +231,14 @@ curl http://127.0.0.1:8400/v1/chat/completions -H "Content-Type: application/jso
   {"role": "system", "content": "Sort the message into card, refund or delivery."},
   {"role": "user", "content": "I lost my card"}]}'
 ```
+
+## The Responses API
+
+The Vercel AI SDK and the **OpenAI Chat Model** node of n8n call `/v1/responses` by default. A tiny AI can take such a call when it has a system prompt and one text and wants a text back.
+
+The big AI always answers calls with tools, pictures, several messages, `previous_response_id`, a `conversation` or `"store": true`. These calls count but are not logged.
+
+**Does your app go on from an earlier answer by its id?** OpenAI knows only its own answers. So after the first such call the big AI answers every call to `/v1/responses` that does not say `"store": false`. The terminal says so. If the tiny AI answered just before that first call then OpenAI does not know the id and gives an error once.
 
 ## What happens next
 
