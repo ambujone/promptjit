@@ -397,7 +397,7 @@ function show() {
   const last = group.moves[group.moves.length - 1];
   if (last && last.reason.startsWith("kept paused")) more.shadow = "The small model is paused until you start it again with the command rollback.";
   if (last && /^(paused|compared again)/.test(last.reason)) more.shadow = "The small model was unsure more often, so it is compared on new messages. It goes on if nothing changed.";
-  $("phase-more").textContent = more[now.phase] + (wordModel ? " It is a word model that needs no GPU." : "");
+  $("phase-more").textContent = more[now.phase] + (wordModel ? " It is a word model that needs no GPU." : "") + ((!data.replay && now.phase !== "waiting" && group.rare) || []).map(s => " " + s).join("");
   const job = data.replay ? null : group.training;
   if (job && ["queued", "preparing", "training", "testing"].includes(job.state))
     $("phase-more").textContent = job.state === "training" && job.step ? `A new small model is training: step ${job.step} of ${job.steps}, about ${Math.ceil(job.seconds_left / 60)} minutes left.`

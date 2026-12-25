@@ -7,6 +7,7 @@ import array
 import collections
 import hashlib
 import json
+import math
 import os
 import shutil
 import signal
@@ -15,14 +16,20 @@ import sys
 import threading
 import time
 
-from .forecast import LABELS, MOST, REPEATS, Words, answers_needed
+from .forecast import LABELS, MOST, REPEATS, Words, answers_needed, features
 from .guard import label, shape
 from .local import LocalError
 from .savings import guess
 from .train import TrainError
 
 FILE = "words.jsonl"  # in the folder of the model: the answers and then one line for each word
-LONGEST = 600         # seconds that a training may take
+CUTS = "rare.json"     # there too: the calls that stay with the big model because of a rare answer, see protect()
+LONGEST = 1800        # seconds that a training may take
+RARE = 0.5            # an answer is rare when it comes less than this many times as often as if all answers came equally often
+LOST = 0.025          # the share of a rare answer that may get a wrong answer from the word model. It is an aim and docs/results.md says where it was missed
+PROVES = 39           # so many cases show that much, since 1 / (39 + 1) is LOST. With fewer nothing is promised
+WAIT = 1000           # a training waits for them until it has this many messages
+FOLDS = 5             # word models that each learn without another part of the answers and then guess the rare ones in it
 
 
 def text_of(messages):
@@ -48,9 +55,59 @@ def pairs_of(chats):
     return [(text, spelled[name].most_common(1)[0][0]) for text, name in found]
 
 
-def lines(words):
+def rare_in(answers):
+    """{answer: how often it came} of the rare ones."""
+    came = collections.Counter(answers)
+    return {name: n for name, n in came.items() if n < RARE * sum(came.values()) / len(came)}
+
+
+def wait_for_rare(chats):
+    """Raises TrainError when it is too early to know how often a word model misses a rare answer."""
+    found = pairs_of(chats)
+    for name, came in rare_in(name for _, name in found).items():
+        if came < PROVES and len(found) < WAIT:
+            raise TrainError(f"{name} came {came} times so far. A tiny AI waits for {PROVES} so that it can show how many of them it misses")
+
+
+def rare_of(pairs):
+    """{rare answer: [how often it came, how often a word model that had not seen it got it wrong, the lowest chance that it got,
+    [(doubt, chance) of the wrong ones]]}"""
+    rare = {label: [came, 0, 1.0, []] for label, came in rare_in(label for _, label in pairs).items()}
+    for at in range(FOLDS if rare else 0):
+        model = Words([p for i, p in enumerate(pairs) if i % FOLDS != at])
+        for text, right in pairs[at::FOLDS]:
+            if right in rare:
+                guess, doubt = model.answer(text)
+                chance = dict(zip(model.labels, model.chances(model.vector(features(text))))).get(right, 0.0)
+                kind = rare[right]
+                kind[2] = min(kind[2], chance)
+                if guess != right:
+                    kind[1] += 1
+                    kind[3].append((doubt, chance))
+    return rare
+
+
+def cut_of(came, least, missed, threshold):
+    """(the chance of a rare answer from which on the big model gets the call, whether that holds when it is the guess too).
+
+    It follows conformal risk control for each rare answer: of the next ones about LOST at most get a wrong answer on average. That takes
+    PROVES of them. With fewer nothing can be promised, so the big model gets all calls that look the least bit like one. The part of
+    one that lies between two chances is a guess and not from that method. Tests on public data stand behind it.
+    """
+    if came < PROVES:
+        return LOST * (came + 1) * least, True
+    chances = sorted(chance for doubt, chance in missed if doubt <= threshold)
+    may = LOST * (came + 1) - 1  # so many may get through. A part of one lies between two chances
+    whole = math.floor(may)
+    if len(chances) <= whole:
+        return math.inf, False
+    above = chances[whole + 1] if len(chances) > whole + 1 else 1.0
+    return chances[whole] ** (1 - may + whole) * above ** (may - whole), False
+
+
+def lines(words, rare):
     """The model as lines of JSON."""
-    yield json.dumps([words.labels, [round(w, 4) for w in words.start]])
+    yield json.dumps([words.labels, [round(w, 4) for w in words.start], rare])
     for word, rarity in words.rarity.items():
         yield json.dumps([word, round(rarity, 4), [round(w, 4) for w in words.weights[word]]])
 
@@ -58,7 +115,8 @@ def lines(words):
 def read(folder):
     words = Words.__new__(Words)
     with open(os.path.join(folder, FILE), encoding="utf-8") as f:
-        words.labels, words.start = json.loads(next(f))
+        words.labels, words.start, *rare = json.loads(next(f))
+        words.rare = rare[0] if rare else None  # version 0.4.0 wrote none
         words.rarity, words.weights = {}, {}
         for line in f:
             word, words.rarity[word], weights = json.loads(line)
@@ -117,6 +175,7 @@ class WordModel:
     def __init__(self, folder):
         self.model = os.path.realpath(folder)
         self.port = self.words = None
+        self.cuts = None  # [(index of a rare answer, *cut_of())]
         self.last_line = "starting"
 
     @staticmethod
@@ -132,13 +191,46 @@ class WordModel:
 
     def _read(self):
         try:
-            self.words = read(self.model)
+            words = read(self.model)
+            if os.path.isfile(path := os.path.join(self.model, CUTS)):
+                with open(path) as f:
+                    self.cuts = json.load(f)
+            self.words = words
             self.port, self.last_line = 0, "a word model that needs no server"
         except Exception as e:
             self.last_line = f"the word model cannot be read: {type(e).__name__}: {e}"
 
     def stop(self, finish=False):
         self.port = None
+
+    def protect(self, threshold):
+        """Finds the calls that could have a rare answer, for a group that is sure up to this doubt or a lower one."""
+        self.cuts = self._cuts(threshold)
+        with open(os.open(os.path.join(self.model, CUTS), os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o600), "w") as f:
+            json.dump(self.cuts, f)
+
+    def _cuts(self, threshold):
+        return [(self.words.labels.index(label), *cut_of(came, least, missed, threshold)) for label, (came, _, least, missed) in self.words.rare.items()]
+
+    def could_be_rare(self, request):
+        """Whether the right answer could be a rare one, also when the guess is another. True when nothing is known about the rare ones."""
+        words = self.words
+        if words is None or words.rare is None:
+            return True
+        if self.cuts is None:  # it was trained before the user asked for this. All misses count, so it is the most careful cut
+            self.cuts = self._cuts(math.inf)
+        chances = words.chances(words.vector(features(text_of(request["messages"]))))
+        best = max(range(len(chances)), key=chances.__getitem__)
+        return any(chances[i] >= cut and (i != best or guessed) for i, cut, guessed in self.cuts)
+
+    def rare_says(self, kept):
+        """A sentence for each of the three rare answers that it misses most. kept: whether the big model gets such calls."""
+        rare = self.words and self.words.rare or {}
+        worst = sorted((label for label in rare if rare[label][1] or kept), key=lambda label: -rare[label][1] / rare[label][0])[:3]
+        return [f"{label}: {rare[label][0]:,} seen, {rare[label][1]:,} missed" +
+                (". The big AI gets the calls that look like one with \"keep_rare\": true in the group." if not kept else
+                 ", so calls that look like one stay with the big AI. A few can still slip through." if rare[label][0] >= PROVES else
+                 ", so calls that look the least bit like one stay with the big AI. That is too few to promise how many slip through.") for label in worst]
 
     def ask(self, request, within=None):
         """Returns (answer, doubt, usage) as Local.ask() does. It answers at once, so `within` does not matter."""
@@ -152,7 +244,8 @@ class WordModel:
 def main():
     os.nice(10)  # the app comes first
     signal.signal(signal.SIGINT, signal.SIG_IGN)  # after Ctrl-C promptjit stops it
-    for line in lines(Words([json.loads(line) for line in sys.stdin.buffer])):
+    pairs = [tuple(json.loads(line)) for line in sys.stdin.buffer]
+    for line in lines(Words(pairs), rare_of(pairs)):
         print(line)
 
 

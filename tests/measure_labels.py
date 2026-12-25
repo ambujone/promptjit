@@ -1,6 +1,6 @@
 """Sends public messages with a rare label through the real proxy with word models only and prints the errors for each label.
 
-    python3 -m tests.measure_labels FILE ORDER [CALLS]
+    python3 -m tests.measure_labels FILE ORDER [CALLS [keep_rare]]
 
 FILE has one JSON object with text and label on each line. The label of the data stands for the big model. The limit is 5%.
 The numbers in docs/results.md under "Errors for each label" are from this script, with the data sets that are named there.
@@ -25,6 +25,7 @@ def main():
     first = None
     with tempfile.TemporaryDirectory() as folder:
         run = Run(folder, system, order, [])
+        run.proxy.default.keep_rare = sys.argv[4:] == ["keep_rare"]
         try:
             for i, (text, label) in enumerate(rows, 1):
                 if run.send(text, label) == "live" and first is None:

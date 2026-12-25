@@ -2,6 +2,7 @@
 import contextlib
 import io
 import json
+import math
 import os
 import random
 import re
@@ -21,7 +22,7 @@ from promptjit.local import LocalError
 from promptjit.proxy import Entry, Proxy, Settings
 from promptjit.store import Store
 from promptjit.train import TrainError
-from promptjit.words import FILE, WordModel, WordTrainer, lines, pairs_of
+from promptjit.words import CUTS, FILE, LOST, PROVES, WordModel, WordTrainer, cut_of, lines, pairs_of, rare_of, wait_for_rare
 from . import test_proxy
 from .measure_orders import Run
 from .test_proxy import EMAIL, HERE, KEY, SYSTEM, ProxyTest
@@ -69,7 +70,7 @@ class Model(unittest.TestCase):
     def test_the_file_is_json_and_gives_the_same_answers(self):
         words = Words(self.pairs)
         with open(os.path.join(self.folder, FILE), "w") as f:
-            f.write("\n".join(lines(words)) + "\n")
+            f.write("\n".join(lines(words, {})) + "\n")
         with open(os.path.join(self.folder, FILE)) as f:
             self.assertEqual(json.loads(f.readline())[0], sorted(KINDS))
         model = self.read(self.folder)
@@ -102,6 +103,73 @@ class Model(unittest.TestCase):
         with self.assertRaisesRegex(TrainError, "promptjit stopped"):
             trainer.train(chats, "sorting-v2", lambda **now: None)
         self.assertEqual(len(os.listdir(trainer.models)), 1)
+
+
+class Rare(unittest.TestCase):
+    """An answer that comes seldom. The word model looks right without it."""
+
+    def pairs(self, rare, calls=600):
+        """Every third rare message has only words of the common one."""
+        rng = random.Random(1)
+        words = [f"w{i}" for i in range(40)]
+        return [(" ".join(rng.sample(words, 6)) + (" stolen" if i < rare and i % 3 else ""), "fraud" if i < rare else "ok")
+                for i in rng.sample(range(calls), calls)]
+
+    def model(self, pairs):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        with open(os.path.join(folder.name, FILE), "w") as f:
+            f.write("\n".join(lines(Words(pairs), rare_of(pairs))) + "\n")
+        model = WordModel(folder.name)
+        model._read()
+        return model
+
+    def test_it_finds_the_rare_answers_and_how_many_it_misses(self):
+        rare = rare_of(self.pairs(60))
+        self.assertEqual((list(rare), rare["fraud"][0]), (["fraud"], 60))
+        self.assertGreaterEqual(rare["fraud"][1], 20)
+        self.assertEqual(rare_of([(f"a {i}", KINDS[i % 3]) for i in range(300)]), {})
+
+    def test_the_cut_lets_no_more_through_than_it_promises(self):
+        missed = [(0.1, i / 100) for i in range(1, 21)]
+        for came in (PROVES, 79, 100, 200):
+            cut, guessed = cut_of(came, 0.01, missed, 1)
+            self.assertFalse(guessed)
+            self.assertLessEqual(sum(chance < cut for _, chance in missed), LOST * (came + 1))
+        self.assertEqual(cut_of(PROVES, 0.01, missed, 0.05), (math.inf, False))  # the big model gets those anyway
+        self.assertEqual(cut_of(PROVES - 1, 0.01, [], 1)[1], True)  # too few to promise anything, so a guess counts too
+
+    def test_a_common_guess_that_could_be_a_rare_one_is_named(self):
+        pairs, asked = self.pairs(60), 0
+        model = self.model(pairs)
+        model.protect(1)
+        self.assertTrue(os.path.isfile(os.path.join(model.model, CUTS)))
+        for text, right in random.Random(2).sample(pairs, 300):
+            request = dict(messages=[dict(role="user", content=text)])
+            if right == "fraud" and model.ask(request)[0] == "ok":
+                asked += 1
+                self.assertTrue(model.could_be_rare(request), text)
+        self.assertGreater(asked, 3)
+
+    def test_a_model_that_knows_nothing_of_rare_answers_gives_none(self):
+        model, request = self.model(self.pairs(60)), dict(messages=[dict(role="user", content="w1 w2")])
+        model.words.rare = None  # as version 0.4.0 made it
+        self.assertTrue(model.could_be_rare(request))
+        self.assertEqual(model.rare_says(True), [])
+
+    def test_the_sentence_says_what_it_does(self):
+        model = self.model(self.pairs(60))
+        seen, missed = model.words.rare["fraud"][:2]
+        self.assertEqual(model.rare_says(True), [f"fraud: {seen} seen, {missed} missed, so calls that look like one stay with the big AI. A few can still slip through."])
+        self.assertIn('"keep_rare": true', model.rare_says(False)[0])
+        self.assertIn("too few to promise", self.model(self.pairs(20)).rare_says(True)[0])
+
+    def test_a_training_waits_for_enough_rare_ones_but_not_for_ever(self):
+        def chats(calls):
+            return [chat(text, answer) for text, answer in self.pairs(20, calls)]
+        with self.assertRaisesRegex(TrainError, f"fraud came 20 times so far. A tiny AI waits for {PROVES}"):
+            wait_for_rare(chats(600))
+        wait_for_rare(chats(1000))
 
 
 class WhenToTrain(unittest.TestCase):
@@ -623,6 +691,51 @@ class WithoutFrugl(Sorting):
         self.ends()
         with open(os.path.join(self.group()["model"], FILE)) as f:
             self.assertEqual(json.loads(f.readline())[0], ["card", "fee", "transfer"])
+
+
+class KeepRare(unittest.TestCase):
+    """keep_rare through the whole proxy. One of twelve messages is a fraud and some of them hardly show it."""
+
+    def run_with(self, keep_rare):
+        rng, folder = random.Random(5), tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        run = Run(folder.name, SYSTEM, 1, [])
+        self.addCleanup(run.proxy.close)
+        run.proxy.default.keep_rare = keep_rare
+        common, odd, lost = [f"w{chr(97 + i)}{chr(97 + j)}" for i in range(9) for j in range(9)], ["stolen", "gone", "strange", "denied"], 0
+        for i in range(2500):
+            fraud = i % 12 == 0
+            words = rng.sample(common, 7) + (rng.sample(odd, 1 + (rng.random() < 0.6)) if fraud or rng.random() < 0.03 else [])
+            run.send(" ".join(words), "fraud" if fraud else "ok")
+            lost += fraud and run.big.local and run.big.differs
+        return run, lost
+
+    def test_fewer_rare_ones_are_lost_and_the_status_and_the_report_say_so(self):
+        (plain, lost), (kept, kept_lost) = self.run_with(False), self.run_with(True)
+        self.assertGreater(lost, 5)
+        self.assertLessEqual(kept_lost, lost / 3)
+        self.assertGreater(kept.local, 0.5 * plain.local)
+        for run, words in ((plain, 'with "keep_rare": true'), (kept, "stay with the big AI")):
+            with self.subTest(words):
+                group = run.proxy.status()["groups"][0]
+                self.assertRegex(group["rare"][0], r"^fraud: \d+ seen, \d+ missed.*" + words)
+                with open(os.path.join(group["model"], "report.md")) as f:
+                    self.assertIn(words, f.read())
+
+    def test_only_a_word_model_that_can_tell_answers(self):
+        settings = Settings("all", "", 0.05, Guard({"allowed": ["ok"]}), "m", None, keep_rare=True)
+        frugl = mock.Mock(ask=lambda request, within: ("ok", 0.0, {}))
+        request = dict(messages=[dict(role="user", content="hello")])
+        self.assertEqual(Proxy._ask_small(settings, frugl, request, [])[1], math.inf)
+        settings.keep_rare = False
+        self.assertEqual(Proxy._ask_small(settings, frugl, request, [])[1], 0.0)
+
+    def test_a_model_folder_in_the_group_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            config = dict(state_dir="state", frugl=sys.executable, big_model=dict(base_url="http://127.0.0.1:9/v1", model="big", key_env=None),
+                          groups=[dict(match="x", keep_rare=True, model=".")])
+            with self.assertRaisesRegex(ValueError, "keep_rare works only with the word models"):
+                build(config, folder)
 
 
 class ThenFrugl(Sorting):
