@@ -18,7 +18,7 @@ promptjit keeps everything in one folder on your disk. It is `~/.promptjit` unle
 | `calls.db-wal`, `calls.db-shm` | SQLite's working files of the same log. They hold the latest calls too. |
 | `models/` | The small models that promptjit trained. They learned from your prompts and answers. Deleting calls from the log with `delete --before` does not remove what a model learned from them. `--keep-days` and `delete --person` are optional and off until you use them. `--keep-days` also deletes each model that learned from a call older than that, unless your config names its folder in `groups` or as `train.base`. A word model is a text file, `words.jsonl`, that only your user can read. It lists the answers and every word or pair of words that came in two or more messages after redaction. Names are in it too when they came twice. `delete --group` and `delete --all` remove the models. `delete --person` removes those that may have learned from the person. |
 | `audit.jsonl` | One line for each approval, rollback, new model, change of phase, `delete` and change of the settings with the team that asked. The line of `delete --person` holds the number of calls but not the text that you searched for. One line for each time that a team asked for a change that only an admin may make. The settings lines hold your `groups` from the config after redaction, such as the text in `match`, `small_system` and the allowed answers. They hold no key. No line holds a message or an answer. `delete` does not remove this file but adds a line to it. |
-| `reports/` | A report on each small model that you brought. The models that promptjit trained have theirs in their own folder. A report names the group and holds counts, error rates and times but no messages. A group without a name in the config is named by the first 80 characters of its system prompt after redaction. `delete` removes the reports of the groups that it deletes. |
+| `reports/` | A report on each small model that you brought. The models that promptjit trained have theirs in their own folder. A report names the group and holds counts, error rates and times but no messages. A group without a name in the config is named by the first 80 characters of its prompt after redaction. `delete` removes the reports of the groups that it deletes. |
 | `training/` | The prompts and answers of a training while it runs. It is removed when the training ends and at the next start. |
 | `lock`, `frugl-*.pid` | The lock that stops a second promptjit on the same folder and the process ids of the frugl programs that promptjit started. |
 
@@ -70,19 +70,19 @@ You download frugl and the base model yourself once. See [the offline guide](doc
 |---|---|
 | `/v1/...` | The answers to your app. |
 | `/` | The dashboard page. It loads its numbers from `/history`. |
-| `/status`, `/history` | Counts, error rates, spend and the name of each group. A group without a name in the config is named by the first 80 characters of its system prompt. |
+| `/status`, `/history` | Counts, error rates, spend and the name of each group. A group without a name in the config is named by the first 80 characters of its system prompt. When a message brings its own first line as the prompt that line is shown only once ten different messages began with it. |
 | `/metrics` | Counts, error rates and spend for each group. A group is named by its id and by its name from the config. No prompt text. |
 | `/models` | The versions of each group's small model with their folders, trial numbers and times. The group is named as in `/status`. |
 | `/train`, `/approve`, `/rollback` | No data. They start a training and change which model serves. |
 | `/healthz` | Whether promptjit can write its folder. No other data. |
 
-By default promptjit listens on 127.0.0.1 and has no password. Every program on the computer can use all routes. It listens to other computers only with `--host` and then needs `team_keys` or `--no-auth`.
+By default promptjit listens on 127.0.0.1 and has no password. Every program on the computer can use all routes. It refuses the calls of web pages from other sites. It listens to other computers only with `--host` and then needs `team_keys` or `--no-auth`. With `--no-auth` on a network a web page that someone there opens can read `/status` and spend your key too.
 
 With team keys every route needs one except the dashboard page and `/healthz`. The page holds no data and asks for a key. Each team can read the numbers of all groups. Only a team that is marked `admin` in the key file can start a training, approve a model and roll one back. If no team is marked every team can. The audit log names the team that did it and each team that was refused. See [Share it with a team](README.md#share-it-with-a-team).
 
 ## Text from strangers
 
-Text from strangers can contain hidden commands that fool a small AI. Keep the mistake limit low for such text and check important answers.
+Text from strangers can contain hidden commands that fool a small AI. A stranger can also send many messages with one odd word and the same right answer. A word model then gives that answer to other messages with the word until the checks move the work back. Keep the mistake limit low for such text and check important answers.
 
 ## Your duties
 
@@ -95,6 +95,7 @@ promptjit is software that you run yourself. There is no promptjit service and s
 | Backups | The log is the training data and the proof of each model. | Stop promptjit and copy the whole folder with its file times. See [Backup and restore](docs/production.md#backup-and-restore). A backup holds the same prompts. Protect it in the same way. |
 | The key | Whoever has it can spend money at the big model. | Keep it in the environment or in a `key_file` that only your user can read. |
 | The audit log | Its chain of hashes shows a changed line. Someone who can write the file can still write a whole new chain. | Copy the lines or the last hash to another system. See [Audit log](README.md#audit-log). |
+| Core files | If your system writes core files a crash writes the memory of promptjit with the key and the latest prompts to the disk. `delete` does not reach that file. | Turn them off for promptjit, such as with `ulimit -c 0`. |
 | Team keys | Whoever has one can spend through promptjit and read `/status`. An admin key also changes which model serves. Without an admin every key does. | Mark one team as `admin`. Use long random keys and let only promptjit's user read the file. After a change restart promptjit. Do not use `--no-auth` on a network. Set `calls_per_minute` and `spend_per_day`. |
 | Data protection law | The log may hold personal data of your users. Redaction finds patterns such as email addresses and phone numbers but no names or street addresses. | Decide what may be sent through promptjit. Mark calls as private, remove old text and the models that learned from it with `--keep-days` and delete calls with `delete`. See [What promptjit keeps](README.md#what-promptjit-keeps). |
 
