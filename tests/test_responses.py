@@ -180,6 +180,23 @@ class OverHttp(ProxyTest):
     def test_an_app_that_names_an_earlier_message_as_the_vercel_sdk_does(self):
         self.names_an_earlier_answer(lambda: self.send(call(input=[REFERENCE, dict(role="user", content="more")])))
 
+    def test_a_call_that_names_an_answer_of_the_small_model_gets_its_text(self):
+        self.start()
+        self.take_over()
+        replies = [json.loads(self.send(client("next please"))[2]) for client in (call, vercel)]
+        for reply, said in zip(replies, ([dict(role="user", content="next please")], vercel("next please")["input"])):
+            self.assertTrue(reply["model"].startswith("promptjit/"))
+            answer, more = dict(role="assistant", content="next"), dict(role="user", content="more")
+            for request, wanted in ((call("more", previous_response_id=reply["id"], store=True), said + [answer, more]),
+                                    (call(input=said + [dict(REFERENCE, id=reply["output"][0]["id"]), REFERENCE, more]), said + [answer, REFERENCE, more])):
+                self.send(request)
+                sent = json.loads(self.big.seen[-1][2])
+                self.assertEqual(sent["input"], wanted)
+                self.assertNotIn("previous_response_id", sent)
+        other = call("more", previous_response_id="resp_promptjit-1")  # a guess gets no text
+        self.send(other)
+        self.assertEqual(self.big.seen[-1][2], json.dumps(other, indent=1).encode())
+
     def test_an_app_that_reads_an_earlier_response(self):
         self.names_an_earlier_answer(lambda: self.http("GET", "/v1/responses/resp_1"))
 

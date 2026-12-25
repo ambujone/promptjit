@@ -39,6 +39,7 @@ MAX_SHAPES = 20
 MAX_POINTS = 1000  # about the most that one chart of the dashboard gets
 PAGE = os.path.join(os.path.dirname(__file__), "dashboard.html")
 CHAT = "/v1/chat/completions"
+KEPT = 1000  # the local answers of the Responses API whose text stays in memory
 FORMATS = {f.PATH: f for f in (messages, responses)}  # the other formats that promptjit reads
 START_TIMEOUT = 600  # seconds for a new model's server to start
 BUSY = ("queued", "preparing", "training", "testing")  # the states of a training that has not ended
@@ -318,6 +319,7 @@ class Proxy:
         self.lock = threading.Lock()  # guards the entries, the store and the counters below
         self.ungrouped = self.private = self.shadow_jobs = 0
         self.told = False  # whether the terminal named linked calls
+        self.remembered = collections.OrderedDict()  # the last KEPT local answers that a later call may name, see responses.told()
         self.refusal = None  # what is wrong with the last call to the big model of any prompt, if it refused it
         self.shadows, self.checks, self.trainings = ThreadPoolExecutor(1), ThreadPoolExecutor(4), ThreadPoolExecutor(1)
         self.word_trainings = ThreadPoolExecutor(1)  # a word model takes seconds and does not wait for the training of another group
@@ -713,6 +715,10 @@ class Proxy:
             return app.over_spend() if self.over_spend() else app.forward("POST", path, body)
         if native is responses and responses.goes_on(asked):
             self.linked()
+            with self.lock:
+                full = responses.told(asked, self.remembered)
+            if full is not asked:
+                request, body = native.read(full)[0], json.dumps(full).encode()
         if private(headers):
             return self._private(app, path, request, body)
         parts = prompts.split(kept) if whole else None
@@ -840,6 +846,14 @@ class Proxy:
             with self.lock:
                 self._paid(held, *paid)
         self._forward(app, path, body, None, held, noted)
+
+    def remember(self, request, found, text):
+        """Keeps a local answer of the Responses API in memory for a later call that names it."""
+        if responses.stored(request):
+            with self.lock:
+                self.remembered[found["id"].split("_", 1)[1]] = request, text
+                if len(self.remembered) > KEPT:
+                    self.remembered.popitem(last=False)
 
     def linked(self):
         """Notes that the app names earlier answers that OpenAI keeps. OpenAI does not know those of the small model, so from
@@ -1477,6 +1491,8 @@ class Handler(BaseHTTPRequestHandler):
     def answer_native(self, native, request, call, text, usage):
         """Sends a local answer in the format of the call. native: the format, one of FORMATS. request: the call as the app sent it."""
         found = native.message(request, call, text, usage)
+        if native is responses:
+            self.proxy.remember(request, found, text)
         headers = {"request-id" if native is messages else "x-request-id": found["id"], **SMALL}
         if not request.get("stream"):
             return self.reply(200, found, headers)

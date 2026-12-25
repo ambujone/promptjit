@@ -6,6 +6,7 @@ The format: https://platform.openai.com/docs/api-reference/responses/create
 Its streams: https://platform.openai.com/docs/api-reference/responses-streaming
 """
 import json
+import secrets
 import time
 
 from . import savings
@@ -70,6 +71,25 @@ def goes_on(call):
                 or isinstance(said, list) and any(isinstance(item, dict) and item.get("type") == "item_reference" for item in said))
 
 
+def told(call, answers):
+    """The call with the text of each answer of the small model in place of its id, which OpenAI does not know. answers: {the end
+    of an id: (the call, the answer)}. A call that names no such answer comes back as it is.
+    """
+    def items(said):
+        return [dict(role="user", content=said)] if isinstance(said, str) else said if isinstance(said, list) else []
+
+    def find(name):
+        return answers.get(name.split("_", 1)[-1]) if isinstance(name, str) else None
+
+    said = items(call.get("input"))
+    new = [dict(role="assistant", content=found[1]) if isinstance(item, dict) and item.get("type") == "item_reference"
+           and (found := find(item.get("id"))) else item for item in said]
+    if earlier := find(call.get("previous_response_id")):
+        call = {k: v for k, v in call.items() if k != "previous_response_id"}
+        new = items(earlier[0]["input"]) + [dict(role="assistant", content=earlier[1])] + new
+    return call if new == said else dict(call, input=new)
+
+
 def choices(reply):
     """The text of a reply as the choices of a chat completion."""
     said = [item for item in reply["output"] if isinstance(item, dict) and item.get("type") == "message"]
@@ -95,11 +115,12 @@ def completion(data, stream):
 def message(call, number, text, usage):
     """A local answer as a response. It repeats the settings of the call, as OpenAI does."""
     read, written, _ = savings.tokens(usage, chat(call)["messages"], text)
+    end = f"promptjit-{number}-{secrets.token_hex(8)}"  # nobody can guess the id of an answer that told() gives out
     now, same = int(time.time()), {k: call.get(k) for k in ("instructions", "max_output_tokens", "prompt_cache_key", "safety_identifier", "user")}
     part = dict(type="output_text", annotations=[], logprobs=[], text=text)
-    return dict(same, id=f"resp_promptjit-{number}", object="response", created_at=now, status="completed", background=False, completed_at=now,
+    return dict(same, id="resp_" + end, object="response", created_at=now, status="completed", background=False, completed_at=now,
                 error=None, incomplete_details=None, max_tool_calls=None, model="promptjit/" + call["model"],
-                output=[dict(id=f"msg_promptjit-{number}", type="message", status="completed", content=[part], role="assistant")],
+                output=[dict(id="msg_" + end, type="message", status="completed", content=[part], role="assistant")],
                 parallel_tool_calls=call.get("parallel_tool_calls") is not False, previous_response_id=None,
                 reasoning=dict(dict(effort=None, summary=None), **call.get("reasoning") or {}), service_tier="default", store=False,
                 temperature=1.0 if call.get("temperature") is None else call["temperature"],
