@@ -1,10 +1,12 @@
 """Removing old text and whole groups from the log, and the delete command."""
+import contextlib
 import json
 import os
 import sqlite3
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 
@@ -49,6 +51,27 @@ class Retention(unittest.TestCase):
                 with open(os.path.join(self.state, name), "rb") as f:
                     data += f.read()
         return data
+
+    @unittest.skipUnless(os.path.isdir("/proc/self/fd"), "only Linux names the open files")
+    def test_the_log_is_written_anew_inside_its_folder(self):
+        store = Store(self.state)
+        store.db.executemany("INSERT INTO calls (request) VALUES (?)", [(request("x" * 4000),)] * 5000)
+        stop, seen = threading.Event(), set()
+
+        def look():
+            while not stop.is_set():
+                for name in os.listdir("/proc/self/fd"):
+                    with contextlib.suppress(OSError):
+                        seen.add(os.readlink("/proc/self/fd/" + name))
+        thread = threading.Thread(target=look)
+        thread.start()
+        store.erase([], {})
+        stop.set()
+        thread.join()
+        store.close()
+        made = [path for path in seen if path.endswith("(deleted)")]  # SQLite removes the name of such a file at once
+        self.assertTrue(made)
+        self.assertEqual([path for path in made if not path.startswith(os.path.realpath(self.state))], [])
 
     def test_forget_removes_the_text_of_old_calls_and_keeps_their_numbers(self):
         self.log("g1", "oldmessage", 10)

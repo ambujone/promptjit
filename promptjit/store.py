@@ -49,6 +49,8 @@ class Store:
         path = os.path.join(folder, "calls.db")
         os.close(os.open(path, os.O_CREAT | os.O_RDWR, 0o600))
         self.db = sqlite3.connect(path, check_same_thread=False)
+        # SQLite writes calls to files of its own while it sorts them or writes the log anew. They belong in this folder and not in /tmp
+        self.db.execute("PRAGMA temp_store_directory = '{}'".format(os.path.abspath(folder).replace("'", "''")))
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("PRAGMA synchronous=NORMAL")
         self.db.execute("PRAGMA secure_delete=ON")  # removed text is overwritten with zeros and not only marked as free
