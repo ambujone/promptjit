@@ -1150,7 +1150,8 @@ class Proxy:
             wait_for_rare(chats)
         with self.lock:
             number = versions.next_number(entry.versions)
-        made = (self.word_trainer if words else self.trainer).train(chats, re.sub(r"\W+", "-", settings.name or name) + f"-v{number}", report)
+        made = (self.word_trainer if words else self.trainer).train(chats, re.sub(r"\W+", "-", settings.name or name) + f"-v{number}", report,
+                                                                    **(dict(rare=True) if words and settings.keep_rare else {}))
         folder = made.pop("folder")
 
         report(state="testing", seconds_left=None)
@@ -1172,8 +1173,8 @@ class Proxy:
                 good = entry.group.pick(results, aim) is not None
                 made.update(held_out=tested, imported=sum(key in imported for key, _, _ in rows),
                             own=sum(key in own for key, _, _ in rows), learn_from="own" if self.own else "all", oldest_call=oldest)
-                if words:
-                    made["rare"] = local.rare_says(settings.keep_rare)
+                if words and settings.keep_rare:
+                    made["rare"] = local.rare_says()
                 version = versions.add(entry.versions, number, folder, files, "trained", os.path.join(folder, "report"), training=made)
                 if not good:
                     version.update(status="refused", reason="refused: wrong too often on the held-out messages even when it is sure")
@@ -1247,7 +1248,7 @@ class Proxy:
                     model=local and local.model,
                     model_kind=local and ("words" if isinstance(local, WordModel) else "frugl"),
                     version=(entry.current() or {}).get("version"),
-                    rare=local.rare_says(entry.settings.keep_rare) if isinstance(local, WordModel) else [],
+                    rare=local.rare_says() if entry.settings.keep_rare and isinstance(local, WordModel) else [],
                     training=training,
                     moves=[dict(call=c, phase=p, reason=r, time=t) for c, p, r, t in entry.state()["group"]["moves"]],
                     savings=entry.savings(self.price, self.hourly)))
