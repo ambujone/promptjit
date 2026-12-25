@@ -430,7 +430,7 @@ Does your prompt sort messages, such as tickets into a few labels? Then the firs
 "train": {},
 ```
 
-After 300 different messages promptjit makes a word model from the answers of the big AI. It learns which words go with which label. That takes from a second to a few minutes in a process of its own, so your app does not wait. The answers of [old logs](#check-your-old-logs) count too.
+After 300 different messages promptjit makes a word model from the answers of the big AI. It learns which words go with which label. That takes from a second to a minute in a process of its own, so your app does not wait. The answers of [old logs](#check-your-old-logs) count too.
 
 - It has to pass the same test on new calls as every tiny AI. Then it answers the calls that it is sure of and the rest go to the big AI. The limit, the checks and the move back are the same.
 - If it is not good enough yet the big AI goes on and promptjit tries again with twice the messages. A word model that serves stays until a new topic comes. To make a new one from all messages so far run `promptjit my-config.json train`. It then has to pass the test first and the big AI answers until it does.
@@ -859,7 +859,8 @@ The dashboard and `/status` say what it found, such as `fraud: 70 seen, 8 missed
 - It is no promise. If not one case may be lost use `"private": true` and the big AI answers every call. With fewer than 39 cases of a kind promptjit is more careful and says that it saw too few.
 - A kind that never came before the training is unknown to it.
 - It works with [word models](#start-with-a-word-model). frugl trains no tiny AI for such a group.
-- For a word model that serves already run `promptjit my-config.json train` after the change.
+- The training takes longer, because five more word models learn to count the misses. It may take up to 30 minutes in place of 10.
+- For a word model that serves already run `promptjit my-config.json train` after the change. Until the new one has passed its test the big AI answers every call.
 
 A model that was moved back or refused does not try again. With a `train` part promptjit trains a new one. Without `train` put a new model in the folder and restart promptjit.
 
@@ -1024,7 +1025,7 @@ Each group has:
 | `takeover_proof` | the same numbers at the moment it took over. Its bound is stricter than 95% |
 | `shadow_progress` | in the shadow phase: the `step` (`pick` or `confirm`), `separate` messages so far, how many it `need`s and all `calls` |
 | `wrong_means` | what counts as wrong for this group |
-| `rare` | a sentence for each of up to three rare answers that a word model misses most. See [Keep the rare cases](#keep-the-rare-cases-with-the-big-ai) |
+| `rare` | with `keep_rare` a sentence for each of up to three rare answers that a word model misses most. Else empty. See [Keep the rare cases](#keep-the-rare-cases-with-the-big-ai) |
 | `training` | null without a `train` part. Else see the table below |
 | `moves` | each change of phase with `time`, `call` number, `phase` and `reason` |
 | `savings` | the estimate for this group. See below |
