@@ -172,7 +172,7 @@ def check(calls, broken, paths, price=None, out=print, days=None, left=None):
     models = len({g["model"] for g in ranked}) > 1
     if repeat:
         out("")
-        out("Prompts that repeat with the busiest first. A message counts once with its near copies.")
+        out("Prompts that repeat with the busiest first. Messages that differ only in numbers or names count once.")
         head = ["calls", "messages"] + ["tokens"] * with_tokens + ["spend"] * with_cost + ["can train", "prompt"]
         rows = []
         for g in repeat[:SHOWN]:
@@ -215,7 +215,7 @@ def check(calls, broken, paths, price=None, out=print, days=None, left=None):
         out(f"{count(changing, 'call')} of {total['calls']:,} came with a system prompt that is hardly ever used again. {prompts.CHANGING}")
     if ranked and not ready and not changing:
         most = max(ranked, key=lambda g: len(g["keys"]))
-        out(f'To train a tiny AI on "{name(most, models)}" promptjit needs {LATEST - len(most["keys"]):,} more calls with new messages.')
+        out(f'To train a tiny AI on "{name(most, models)}" promptjit needs {LATEST - len(most["keys"]):,} more calls with new messages. Another number or name makes no new one.')
     if guessed:
         out(f"{count(guessed, 'call')} had no token counts in the log. {'Its' if guessed == 1 else 'Their'} tokens were counted from the text.")
     moved = saved = 0.0
@@ -238,7 +238,7 @@ def check(calls, broken, paths, price=None, out=print, days=None, left=None):
             out("")
             out(f"{unknown}, so there is no sum for a year. Run it again with your number of days in place of 30:")
             out(f"  {again}")
-    elif price is None:
+    elif price is None and paths != [SAMPLE]:
         out("")
         out("This log does not say what the calls cost. To see what you pay in a year and what could move, run it again with")
         out("the price of your big model in dollars for one million tokens in and out in place of 2.50 and 10" +
